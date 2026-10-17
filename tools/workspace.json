@@ -1,0 +1,26 @@
+{
+  "figma": {
+    "fileKey": "",
+    "fileName": "",
+    "captureTestsPage": ""
+  },
+  "weekly": {
+    "name": "oral-assessment",
+    "repo": "~/development/AI-Tutor-Agent",
+    "branch": "main",
+    "paths": [
+      "oral-assessment-instructor",
+      "oral-assessment-student",
+      "shared"
+    ],
+    "sets": [
+      "oral-instructor",
+      "oral-student"
+    ],
+    "install": [
+      "oral-assessment-instructor",
+      "oral-assessment-student"
+    ],
+    "serve": "node screens/oral-shared.mjs serve {worktree}"
+  }
+}

@@ -1,0 +1,4 @@
+.DS_Store
+node_modules/
+tools/capture/.profile*/
+tools/capture/out/

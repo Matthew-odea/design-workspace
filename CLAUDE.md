@@ -1,0 +1,50 @@
+# Design workspace
+
+This is where the oral assessment platform's product and design work lives: the evidence, the proposals and the decisions. Figma holds what the product looks like. The code is in another repo. This repo also holds `tools/capture`, which turns live pages into editable Figma layers. It is written to work on any web app, not just this one.
+
+## People
+
+- **Matt** owns this workspace and does the product and design work.
+- Two student teams have maintained the AI-Tutor-Agent codebase since the October 2026 handover. Changes to the product land there as their PRs, so a proposal that needs code goes to them as an issue on that repo.
+
+## Users
+
+- **Instructors** create an assessment, upload a student roster, generate questions, watch progress and release results. App: `oral-assessment-instructor` (https://instructor.chat9021.org).
+- **Students** open an emailed invite link, take the assessment (spoken or written answers, optionally on camera) and see their results. App: `oral-assessment-student` (https://student.chat9021.org).
+
+## Where things live
+
+- **Code:** `~/development/AI-Tutor-Agent` (GitHub `Matthew-odea/AI-Tutor-Agent`, branch `main`). The two apps above are React/Vite frontends talking to the FastAPI backend in `src/main/`. API shapes are in `shared/types/api.ts`, generated from the backend's OpenAPI schema. The repo's own `CLAUDE.md` and `docs/ARCHITECTURE.md` describe it; the code wins where they disagree.
+  - The apps' local `.env` files point at the production API. Never capture or explore against them; the screen sets serve invented data instead (see below).
+- **Figma:** not created yet. Once it is, put its key, name and Capture tests page id in `tools/workspace.json` and its file key at the top of `tools/figma-map.js`.
+  - `figma-map.md` lists every page and top-level frame with its node id and position. Look frames up there instead of searching the file.
+
+## Glossary
+
+- **Assessment:** one oral or written test, with its questions, roster and settings.
+- **Answer mode:** `oral` (recorded speech) or `written` (typed).
+- **Proctored, allow review, feedback release:** per-assessment settings for camera recording, going back to revise answers, and whether results show straight away or when the instructor releases them.
+- **Invite token:** the per-student link that signs a student in to one assessment.
+
+## Repo layout
+
+- `plan.md`: goals and next steps. Keep it current as steps finish.
+- `research/`: raw inputs, dated (`YYYY-MM-DD-topic.md`): feedback, session notes, data pulls, and the weekly capture's change notes.
+- `proposals/`: write-ups for decisions that need sign-off, with their status near the top. An approved proposal is the record of the decision.
+- `tools/workspace.json`: the Figma file and the app repo the tools work on. The scripts read it; change it there, not in the scripts.
+- `tools/capture/`: turns a live page into editable Figma layers, named after their MUI components. Usage is at the top of `capture.mjs` and `copy.mjs`. `QA.md` records how close each tested site comes out and what can't be fixed. Captures land in `out/`, which is kept out of git.
+  - `screens/` has a screen set per site or app. `oral-instructor` and `oral-student` capture the two apps served locally by `node screens/oral-shared.mjs serve`, with every API call answered from `screens/fixtures/oral/` and anything else blocked. The public sites (`mui-dashboard`, `google-icons`, `tailwind`, `wikipedia`) are the converter's regression tests.
+  - `npm run refresh -- <set> ...` re-captures sets side by side and pastes them, then writes `out/flow-swap.js`, which moves new frames onto their pages when run with use_figma.
+  - `weekly.mjs` re-captures the oral sets when `main` changes in the app's folders, in its own worktree, and writes the merged PRs to `research/<date>-oral-assessment-changes.md`. `weekly.plist` schedules it; it isn't installed.
+  - `node check-anonymise.mjs` and `node check-dashes.mjs` are the converter's self-checks.
+- `tools/design-system/`: use_figma scripts for a design system in Figma; the README says what they expect.
+- `tools/figma-map.js`: regenerates `figma-map.md`.
+
+## Rules
+
+- In Figma, add nothing that isn't needed: no titles, subtitles, notes, placeholders, boxes or backgrounds. Keep layouts loose, so things can be moved around.
+- Whenever you add, move, rename or delete a page or a top-level frame in the Figma file, regenerate `figma-map.md` in the same turn: run `tools/figma-map.js` with use_figma and write what it returns to the file. If the map is over 20 KB, fetch it in parts as the top of the script says, and join them with a script. Never retype it. A new page also needs a line in the script's `about`.
+- Paste only with `copy.mjs --paste`. It asks Matt in a pop-up first and gives him back his app and clipboard. Never drive Figma with keystrokes.
+- No student data in this repo or in Figma. Capture from the fixture-backed screen sets only, never from production. Strip personal details out of real feedback before saving it.
+- Check claims about what the product does against the code or the live product. Never describe a feature that hasn't been verified.
+- Cite evidence so anyone can check it: a file path, a PR or issue number, or a link.

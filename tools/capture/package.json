@@ -1,0 +1,20 @@
+{
+  "name": "capture",
+  "private": true,
+  "description": "Capture a live page as editable Figma layers, named after their MUI components",
+  "type": "module",
+  "scripts": {
+    "login": "node capture.mjs --login",
+    "capture": "node capture.mjs",
+    "copy": "node copy.mjs",
+    "refresh": "node refresh.mjs",
+    "save-login": "node capture.mjs --save-login"
+  },
+  "dependencies": {
+    "@figit/dom-to-figma": "0.2.4",
+    "@figit/fig-kiwi": "0.2.0",
+    "esbuild": "^0.28.2",
+    "fontkit": "2.0.4",
+    "playwright": "^1.63.0"
+  }
+}

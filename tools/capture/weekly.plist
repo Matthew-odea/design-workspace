@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Runs weekly.command in iTerm every Monday at 9:30. Install it once:
+       sed "s|DIR|$PWD|" weekly.plist > ~/Library/LaunchAgents/local.design-workspace.weekly.plist
+       launchctl load ~/Library/LaunchAgents/local.design-workspace.weekly.plist
+     from tools/capture. iTerm, because it already has the permissions the paste needs. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.design-workspace.weekly</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/open</string>
+    <string>-a</string>
+    <string>iTerm</string>
+    <string>DIR/weekly.command</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Weekday</key>
+    <integer>1</integer>
+    <key>Hour</key>
+    <integer>9</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+</dict>
+</plist>
