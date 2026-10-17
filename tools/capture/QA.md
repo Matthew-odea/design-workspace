@@ -26,6 +26,30 @@ Every pasted frame is editable. Text is TEXT layers, icons are vectors, and phot
 | wikipedia | 2-languages | minor | 3.26 / 3.48 | The language panel now shows. 中文 and the ★ marks are missing. The ToC chevrons and the "247 languages" chevron are missing. One text run that starts mid-line overlaps "larger star system" (converter limit). |
 | wikipedia | 3-page-preview | minor | 3.76 / 3.93 | As 2-languages. The card's pointer notch is missing: it's clipped to a rectangle. |
 
+The oral sets were pasted on 17 Oct 2026 and compared by eye with `get_screenshot`, without a pixel diff, so their Diff is blank. Their frames are on RA-Work's Capture tests page (`2:2`).
+
+| Site | Screen | Verdict | Diff | Main remaining differences |
+|---|---|---|---|---|
+| oral-student | 0-no-link | indistinguishable | — | No visible differences; layout, fonts, monospace example link and disabled Go button all match. |
+| oral-student | 1-invite | indistinguishable | — | No visible differences; the document icon, bullet list, help button and Start Assessment button all match. |
+| oral-student | 2-consent | minor | — | The two filled green check-circle icons beside the bullet points render only as tiny green slivers; the rest of the modal, overlay and camera icon match. |
+| oral-student | 2-device-check | noticeable | — | The Input device dropdown is empty in Figma: its 'Default microphone' text and chevron are missing, so it looks like a blank text field; everything else matches. |
+| oral-student | 2-overview | minor | — | The clock icon next to 'Estimated total: ~4 min' renders as a broken arc fragment; everything else matches. |
+| oral-student | 3-question-oral | noticeable | — | The webcam preview in the bottom right is a plain black box (the page shows the green test-camera feed and timestamp), the checkmark and Next chevron icons render as fragments, and the timer shows 0:23 against the page's 0:24. |
+| oral-student | 3-question-written | minor | — | Small stroked icons (the clock in the timer pill, the answered checkmark, the Submit Answer check-circle, and the Previous/Next chevrons) render as broken fragments, and the timer reads 9:53 against 9:54; layout and text match. |
+| oral-student | 4-results | minor | — | The info icon in the AI-generated notice and the three expand chevrons on the question rows render as broken fragments; the score ring, grade badge, text and layout match. |
+| oral-instructor | 0-not-found | indistinguishable | — | No visible differences; only sub-pixel text antialiasing differs. |
+| oral-instructor | 1-sign-in | indistinguishable | — | No visible differences; only sub-pixel text antialiasing differs. |
+| oral-instructor | 2-assessments | indistinguishable | — | No visible differences; only sub-pixel text antialiasing differs. |
+| oral-instructor | 3-create | noticeable | — | All radio buttons (Student Access, Answer Mode, Assessment Type) are missing, the Display Deadline field lost its dd/mm/yyyy placeholder and calendar icon, and the bullet before 'Advanced settings' is gone. |
+| oral-instructor | 4-add-students | minor | — | The arrows in 'Settings → API Tokens' are missing, the CSV example shows '<=' where the page shows a ligature, the drop zone's dashed border is solid, and the upload icon is drawn slightly differently. |
+| oral-instructor | 5-generate-questions | minor | — | The stepper check marks are thin slashes, the Note info icon is broken, the brief text wraps one word later, and the textarea resize handle is missing. |
+| oral-instructor | 5-generating | minor | — | The spinner is a full circle instead of a partial arc, the brief text wraps one word later, and the stepper check marks and Note info icon are malformed as on 5-generate-questions. |
+| oral-instructor | 5-question-editor | minor | — | The clock icons before each '180m' time are missing (it shows '180 m'), and the question text wraps slightly wider. |
+| oral-instructor | 6-monitor | noticeable | — | The 'All Status' dropdown is an empty grey box with no text or chevron, the search icon is distorted, the progress labels don't wrap ('4 / 4 answered100%'), the 'Not Started' pills are a different shape, and the stepper check marks are slashes. |
+| oral-instructor | 7-results | minor | — | The arrows after each 'View' link are missing, and the score text has odd spacing (e.g. '27.3 /30 (91 %)'). |
+| oral-instructor | 7-student-result | minor | — | The expand chevrons on the question rows are tiny or malformed, and the truncated question text cuts off a few characters earlier. |
+
 ## Known limits
 
 These can't be fixed in `capture.mjs`, or weren't this round.
