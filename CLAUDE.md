@@ -16,7 +16,7 @@ This is where the oral assessment platform's product and design work lives: the 
 
 - **Code:** `~/development/AI-Tutor-Agent` (GitHub `Matthew-odea/AI-Tutor-Agent`, branch `main`). The two apps above are React/Vite frontends talking to the FastAPI backend in `src/main/`. API shapes are in `shared/types/api.ts`, generated from the backend's OpenAPI schema. The repo's own `CLAUDE.md` and `docs/ARCHITECTURE.md` describe it; the code wins where they disagree.
   - The apps' local `.env` files point at the production API. Never capture or explore against them; the screen sets serve invented data instead (see below).
-- **Figma:** not created yet. Once it is, put its key, name and Capture tests page id in `tools/workspace.json` and its file key at the top of `tools/figma-map.js`.
+- **Figma:** [RA-Work](https://www.figma.com/design/Mei6MvKKeZ8KAUO2476ScB/RA-Work). Captures paste onto its Capture tests page (`2:2`). Its key, name and that page id are in `tools/workspace.json`, and the key and name again at the top of `tools/figma-map.js`.
   - `figma-map.md` lists every page and top-level frame with its node id and position. Look frames up there instead of searching the file.
 
 ## Glossary
