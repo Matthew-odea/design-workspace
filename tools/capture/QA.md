@@ -26,7 +26,7 @@ Every pasted frame is editable. Text is TEXT layers, icons are vectors, and phot
 | wikipedia | 2-languages | minor | 3.26 / 3.48 | The language panel now shows. 中文 and the ★ marks are missing. The ToC chevrons and the "247 languages" chevron are missing. One text run that starts mid-line overlaps "larger star system" (converter limit). |
 | wikipedia | 3-page-preview | minor | 3.76 / 3.93 | As 2-languages. The card's pointer notch is missing: it's clipped to a rectangle. |
 
-The oral sets were pasted on 17 Oct 2026 and compared by eye with `get_screenshot`, without a pixel diff, so their Diff is blank. Their frames are on RA-Work's Capture tests page (`2:2`).
+The oral sets were pasted on 17 Oct 2026 and compared by eye with `get_screenshot`, without a pixel diff, so their Diff is blank. Their frames are on RA-Work's Page 1 (`0:1`), named by their labels in each set's `flow`.
 
 | Site | Screen | Verdict | Diff | Main remaining differences |
 |---|---|---|---|---|

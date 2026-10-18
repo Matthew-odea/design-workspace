@@ -16,7 +16,7 @@ This is where the oral assessment platform's product and design work lives: the 
 
 - **Code:** `~/development/AI-Tutor-Agent` (GitHub `Matthew-odea/AI-Tutor-Agent`, branch `main`). The two apps above are React/Vite frontends talking to the FastAPI backend in `src/main/`. API shapes are in `shared/types/api.ts`, generated from the backend's OpenAPI schema. The repo's own `CLAUDE.md` and `docs/ARCHITECTURE.md` describe it; the code wins where they disagree.
   - The apps' local `.env` files point at the production API. Never capture or explore against them; the screen sets serve invented data instead (see below).
-- **Figma:** [RA-Work](https://www.figma.com/design/Mei6MvKKeZ8KAUO2476ScB/RA-Work). Captures paste onto its Capture tests page (`2:2`). Its key, name and that page id are in `tools/workspace.json`, and the key and name again at the top of `tools/figma-map.js`.
+- **Figma:** [RA-Work](https://www.figma.com/design/Mei6MvKKeZ8KAUO2476ScB/RA-Work). Page 1 (`0:1`) has today's screens, a row per app laid out by the steps of the user's journey. Captures paste onto Capture tests (`2:2`) first, and refresh.mjs moves them onto Page 1 in place of the old ones. Its key, name and that page id are in `tools/workspace.json`, and the key and name again at the top of `tools/figma-map.js`.
   - `figma-map.md` lists every page and top-level frame with its node id and position. Look frames up there instead of searching the file.
 
 ## Glossary
@@ -34,7 +34,7 @@ This is where the oral assessment platform's product and design work lives: the 
 - `tools/workspace.json`: the Figma file and the app repo the tools work on. The scripts read it; change it there, not in the scripts.
 - `tools/capture/`: turns a live page into editable Figma layers, named after their MUI components. Usage is at the top of `capture.mjs` and `copy.mjs`. `QA.md` records how close each tested site comes out and what can't be fixed. Captures land in `out/`, which is kept out of git.
   - `screens/` has a screen set per site or app. `oral-instructor` and `oral-student` capture the two apps served locally by `node screens/oral-shared.mjs serve`, with every API call answered from `screens/fixtures/oral/` and anything else blocked. The public sites (`mui-dashboard`, `google-icons`, `tailwind`, `wikipedia`) are the converter's regression tests.
-  - `npm run refresh -- <set> ...` re-captures sets side by side and pastes them, then writes `out/flow-swap.js`, which moves new frames onto their pages when run with use_figma.
+  - `npm run refresh -- <set> ...` re-captures sets side by side and pastes them, then writes `out/flow-swap.js`, which moves new frames onto their pages when run with use_figma. A set's `flow` export says where its frames go: the page, the journey's stages and each screen's label. `node layout.mjs <set> ...` writes `out/flow-layout.js`, which places a set's frames there the first time.
   - `weekly.mjs` re-captures the oral sets when `main` changes in the app's folders, in its own worktree, and writes the merged PRs to `research/<date>-oral-assessment-changes.md`. `weekly.plist` schedules it; it isn't installed.
   - `node check-anonymise.mjs` and `node check-dashes.mjs` are the converter's self-checks.
 - `tools/design-system/`: use_figma scripts for a design system in Figma; the README says what they expect.

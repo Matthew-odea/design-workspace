@@ -11,6 +11,5 @@ What we're doing next and why. Update it as steps finish; delete steps once they
 
 All steps below are suggested, not decided.
 
-1. **Lay today's screens out by journey.** All 19 are on RA-Work's Capture tests page (17 Oct). Move copies to a page per app, a column per stage of the user's journey, and give each set a `flow` export so `weekly.mjs` keeps them current.
-2. **Write proposals for the CSE-scale gaps**, starting with whichever the student teams will build first, sized to the decision as `CLAUDE.md` says.
-3. **Plan the extension.** Work out which parts of `capture.mjs` can run in a page as a content script, and which need Node: Playwright, fontkit, the Keychain and the macOS clipboard.
+1. **Write proposals for the CSE-scale gaps**, starting with whichever the student teams will build first, sized to the decision as `CLAUDE.md` says.
+2. **Plan the extension.** Work out which parts of `capture.mjs` can run in a page as a content script, and which need Node: Playwright, fontkit, the Keychain and the macOS clipboard.
