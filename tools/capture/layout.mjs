@@ -2,8 +2,8 @@
 // each, every frame renamed to its label, which says what the screen does (see `flow` in a set). Use it once a set's first captures are pasted; after that refresh.mjs
 // swaps new captures into the same places.
 //   node layout.mjs <set> ...     writes out/flow-layout.js; run that with the Figma MCP's use_figma
-// It moves each frame from Capture tests, or keeps one already on the page under its new name, so it can run again.
-// Labels it drew before are replaced. It returns the frames it couldn't find.
+// It moves each frame from Capture tests, or keeps one already on its page under its new name, so it can run again
+// (only its own page: a copy elsewhere with the same name is left alone). Labels it drew before, on any page, are replaced. Sets that share a page stack as rows. It returns the frames it couldn't find.
 import { writeFileSync } from 'node:fs';
 import { workspace } from './workspace.mjs';
 
@@ -24,16 +24,15 @@ async function layout(rows, testsPage) {
   const tests = await figma.getNodeByIdAsync(testsPage);
   await tests.loadAsync();
   const missing = [];
-  // Every row's old labels go first: two rows can share a stage name.
-  for (const { page: pageId, row, stages } of rows) {
-    const page = await figma.getNodeByIdAsync(pageId);
-    await page.loadAsync();
-    const drawn = new Set([row, ...stages.map(([s]) => s)]);
-    for (const n of page.children.filter((n) => n.type === 'TEXT' && drawn.has(n.characters) && n.name.startsWith('Label / '))) n.remove();
-  }
-  let y = 0;
+  const pages = figma.root.children;
+  for (const p of pages) await p.loadAsync();
+  // Every row's old labels go first, wherever they are: two rows can share a stage name.
+  const drawn = new Set(rows.flatMap(({ row, stages }) => [row, ...stages.map(([s]) => s)]));
+  for (const p of pages) for (const n of p.children.filter((n) => n.type === 'TEXT' && drawn.has(n.characters) && n.name.startsWith('Label / '))) n.remove();
+  const ys = {}; // the next row's top, per page
   for (const { set, page: pageId, row, stages, labels } of rows) {
     const page = await figma.getNodeByIdAsync(pageId);
+    let y = ys[pageId] ?? 0;
     const label = (chars, x, ly, size, style = 'Bold') => {
       const t = figma.createText();
       t.fontName = { family: 'Inter', style };
@@ -59,7 +58,7 @@ async function layout(rows, testsPage) {
       }
       x += STAGE_GAP - GAP;
     }
-    y = top + LABEL + tallest + ROW_GAP;
+    ys[pageId] = top + LABEL + tallest + ROW_GAP;
   }
   return { missing };
 }
