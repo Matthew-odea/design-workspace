@@ -44,6 +44,7 @@ This is where the oral assessment platform's product and design work lives: the 
 
 ## Rules
 
+- Keep all git work local, in every repo this project touches. Commit to local branches only. Never push a branch or open a PR unless Matt explicitly asks for that change.
 - In Figma, add nothing that isn't needed: no titles, subtitles, notes, placeholders, boxes or backgrounds. Keep layouts loose, so things can be moved around.
 - Whenever you add, move, rename or delete a page or a top-level frame in the Figma file, regenerate `figma-map.md` in the same turn with `node tools/capture/regen-map.mjs`, which also rewrites `screen-map.md`. Never retype either. A new page also needs a line in the script's `about`.
 - Keep `screen-map.md` current: after changing a screen set (a screen, its `flow` label or stage, `shows`, `source` or `route`) or regenerating `figma-map.md`, run `node tools/capture/screen-map.mjs` in the same turn. Every screen needs `shows` (what it shows and when a user sees it) and `source` (the `file:line` that renders it). The pre-commit hook refuses a commit while the map is stale or a screen lacks either; enable it once per clone with `git config core.hooksPath .githooks`. `weekly.mjs` regenerates the map itself.

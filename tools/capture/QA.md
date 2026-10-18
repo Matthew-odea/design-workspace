@@ -2,6 +2,24 @@
 
 How close `capture.mjs` comes to each page it was tested on, and what it can't get right. Each frame was pasted into Figma, rendered 1:1 with `get_screenshot`, and compared with the page's `.png`. These are the public test sites (`screens/mui-dashboard.mjs`, `google-icons.mjs`, `tailwind.mjs`, `wikipedia.mjs`); re-run them after changing `capture.mjs`, and add the app's own sets once they've been compared the same way.
 
+## What changed (18 Oct 2026)
+
+Fixes in `capture.mjs` for the faults that repeated across the 171 oral frames, each checked by pasting its example screens and running `diff.py` on them (mean before → after). `node check-native.mjs` checks them all on a made-up page.
+
+- **Circles in stroked icons.** SVG lets an arc's one-digit flags run into the next number (`a9 9 0 11-18 0`), which the converter's path parser read as ordinary numbers, so every Heroicons circle, alert, info and clock icon, and spinner, came out a stray arc. Each arc's numbers are now written out one by one. oral-student 9-not-found 0.1 → 0.0, and the icons on every other example.
+- **Arrows, ticks and clocks.** The converter fetches only each font's Latin subset from Fontsource, so → ← ✓ ▸ ▾ ⏱ ⌘ drew as glyph 0 ("R" for ←) or nothing. Runs of symbols now name Noto Sans Symbols or Noto Sans Symbols 2, whichever has each character (read from its file), and a font loader fetches their symbols subset. oral-instructor 4-add-students, 1-forgot-password, 5-question-add, 5-generation-done, 3-create-custom; Tailwind's ⌘K.
+- **Dropdowns, radios, checkboxes, date fields and audio players.** What the browser draws inside a form control isn't in the page, so the converter drew empty boxes, and an audio player's fallback text. Each is now drawn as a layer laid over the control: the selected option and arrow, Chrome's 13px radio or checkbox, the field's format or value in the computer's locale with the calendar icon, and a player bar. oral-student 2-device-check, oral-instructor 6-monitor; 3-create's radios and date (0.4 → 0.4, with the radios and "dd/mm/yyyy, --:-- --" now drawn); oral-student 3-recorded 1.4 → 0.3, 3-uploading 1.3 → 0.3.
+- **Webcam preview.** A `<video>` came out black; it's now the frame it was showing, as a picture. oral-student 3-recording 1.1 → 0.6.
+- **Rings with a gap.** Tailwind's ring-offset is two plain rings, and the converter turned the wider one into a stroke as wide as both, covering the gap. On a box that doesn't clip it's now an outline with an offset, which the converter draws with the gap. A clipping box (an input) keeps its shadows, reordered, since Figma paints the last one on top where CSS paints the first. oral-student 9-camera-revoked 1.1 → 0.6; the Subject field on oral-instructor 6-invite-modal.
+- **Dashed borders.** The converter cuts a dashed border into pieces, but not on an auto-layout frame, where it kept one solid stroke. That stroke is now dashed as Chrome dashes it, three widths on and two off. oral-instructor 4-csv-drag 0.9 → 0.8.
+- **Inside list markers.** Only outside markers were drawn; `list-inside` bullets and numbers are now drawn at the start of the first line. oral-instructor 4-csv-error 0.9 → 0.7, and the help list on 3-help.
+- **The score ring's arc.** `bakeDashes` took the rotation off the box holding an SVG, not off a rotated SVG itself, so the converter dropped the turn. oral-student 4-results 0.7 → 0.5.
+- **Popups painting under later content.** A positioned box with a z-index stayed in its parent's frame, under whatever followed that parent. One that something later paints over is now lifted into the frame of the box it stacks in, above that frame's layers by z-index, and pinned top-left so Figma resizing its new parent doesn't move it. oral-student 3-help 18.4 → 0.6, oral-instructor 2-account-menu 1.1 → 0.5; MUI DataGrid's column separators on mui-dashboard now paint over the next header cell, as in CSS.
+- **Blank lines in a textarea.** The converter lays text out by line boxes and an empty line has none; empty lines now hold a no-break space. oral-instructor 6-invite-modal 1.6 → 1.0.
+- **Screen set:** oral-student 2-device-check and 2-device-check-camera now wait for the microphone to be granted, since under load the screen was captured on "Requesting microphone access".
+
+The oral table below was re-checked after these fixes, on the full recapture and paste.
+
 How to read the table:
 - **Verdict** is how the frame looks at 1:1, at a glance, next to the screenshot.
 - **Diff** is the mean per-pixel difference (0–255) between the page `.png` and the Figma render, now and in the round before. Live pages change between captures, so the second number is a rough guide.
@@ -26,186 +44,191 @@ Every pasted frame is editable. Text is TEXT layers, icons are vectors, and phot
 | wikipedia | 2-languages | minor | 3.26 / 3.48 | The language panel now shows. 中文 and the ★ marks are missing. The ToC chevrons and the "247 languages" chevron are missing. One text run that starts mid-line overlaps "larger star system" (converter limit). |
 | wikipedia | 3-page-preview | minor | 3.76 / 3.93 | As 2-languages. The card's pointer notch is missing: it's clipped to a rectangle. |
 
-The oral sets were pasted on 17 Oct 2026 and compared with `diff.py` on 18 Oct 2026. Diff is the mean from that run. The 19 screens checked by eye on 17 Oct keep that verdict; the rest are "close" where the mean is 3 or under with no 200px band over 12. "Close" is by the numbers only: faults like a lost icon circle or an empty dropdown barely move the mean, so read the last column. The faults that repeat most are listed in `plan.md`. Their frames are on RA-Work's Instructor and Student pages, named by their labels in each set's `flow`.
+The oral sets were captured and pasted again after the converter fixes, and re-checked with `diff.py` on 18 Oct 2026. Diff is the mean from that run. The 62 screens read by eye on 18 Oct (strips and zoomed crops) have that verdict; the rest are "close" where the mean is 3 or under with no 200px band over 12, and no frame has a band over 12. "Close" is by the numbers only: faults like a misdrawn icon or a missing toast barely move the mean, so read the last column. The faults that repeat most are listed in `plan.md`. Their frames are on RA-Work's Instructor and Student pages, named by their labels in each set's `flow`.
 
 | Site | Screen | Verdict | Diff | Main remaining differences |
 |---|---|---|---|---|
-| oral-student | 0-no-link | indistinguishable | 0.6 | No visible differences; layout, fonts, monospace example link and disabled Go button all match. |
-| oral-student | 1-invite | indistinguishable | 0.4 | No visible differences; the document icon, bullet list, help button and Start Assessment button all match. |
-| oral-student | 1-invite-checking | close | 0.1 | The spinner is a full circle instead of a partial arc. |
+| oral-student | 0-no-link | indistinguishable | 0.6 | No visible differences. |
+| oral-student | 1-invite | indistinguishable | 0.4 | No visible differences. |
+| oral-student | 1-invite-checking | close | 0.1 | The spinner is a full circle instead of a partial arc: it is a CSS border with only the top side coloured, and the converter colours the whole border. |
 | oral-student | 1-invite-closed | close | 0.1 | None visible. |
 | oral-student | 1-invite-expired | close | 0.1 | None visible. |
 | oral-student | 1-invite-failed | close | 0.2 | None visible. |
-| oral-student | 1-invite-feedback | close | 0.3 | The document icon is redrawn with heavier strokes. |
+| oral-student | 1-invite-feedback | close | 0.2 | None visible. |
 | oral-student | 1-invite-invalid | close | 0.2 | None visible. |
 | oral-student | 1-invite-no-token | close | 0.1 | None visible. |
-| oral-student | 2-consent | minor | 0.6 | The two filled green check-circle icons beside the bullet points render only as tiny green slivers; the rest of the modal, overlay and camera icon match. |
-| oral-student | 2-consent-not-saved | close | 0.9 | As 2-overview: the clock icon next to the estimated time is drawn as a broken arc. |
-| oral-student | 2-device-check | noticeable | 0.6 | The Input device dropdown is empty in Figma: its 'Default microphone' text and chevron are missing, so it looks like a blank text field; everything else matches. |
-| oral-student | 2-device-check-camera | close | 0.6 | As 2-device-check (the Input device dropdown is empty), and the ✓ after "Sound detected" is drawn as an "M". |
-| oral-student | 2-device-check-no-camera | close | 0.7 | As 2-device-check-camera. |
-| oral-student | 2-loading | close | 0.1 | The spinner is a full circle instead of a partial arc. |
-| oral-student | 2-mic-denied | close | 0.4 | The alert icon loses its circle, leaving a broken "!". |
-| oral-student | 2-mic-missing | close | 0.4 | As 2-mic-denied. |
+| oral-student | 2-consent | indistinguishable | 0.4 | No visible differences; the two check-circles now draw. |
+| oral-student | 2-consent-not-saved | close | 1.0 | None visible. |
+| oral-student | 2-device-check | close | 0.6 | The Input device dropdown is now drawn with its text and arrow; the card's shadow is slightly darker. |
+| oral-student | 2-device-check-camera | close | 0.6 | As 2-device-check. The ✓ after "Sound detected" now draws. |
+| oral-student | 2-device-check-no-camera | close | 0.6 | As 2-device-check. |
+| oral-student | 2-loading | close | 0.1 | As 1-invite-checking: the spinner is a full circle instead of a partial arc: it is a CSS border with only the top side coloured, and the converter colours the whole border. |
+| oral-student | 2-mic-denied | indistinguishable | 0.4 | No visible differences. |
+| oral-student | 2-mic-missing | close | 0.4 | None visible. |
 | oral-student | 2-mic-requesting | close | 0.3 | None visible. |
-| oral-student | 2-overview | minor | 0.7 | The clock icon next to 'Estimated total: ~4 min' renders as a broken arc fragment; everything else matches. |
-| oral-student | 2-overview-proctored | close | 0.9 | As 2-overview. |
-| oral-student | 2-overview-written | close | 0.9 | As 2-overview, and the first bullet wraps a word later. |
-| oral-student | 3-answer-saved | close | 0.9 | As 3-ready-to-record. |
-| oral-student | 3-camera-minimised | close | 0.4 | None visible; the countdown digits sit a pixel or two off. |
-| oral-student | 3-draft-recovered | close | 0.5 | The info icon, the Submit check-circle and the timer's clock icon lose their circles. |
-| oral-student | 3-help | noticeable | 18.4 | The question card, progress card, preparation timer and I'm Ready button paint on top of the help modal and outside the dim overlay; the help list loses its bullets; the webcam preview is a plain black box. |
-| oral-student | 3-last-question | close | 0.9 | As 3-ready-to-record, and the answered check-circle loses its circle. |
-| oral-student | 3-mic-starting | close | 0.3 | None visible; the timer digits sit a pixel or two off. |
-| oral-student | 3-paused | close | 1.0 | As 3-recording (Resume and Stop icons). |
-| oral-student | 3-question-oral | noticeable | 1.2 | The webcam preview in the bottom right is a plain black box (the page shows the green test-camera feed and timestamp), the checkmark and Next chevron icons render as fragments, and the timer shows 0:23 against the page's 0:24. |
-| oral-student | 3-question-written | minor | 0.3 | Small stroked icons (the clock in the timer pill, the answered checkmark, the Submit Answer check-circle, and the Previous/Next chevrons) render as broken fragments, and the timer reads 9:53 against 9:54; layout and text match. |
-| oral-student | 3-ready-to-record | close | 1.0 | The webcam preview is a plain black box, and the mic icon on Start Recording is drawn as fragments. |
-| oral-student | 3-recorded | close | 1.4 | The webcam preview is a plain black box, the audio player is replaced by its fallback text "Your browser does not support audio playback.", and the Submit check-circle loses its circle. |
-| oral-student | 3-recording | close | 1.1 | The webcam preview is a plain black box, and the Pause and Stop icons lose their circles. |
-| oral-student | 3-saving | close | 1.2 | As 3-uploading. |
-| oral-student | 3-timeout-offline | close | 1.1 | The Submit check-circle loses its circle, the warning triangle loses its "!", and the focused textarea's offset ring is a solid thick border. |
-| oral-student | 3-timeout-recording | close | 1.0 | As 3-ready-to-record. |
-| oral-student | 3-timeout-sent | close | 0.3 | As 3-timer-danger, and the warning triangle loses its "!". |
-| oral-student | 3-timeout-skipped | close | 0.3 | The warning triangle loses its "!". |
-| oral-student | 3-timer-critical | close | 0.3 | As 3-timer-danger. |
-| oral-student | 3-timer-danger | close | 0.2 | As 3-timer-warning (clock and Next chevron). |
-| oral-student | 3-timer-expired | close | 0.2 | As 3-timer-danger. |
-| oral-student | 3-timer-warning | close | 0.3 | As 3-question-written: the clock icon is a broken arc, the Next chevron is a short dash, and the timer reads 0:43 against the page's 0:44. |
-| oral-student | 3-upload-failed | close | 1.2 | As 3-recorded, and the alert icon loses its circle. |
-| oral-student | 3-uploading | close | 1.3 | As 3-recorded, and the speaker icon is missing. |
-| oral-student | 3-written-locked | close | 0.2 | The clock icon in the timer pill is drawn as a broken arc. |
+| oral-student | 2-overview | close | 0.7 | None visible. |
+| oral-student | 2-overview-proctored | close | 0.9 | None visible. |
+| oral-student | 2-overview-written | close | 0.9 | The second bullet wraps a word later. |
+| oral-student | 3-answer-saved | close | 0.3 | None visible. |
+| oral-student | 3-camera-minimised | close | 0.4 | The countdown digits sit a pixel or two off. |
+| oral-student | 3-draft-recovered | close | 0.4 | None visible. |
+| oral-student | 3-help | indistinguishable | 0.6 | No visible differences; the modal now paints over the page, the help list has its bullets and the webcam preview shows its frame. |
+| oral-student | 3-last-question | close | 0.3 | None visible. |
+| oral-student | 3-mic-starting | close | 0.3 | The timer digits sit a pixel or two off. |
+| oral-student | 3-paused | close | 0.3 | None visible. |
+| oral-student | 3-question-oral | indistinguishable | 0.5 | No visible differences; the webcam preview shows its frame. |
+| oral-student | 3-question-written | close | 0.3 | The timer reads 9:53 against the page's 9:54 (captured a moment later), and the textarea's resize grip is missing. |
+| oral-student | 3-ready-to-record | close | 0.3 | None visible. |
+| oral-student | 3-recorded | close | 0.3 | The audio player is a drawn, simplified version of Chrome's player. |
+| oral-student | 3-recording | indistinguishable | 0.3 | No visible differences. |
+| oral-student | 3-saving | close | 0.3 | As 3-recorded. |
+| oral-student | 3-timeout-offline | minor | 1.1 | The focused textarea's ring is drawn 4px thick where the page's is 2px. |
+| oral-student | 3-timeout-recording | close | 0.4 | None visible. |
+| oral-student | 3-timeout-sent | minor | 0.9 | As 3-timeout-offline: the focused textarea's ring is 4px thick against the page's 2px. New since the converter fixes (0.3 before). |
+| oral-student | 3-timeout-skipped | close | 0.3 | None visible. |
+| oral-student | 3-timer-critical | close | 0.2 | As 3-timer-warning. |
+| oral-student | 3-timer-danger | close | 0.2 | As 3-timer-warning (0:18 against 0:19). |
+| oral-student | 3-timer-expired | close | 0.2 | None visible. |
+| oral-student | 3-timer-warning | close | 0.3 | The timer can read a second behind the page (captured a moment later). |
+| oral-student | 3-upload-failed | close | 0.3 | As 3-recorded. |
+| oral-student | 3-uploading | close | 0.3 | As 3-recorded. |
+| oral-student | 3-written-locked | close | 0.3 | None visible. |
 | oral-student | 4-ready-to-submit | close | 0.0 | None visible. |
-| oral-student | 4-results | minor | 0.7 | The score ring's arc is rotated about the wrong point, the info icon in the AI-generated notice and the three expand chevrons on the question rows render as broken fragments; the grade badge, text and layout match. |
-| oral-student | 4-submit-confirm | close | 0.2 | The timer's clock icon behind the dialog is drawn as a broken arc. |
-| oral-student | 4-submit-confirm-locked | close | 0.5 | The webcam preview is a plain black box, and the Submit check-circle loses its circle. |
-| oral-student | 4-submit-failed | close | 0.3 | The alert icon loses its circle and the timer's clock icon is a broken arc. |
-| oral-student | 4-submit-unanswered | close | 0.6 | As 4-submit-confirm-locked. |
+| oral-student | 4-results | indistinguishable | 0.5 | No visible differences; the score ring's arc, the info icon and the chevrons match. |
+| oral-student | 4-submit-confirm | indistinguishable | 0.3 | No visible differences. |
+| oral-student | 4-submit-confirm-locked | minor | 0.6 | The webcam preview paints above the dialog's dim backdrop, so it shows bright where the page dims it. |
+| oral-student | 4-submit-failed | close | 0.3 | None visible. |
+| oral-student | 4-submit-unanswered | minor | 0.6 | As 4-submit-confirm-locked. |
 | oral-student | 4-submitted | close | 0.1 | None visible. |
 | oral-student | 5-evaluating | close | 0.2 | None visible. |
-| oral-student | 5-not-released | close | 0.3 | The padlock icon is drawn as fragments: its body is missing. |
+| oral-student | 5-not-released | indistinguishable | 0.2 | No visible differences; the padlock now draws whole. |
 | oral-student | 5-not-submitted | close | 0.2 | None visible. |
-| oral-student | 5-taking-longer | close | 0.3 | The clock icon is drawn as a broken arc. |
+| oral-student | 5-taking-longer | close | 0.2 | None visible. |
 | oral-student | 6-no-results | close | 0.1 | None visible. |
-| oral-student | 6-pdf-failed | close | 0.8 | The score ring's arc starts in the wrong place (rotated about the wrong point), and the error toast's icon loses its circle. |
-| oral-student | 6-results-error | close | 0.0 | The alert icon loses its circle, leaving a broken "!", and the close X is thinner. |
-| oral-student | 6-results-unmarked | close | 0.7 | The score ring's arc is rotated about the wrong point, so it pokes out of the ring at the top right, and the info icon loses its circle. |
-| oral-student | 9-access-denied | close | 0.1 | As 9-not-open. |
-| oral-student | 9-browser-unsupported | close | 0.3 | As 3-question-written: the clock icon is a broken arc and the Next chevron is a short dash. |
-| oral-student | 9-camera-regrant | close | 1.0 | As 9-camera-revoked. |
-| oral-student | 9-camera-revoked | close | 1.1 | The numbers of the "How to restore access" list are missing, the camera-off icon loses its circle (only the slash is left), and the focused Restore Camera button's offset ring is a solid thick border. |
-| oral-student | 9-closed | close | 0.1 | As 9-not-open, and the error message wraps a word later. |
+| oral-student | 6-pdf-failed | close | 0.6 | None visible. |
+| oral-student | 6-results-error | close | 0.0 | None visible. |
+| oral-student | 6-results-unmarked | indistinguishable | 0.5 | No visible differences; the score ring's arc starts at the top. |
+| oral-student | 9-access-denied | close | 0.0 | None visible. |
+| oral-student | 9-browser-unsupported | close | 0.3 | As 3-question-written. |
+| oral-student | 9-camera-regrant | close | 0.6 | As 9-camera-revoked. |
+| oral-student | 9-camera-revoked | minor | 0.6 | The no-entry icon's circle is drawn as a rounded square, a little larger: its two 180° arcs are each turned into one curve. |
+| oral-student | 9-closed | close | 0.1 | None visible. |
 | oral-student | 9-crash | close | 0.2 | None visible. |
 | oral-student | 9-crash-unsaved | close | 0.5 | None visible. |
-| oral-student | 9-deadline-passed | close | 0.1 | As 9-closed. |
+| oral-student | 9-deadline-passed | close | 0.1 | None visible. |
 | oral-student | 9-no-questions | close | 0.0 | None visible. |
-| oral-student | 9-not-found | close | 0.1 | As 9-not-open. |
-| oral-student | 9-not-open | close | 0.1 | The alert icon loses its circle, leaving a broken "!", and the close X is thinner. |
-| oral-student | 9-offline | close | 0.3 | As 3-question-written (clock icon, Next chevron, timer one second behind), and the offline banner's icon is drawn as fragments. |
-| oral-student | 9-proctoring-degraded | close | 1.2 | As 9-proctoring-warning. |
-| oral-student | 9-proctoring-warning | close | 1.2 | The webcam preview is a plain black box. |
+| oral-student | 9-not-found | close | 0.0 | None visible. |
+| oral-student | 9-not-open | indistinguishable | 0.0 | No visible differences; the alert icon and close X match. |
+| oral-student | 9-offline | close | 0.3 | As 3-question-written. |
+| oral-student | 9-proctoring-degraded | close | 0.5 | None visible. |
+| oral-student | 9-proctoring-warning | indistinguishable | 0.6 | No visible differences; the webcam preview shows its frame. |
 | oral-instructor | 0-not-found | indistinguishable | 0.3 | No visible differences; only sub-pixel text antialiasing differs. |
-| oral-instructor | 1-forgot-password | close | 0.2 | The ← before "Back to Sign In" is drawn as an "R". |
+| oral-instructor | 1-forgot-password | close | 0.1 | The ← before "Back to Sign In" now draws, from Noto Sans Symbols, a little longer than Chrome's. |
 | oral-instructor | 1-reset-link-sent | close | 0.3 | As 1-forgot-password. |
 | oral-instructor | 1-sign-in | indistinguishable | 0.1 | No visible differences; only sub-pixel text antialiasing differs. |
-| oral-instructor | 1-sign-in-unavailable | close | 0.1 | As 1-sign-in-wrong. |
-| oral-instructor | 1-sign-in-wrong | close | 0.1 | The circle of the alert icon is missing, leaving a broken "!", and the close X is thinner. |
-| oral-instructor | 2-account-menu | close | 1.1 | The account menu paints under the "+ Create Assessment" and Refresh buttons, which show through it. |
+| oral-instructor | 1-sign-in-unavailable | close | 0.1 | None visible. |
+| oral-instructor | 1-sign-in-wrong | indistinguishable | 0.1 | No visible differences; the alert icon and close X match. |
+| oral-instructor | 2-account-menu | indistinguishable | 0.5 | No visible differences; the menu now paints over the buttons. |
 | oral-instructor | 2-assessments | indistinguishable | 0.4 | No visible differences; only sub-pixel text antialiasing differs. |
 | oral-instructor | 2-assessments-delete | close | 0.4 | None visible; only sub-pixel text antialiasing differs. |
 | oral-instructor | 2-assessments-empty | close | 0.2 | None visible. |
-| oral-instructor | 2-delete-failed | close | 0.4 | The alert icon loses its circle, leaving a broken "!", and the close X is thinner. |
-| oral-instructor | 3-create | noticeable | 0.4 | All radio buttons (Student Access, Answer Mode, Assessment Type) are missing, the Display Deadline field lost its dd/mm/yyyy placeholder and calendar icon, and the bullet before 'Advanced settings' is gone. |
-| oral-instructor | 3-create-custom | close | 0.5 | As 3-create (radio buttons and date placeholders missing), and the two heads-up warnings wrap a word later. |
-| oral-instructor | 3-create-errors | close | 0.5 | As 3-create, and the focused Create Assessment button's offset ring is drawn as a solid thick border. |
-| oral-instructor | 3-create-scheduled | close | 0.4 | As 3-create: the radio buttons and the dd/mm/yyyy placeholders of the four date fields are missing. |
-| oral-instructor | 3-create-written | close | 0.4 | As 3-create: the radio buttons, the deadline's dd/mm/yyyy placeholder and its calendar icon are missing. |
-| oral-instructor | 3-created | close | 0.8 | As 4-add-students (→ arrows missing, solid drop-zone border, redrawn upload icon), and the toast's check-circle loses its circle. |
-| oral-instructor | 4-add-students | minor | 0.7 | The arrows in 'Settings → API Tokens' are missing, the CSV example shows '<=' where the page shows a ligature, the drop zone's dashed border is solid, and the upload icon is drawn slightly differently. |
-| oral-instructor | 4-csv-drag | close | 0.9 | As 4-add-students: the dashed drop-zone border is solid, the → arrows are missing and the upload icon is redrawn. |
-| oral-instructor | 4-csv-drag-wrong | close | 0.9 | As 4-csv-drag. |
-| oral-instructor | 4-csv-error | close | 0.9 | As 4-add-students, and the error list's bullets are missing. |
-| oral-instructor | 4-csv-preview | close | 0.8 | As 4-add-students. |
-| oral-instructor | 4-csv-uploaded | close | 0.9 | The stepper and toast check-circles and the Note info icon lose their circles. |
+| oral-instructor | 2-delete-failed | indistinguishable | 0.4 | No visible differences. |
+| oral-instructor | 3-create | close | 0.4 | The radios, the "dd/mm/yyyy, --:-- --" placeholder with its calendar icon and the ▸ before "Advanced settings" now draw; the date text is a pixel or two narrower. |
+| oral-instructor | 3-create-custom | close | 0.5 | As 3-create, and the two heads-up warnings wrap a word later. |
+| oral-instructor | 3-create-errors | close | 0.4 | As 3-create. The focused Create Assessment button's ring has its gap. |
+| oral-instructor | 3-create-scheduled | close | 0.5 | As 3-create, on all four date fields. |
+| oral-instructor | 3-create-written | close | 0.4 | As 3-create. |
+| oral-instructor | 3-created | close | 0.8 | As 4-add-students. |
+| oral-instructor | 4-add-students | close | 0.7 | The CSV example shows "<=" where the page shows a Fira Code ligature (a known limit). The → arrows, the dashed drop zone and the upload icon match. |
+| oral-instructor | 4-csv-drag | close | 0.8 | As 4-add-students. |
+| oral-instructor | 4-csv-drag-wrong | close | 0.8 | As 4-add-students. |
+| oral-instructor | 4-csv-error | close | 0.7 | As 4-add-students. The error list has its bullets. |
+| oral-instructor | 4-csv-preview | close | 0.7 | As 4-add-students. |
+| oral-instructor | 4-csv-uploaded | indistinguishable | 0.9 | No visible differences. |
 | oral-instructor | 4-ed-failed | close | 0.7 | As 4-add-students. |
-| oral-instructor | 4-ed-imported | close | 0.8 | As 4-add-students, and the "imported" toast's check-circle loses its circle. |
-| oral-instructor | 5-brief-failed | close | 0.9 | The Note info icon loses its circle. |
-| oral-instructor | 5-brief-saved | close | 0.9 | The stepper and toast check-circles and the Note info icon lose their circles. |
-| oral-instructor | 5-brief-short | close | 1.3 | The Note info icon loses its circle, and the focused textarea's offset ring is drawn as a solid thick border. |
-| oral-instructor | 5-generate-questions | minor | 1.2 | The stepper check marks are thin slashes, the Note info icon is broken, the brief text wraps one word later, and the textarea resize handle is missing. |
-| oral-instructor | 5-generating | minor | 1.1 | The spinner is a full circle instead of a partial arc, the brief text wraps one word later, and the stepper check marks and Note info icon are malformed as on 5-generate-questions. |
-| oral-instructor | 5-generation-done | close | 1.0 | The brief wraps a word later, the success icon loses its circle, and the ✓ before "Question generation completed successfully!" is missing. |
-| oral-instructor | 5-generation-failed | close | 1.0 | The brief wraps a word later, and the alert and Note info icons lose their circles. |
-| oral-instructor | 5-generation-partial | close | 1.0 | As 5-generation-done. |
-| oral-instructor | 5-generation-queued | close | 1.1 | The brief wraps a word later, and the clock and Note info icons lose their circles. |
-| oral-instructor | 5-no-brief | close | 0.8 | The Note info icon loses its circle. |
-| oral-instructor | 5-question-add | close | 0.9 | As 5-question-editor, and the difficulty and type dropdowns are empty boxes with no text or chevron. |
-| oral-instructor | 5-question-added | close | 1.2 | As 5-question-saved. |
+| oral-instructor | 4-ed-imported | close | 0.7 | As 4-add-students. |
+| oral-instructor | 5-brief-failed | close | 0.9 | None visible. |
+| oral-instructor | 5-brief-saved | close | 1.0 | None visible. |
+| oral-instructor | 5-brief-short | indistinguishable | 0.8 | No visible differences; the focused textarea's ring has its gap. |
+| oral-instructor | 5-generate-questions | close | 1.2 | The brief wraps a word later, and the textarea's resize grip is missing. |
+| oral-instructor | 5-generating | minor | 1.0 | As 5-generate-questions, and the spinner is a full circle instead of a partial arc: it is a CSS border with only the top side coloured, and the converter colours the whole border. |
+| oral-instructor | 5-generation-done | close | 0.9 | The brief wraps a word later. The success icon, the ✓ and the → arrows draw. |
+| oral-instructor | 5-generation-failed | close | 1.0 | The brief wraps a word later. |
+| oral-instructor | 5-generation-partial | close | 0.9 | As 5-generation-done. |
+| oral-instructor | 5-generation-queued | close | 1.0 | The brief wraps a word later. |
+| oral-instructor | 5-no-brief | close | 0.8 | None visible. |
+| oral-instructor | 5-question-add | minor | 0.9 | As 5-question-editor, and "Minimum 10 characters" has a wider space after the 10. The type and difficulty dropdowns now draw. |
+| oral-instructor | 5-question-added | close | 1.2 | As 5-question-editor. |
 | oral-instructor | 5-question-delete | close | 1.1 | As 5-question-editor. |
-| oral-instructor | 5-question-deleted | close | 0.9 | As 5-question-saved. |
+| oral-instructor | 5-question-deleted | close | 0.9 | As 5-question-editor. |
 | oral-instructor | 5-question-edit-error | close | 0.7 | As 5-question-editor. |
 | oral-instructor | 5-question-editing | close | 0.8 | As 5-question-editor. |
-| oral-instructor | 5-question-editor | minor | 0.8 | The clock icons before each '180m' time are missing (it shows '180 m'), and the question text wraps slightly wider. |
-| oral-instructor | 5-question-save-failed | close | 0.7 | As 5-question-editor, and the alert icon loses its circle. |
-| oral-instructor | 5-question-saved | close | 1.0 | As 5-question-editor, and the toast's check-circle loses its circle. |
-| oral-instructor | 5-questions-editable | close | 1.1 | As 5-question-editor: the clock icon before each "180m" is missing ("180 m") and question text wraps a word later. |
+| oral-instructor | 5-question-editor | minor | 0.8 | The ⏱ before each time limit is monochrome and larger (a known limit), and the space after it lands inside the time: "⏱180 m" for "⏱ 180m". |
+| oral-instructor | 5-question-save-failed | close | 0.7 | As 5-question-editor. |
+| oral-instructor | 5-question-saved | close | 1.0 | As 5-question-editor. |
+| oral-instructor | 5-questions-editable | close | 1.1 | As 5-question-editor. |
 | oral-instructor | 5-questions-empty | close | 0.2 | None visible. |
 | oral-instructor | 6-all-evaluated | close | 1.4 | As 6-monitor. |
-| oral-instructor | 6-all-submitted | close | 1.5 | As 6-monitor. |
-| oral-instructor | 6-evaluate-failed | close | 1.5 | As 6-monitor, and the error toast's icon loses its circle. |
+| oral-instructor | 6-all-submitted | close | 1.4 | As 6-monitor. |
+| oral-instructor | 6-evaluate-failed | close | 1.5 | As 6-monitor. |
 | oral-instructor | 6-evaluating | close | 1.3 | As 6-monitor. |
-| oral-instructor | 6-invite-modal | close | 1.6 | The email body textarea loses its blank lines, so the template runs together, and the focused Subject field's offset ring is a solid thick border. |
+| oral-instructor | 6-invite-modal | close | 1.0 | As 6-monitor behind the dialog. The email body keeps its blank lines and the Subject field's ring has its gap; the textarea's resize grip is missing. |
 | oral-instructor | 6-invite-not-emailed | close | 1.4 | As 6-monitor. |
-| oral-instructor | 6-invite-resent | close | 1.4 | As 6-monitor. |
-| oral-instructor | 6-invites-failed | close | 1.3 | As 6-invite-modal: the email body loses its blank lines. |
+| oral-instructor | 6-invite-resent | noticeable | 4.5 | New since the converter fixes (1.4 before). In Jordan Okafor's row, Copy Link drops to a second line, so the row is taller, every row below moves down, and the "In Progress" text sits below its pill. The wrap is already in the captured payload: there is a 31px gap after "Invite sent ✓" where the page has 8px, and the space before the ✓ is gone. That points at the new symbol-run span. Otherwise as 6-monitor. |
+| oral-instructor | 6-invites-failed | close | 1.0 | As 6-invite-modal. |
 | oral-instructor | 6-invites-partial | close | 1.4 | As 6-monitor. |
-| oral-instructor | 6-invites-sent | close | 1.4 | As 6-monitor, and the toast's check-circle loses its circle. |
+| oral-instructor | 6-invites-sent | close | 1.4 | As 6-monitor. |
 | oral-instructor | 6-link-copied | close | 1.4 | As 6-monitor. |
-| oral-instructor | 6-monitor | noticeable | 1.3 | The 'All Status' dropdown is an empty grey box with no text or chevron, the search icon is distorted, the progress labels don't wrap ('4 / 4 answered100%'), the 'Not Started' pills are a different shape, and the stepper check marks are slashes. |
-| oral-instructor | 6-monitor-empty | close | 0.8 | The All Status dropdown is an empty box and the search icon loses its circle. |
-| oral-instructor | 6-monitor-no-match | close | 1.1 | The All Status dropdown is an empty box, the search icon loses its circle, and the focused search field's offset ring is a solid thick border. |
-| oral-instructor | 6-reminder-failed | close | 1.4 | As 6-monitor, and the error toast's icon loses its circle. |
+| oral-instructor | 6-monitor | minor | 1.4 | The progress labels don't wrap ("4 / 4 answered100%"), the "Not Started" pills are one rounded blob where the page wraps them in two pieces (both known limits), and "All Status" sits about 12px right of the page's. The dropdown, search icon and stepper ticks match. |
+| oral-instructor | 6-monitor-empty | close | 0.8 | "All Status" sits about 12px right of the page's. |
+| oral-instructor | 6-monitor-no-match | close | 0.9 | As 6-monitor-empty. The focused search field's ring has its gap. |
+| oral-instructor | 6-reminder-failed | close | 1.3 | As 6-monitor. |
 | oral-instructor | 6-reminder-sent | close | 1.4 | As 6-monitor. |
-| oral-instructor | 6-resend-failed | close | 1.4 | As 6-monitor, and the error toast's icon loses its circle. |
-| oral-instructor | 7-answer-open | close | 1.0 | As 7-student-result: the expand chevrons are tiny or malformed. |
-| oral-instructor | 7-distribution | close | 1.3 | As 7-results: the "View" arrows are missing, scores have odd spacing ("19.8 /30") and the agreement note wraps a word later. |
+| oral-instructor | 6-resend-failed | close | 1.4 | As 6-monitor. |
+| oral-instructor | 7-answer-open | close | 1.0 | As 7-student-result. |
+| oral-instructor | 7-distribution | close | 1.3 | As 7-results, and the agreement note wraps a word later. |
 | oral-instructor | 7-flagged | close | 1.3 | As 7-results. |
-| oral-instructor | 7-footage-gaps | close | 0.5 | As 7-student-result: the chevrons are malformed and truncated question text cuts off a few characters earlier. |
-| oral-instructor | 7-human-score | close | 1.0 | As 7-answer-open. |
-| oral-instructor | 7-human-score-error | close | 1.0 | As 7-answer-open. |
-| oral-instructor | 7-human-score-saved | close | 1.0 | As 7-answer-open. |
-| oral-instructor | 7-no-footage | close | 0.5 | As 7-footage-gaps. |
+| oral-instructor | 7-footage-gaps | close | 0.5 | As 7-student-result. |
+| oral-instructor | 7-human-score | close | 1.0 | As 7-student-result. |
+| oral-instructor | 7-human-score-error | close | 1.0 | As 7-student-result. |
+| oral-instructor | 7-human-score-saved | close | 1.0 | As 7-student-result. |
+| oral-instructor | 7-no-footage | close | 0.5 | As 7-student-result. |
 | oral-instructor | 7-no-report | close | 1.1 | As 7-results. |
 | oral-instructor | 7-no-results | close | 1.2 | None visible beyond sub-pixel text offsets in the stat cards. |
-| oral-instructor | 7-override | close | 1.0 | As 7-answer-open. |
-| oral-instructor | 7-override-error | close | 1.0 | As 7-answer-open. |
-| oral-instructor | 7-override-failed | close | 1.0 | As 7-answer-open. |
-| oral-instructor | 7-override-saved | close | 1.0 | As 7-answer-open. |
-| oral-instructor | 7-pdf-failed | close | 1.4 | As 7-report-failed. |
-| oral-instructor | 7-report-failed | close | 1.2 | As 7-results, and the error toast's icon loses its circle. |
-| oral-instructor | 7-report-generated | close | 1.3 | As 7-results. |
-| oral-instructor | 7-results | minor | 1.3 | The arrows after each 'View' link are missing, and the score text has odd spacing (e.g. '27.3 /30 (91 %)'). |
-| oral-instructor | 7-student-result | minor | 0.5 | The expand chevrons on the question rows are tiny or malformed, and the truncated question text cuts off a few characters earlier. |
-| oral-instructor | 7-student-result-error | close | 0.0 | The alert icon loses its circle, leaving a broken "!". |
+| oral-instructor | 7-override | close | 1.0 | As 7-student-result. |
+| oral-instructor | 7-override-error | close | 1.0 | As 7-student-result. |
+| oral-instructor | 7-override-failed | close | 1.1 | As 7-student-result. |
+| oral-instructor | 7-override-saved | close | 1.0 | As 7-student-result. |
+| oral-instructor | 7-pdf-failed | noticeable | 1.6 | The "Request failed with status code 500" toast is missing. It isn't in the captured payload either, so the capture missed it (screen-set timing), not the converter. Otherwise as 7-results. |
+| oral-instructor | 7-report-failed | close | 1.2 | As 7-results. |
+| oral-instructor | 7-report-generated | close | 1.4 | As 7-results. |
+| oral-instructor | 7-results | minor | 1.3 | The scores have odd spacing ("27.3 /30 (91 %)"). The arrows after each View now draw. |
+| oral-instructor | 7-student-result | close | 0.5 | Truncated question text can end a few characters earlier. The chevrons match. |
+| oral-instructor | 7-student-result-error | close | 0.0 | None visible. |
 | oral-instructor | 8-release-confirm | close | 1.5 | As 7-results. |
-| oral-instructor | 8-release-failed | close | 1.4 | As 7-report-failed. |
+| oral-instructor | 8-release-failed | close | 1.4 | As 7-results. |
 | oral-instructor | 8-released | close | 1.4 | As 7-results. |
 | oral-instructor | 8-released-warning | close | 1.4 | As 7-results. |
-| oral-instructor | 9-assessment-error | close | 0.0 | The alert icon loses its circle, leaving a broken "!". |
+| oral-instructor | 9-assessment-error | close | 0.0 | None visible. |
 | oral-instructor | 9-crash | close | 0.1 | None visible. |
-| oral-instructor | 9-list-error | close | 0.2 | As 2-delete-failed: the alert icon loses its circle and the close X is thinner. |
-| oral-instructor | 9-offline | close | 0.4 | The offline banner's icon is drawn as fragments. |
+| oral-instructor | 9-list-error | close | 0.2 | None visible. |
+| oral-instructor | 9-offline | close | 0.4 | None visible. |
 | oral-instructor | 9-role-failed | close | 1.0 | As 9-role-granted. |
-| oral-instructor | 9-role-granted | close | 1.0 | None visible; only sub-pixel text offsets in the user rows. |
-| oral-instructor | 9-settings | close | 0.9 | None visible; only sub-pixel text offsets in the user rows. |
-| oral-instructor | 9-settings-empty | close | 0.5 | The dialog's close X is drawn thinner. |
-| oral-instructor | 9-settings-error | close | 0.5 | As 9-settings-empty. |
-| oral-instructor | 9-settings-loading | close | 0.5 | The spinner is a full circle instead of a partial arc, and the close X is thinner. |
+| oral-instructor | 9-role-granted | close | 1.0 | "Instructor ✓" loses its space ("Instructor✓"); otherwise only sub-pixel text offsets in the user rows. |
+| oral-instructor | 9-settings | close | 0.8 | As 9-role-granted. |
+| oral-instructor | 9-settings-empty | close | 0.5 | None visible. |
+| oral-instructor | 9-settings-error | close | 0.5 | None visible. |
+| oral-instructor | 9-settings-loading | close | 0.5 | As 1-invite-checking on oral-student: the spinner is a full circle instead of a partial arc: it is a CSS border with only the top side coloured, and the converter colours the whole border. |
 
 ## Known limits
 
 These can't be fixed in `capture.mjs`, or weren't this round.
 
+- **Native controls are drawn, not captured.** The select, radio, checkbox, date and audio layers are drawings of Chrome's controls, not the controls themselves: a styled `appearance: none` select keeps only its text, and the audio bar is a simplified player.
+- **Dates use the computer's locale.** Chrome writes a date field's format in the computer's locale, and the overlay takes it from Node's, so it's right on the machine that captures, not on one whose Node and Chrome locales differ.
+- **Symbols are monochrome.** ⏱ and other emoji-like symbols are drawn from Noto Sans Symbols 2, in one colour, where Chrome draws Apple's colour emoji.
+- **Ligatures.** Fira Code's `<=` and other programming ligatures are drawn as their separate characters (the CSV example on oral-instructor 4-add-students).
+- **Text that wraps in a narrow flex item.** "4 / 4 answered" next to "100%" on oral-instructor 6-monitor stays on one line in Figma, and the "Not Started" pills keep one line too.
 - **Auto-layout text sits up to 0.5px off.** Figma lays out the children of auto-layout frames itself on paste and puts some on half pixels, so their text can't be moved. Seen in table cells and chips.
 - **Multi-line text.** Lines after the first follow the payload's line spacing, so each can land up to 0.5px from Chrome's rounded position.
 - **Line breaks.** The converter wraps text in its box plus 2–3px, so a line up to 3px too long for Chrome still fits. A title Chrome wraps onto two lines can be one line, clipped, and paragraphs can break a word later. Fixing this means taking Chrome's own line breaks.

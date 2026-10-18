@@ -202,9 +202,9 @@ if (login) {
 const bundle = await build({
   stdin: {
     contents: `
-      import { createFigmaConverter } from '@figit/dom-to-figma';
+      import { createFigmaConverter, createFontsourceLoader } from '@figit/dom-to-figma';
       import { encodeFigmaData, composeClipboardHtml } from '@figit/fig-kiwi';
-      Object.assign(window, { createFigmaConverter, encodeFigmaData, composeClipboardHtml });`,
+      Object.assign(window, { createFigmaConverter, createFontsourceLoader, encodeFigmaData, composeClipboardHtml });`,
     resolveDir: here,
   },
   bundle: true,
@@ -410,7 +410,7 @@ async function drawIcons() {
 // - Fonts, SVG, list markers, canvases and more, each explained where it's done.
 // Returns the pseudo-elements left out because copying them moved something.
 const prepare = () =>
-  page.evaluate(async (fontNames) => {
+  page.evaluate(async ([fontNames, locale]) => {
     // A mask whose gradients are opaque all the way hides nothing, e.g. MUI Skeleton's wave variant uses
     // radial-gradient(white, black) to make Safari clip its rounded corners. That's no mask, not one to skip.
     const opaque = (style) =>
@@ -477,6 +477,30 @@ const prepare = () =>
       const alias = drawnIn.get(fontFamily);
       if (alias && !fontFamily.startsWith(`"${alias}"`)) el.style.fontFamily = `"${alias}", ${fontFamily}`;
     }
+    // The converter takes each font's Latin subset from Fontsource, which has no → ← ✓ ▸ ⏱ ⌘, and drew glyph 0 for
+    // them: "R" for ←, nothing for → (oral-instructor 4-add-students). Chrome draws them from a fallback font. Give each
+    // run of the symbol blocks a family that has it, whose own subset fontLoader fetches: Noto Sans Symbols for the
+    // characters in NOTO_SYMBOLS (read from its file), Noto Sans Symbols 2 for the rest. Chrome skips a family it
+    // doesn't have, so nothing moves. Only the symbol blocks: Wikipedia's Chinese is in neither. Not SVG or icons.
+    const SYMBOLS = String.raw`\u2190-\u21ff\u2300-\u23ff\u2460-\u24ff\u25a0-\u27bf\u2900-\u297f\u2b00-\u2bff`;
+    const SYMBOL_RUN = new RegExp(`[${SYMBOLS}]+`, 'u');
+    const NOTO_SYMBOLS = String.raw`\u2190-\u2199\u2300-\u230f\u2311-\u2315\u2317\u231c-\u231f\u2322-\u2323\u2329-\u232a\u232c-\u2335\u237c\u2380-\u2394\u2396-\u239a\u23af\u23be-\u23cd\u23d0-\u23db\u23e2-\u23e8\u2460-\u24ff\u25cc\u260a-\u260d\u2613\u2624-\u262f\u2638-\u263b\u263d-\u2653\u2669-\u267e\u2690-\u269d\u26a2-\u26a9\u26ad-\u26bc\u26ce\u26e2-\u26ff\u271d-\u2721\u2776-\u2793\u2921-\u2922`;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const runs = [];
+    for (let t; (t = walker.nextNode()); ) if (SYMBOL_RUN.test(t.data) && !t.parentElement.closest('svg, [data-icon], [data-icon-pseudo]')) runs.push(t);
+    for (const t of runs) {
+      const { fontFamily } = getComputedStyle(t.parentElement);
+      const parts = t.data.split(new RegExp(`([${SYMBOLS}]+)`, 'u'));
+      t.replaceWith(...parts.filter(Boolean).flatMap((part) => {
+        if (!SYMBOL_RUN.test(part)) return [part];
+        return part.split(new RegExp(`([${NOTO_SYMBOLS}]+)`, 'u')).filter(Boolean).map((run) => {
+          const span = document.createElement('span');
+          span.style.fontFamily = `"${new RegExp(`^[${NOTO_SYMBOLS}]`, 'u').test(run) ? 'Noto Sans Symbols' : 'Noto Sans Symbols 2'}", ${fontFamily}`;
+          span.textContent = run;
+          return span;
+        });
+      }));
+    }
 
     // Icons drawn as a background colour through an SVG mask (Wikipedia's: an empty span with
     // mask-image: url(icon.svg)). Figma can't mask with an image, so draw the SVG itself in that colour.
@@ -526,6 +550,22 @@ const prepare = () =>
         const layers = cssSplit(style[prop]);
         const kept = layers.filter((l) => cssAlpha(/(rgba?|color)\([^)]*\)/.exec(l)?.[0] ?? '') > 0);
         if (kept.length < layers.length) el.style[prop] = kept.join(', ') || 'none';
+        // A ring with an offset (Tailwind's ring-offset) is two plain rings, the offset colour under the ring colour.
+        // The converter made the wider one a stroke as wide as its whole spread, covering the gap (oral-student
+        // 9-camera-revoked). An outline with an offset is the same ring with a gap, which the converter draws.
+        const rings = kept.map((l) => /^(.*\))\s+0px 0px 0px ([\d.]+)px$/.exec(l)).filter(Boolean).sort((a, b) => a[2] - b[2]);
+        // Only with a real gap, and on a box that doesn't clip: an input's frame clipped the outline away.
+        const [inner, outer] = rings.slice(-2);
+        const outlined = rings.length > 1 && +inner[2] > 0 && style.overflow !== 'hidden' && !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+        if (prop === 'boxShadow' && outlined && (style.outlineStyle === 'none' || cssAlpha(style.outlineColor) === 0)) { // Tailwind's outline-none is a transparent outline
+          el.style.outline = `${outer[2] - inner[2]}px solid ${outer[1]}`;
+          el.style.outlineOffset = `${inner[2]}px`;
+          el.style.boxShadow = kept.filter((l) => !rings.some((r) => r[0] === l)).join(', ') || 'none';
+        } else if (prop === 'boxShadow' && rings.length > 1) {
+          // A box that clips keeps its shadows, which Figma does draw on a clipping frame, but it paints the last one on
+          // top where CSS paints the first, so the gap went under the ring (the Subject field on 6-invite-modal).
+          el.style.boxShadow = [...kept.filter((l) => !rings.some((r) => r[0] === l)), ...rings.map((r) => r[0]).reverse()].join(', ');
+        }
       }
     }
 
@@ -583,6 +623,25 @@ const prepare = () =>
       if (rect && rect.width.baseVal.value >= vb.width && rect.height.baseVal.value >= vb.height && rect.rx.baseVal.value) {
         svg.style.borderRadius = `${(rect.rx.baseVal.value * svg.getBoundingClientRect().width) / vb.width}px`;
       }
+    }
+    // - SVG lets an arc's two one-digit flags run into the next number ("a9 9 0 11-18 0"), which the converter read as
+    //   11 and -18, so every Heroicons circle came out a stray arc (the alert icon on oral-student 9-not-found, the
+    //   spinners). Write each arc's numbers out one by one.
+    const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/;
+    for (const path of document.querySelectorAll('svg path[d]')) {
+      const d = path.getAttribute('d');
+      const spelled = d.replace(/[Aa][^MmLlHhVvCcSsQqTtZzAa]*/g, (run) => {
+        const out = [];
+        let rest = run.slice(1);
+        for (let i = 0; (rest = rest.replace(/^[\s,]+/, '')); i++) {
+          const m = (i % 7 === 3 || i % 7 === 4 ? /^[01]/ : NUMBER).exec(rest);
+          if (!m) break;
+          out.push(m[0]);
+          rest = rest.slice(m[0].length);
+        }
+        return `${run[0]}${out.join(' ')} `;
+      });
+      if (spelled !== d) path.setAttribute('d', spelled);
     }
     // - A rect's ry defaults to its rx, but the converter reads a missing one as 0, so a circle came out square.
     for (const r of document.querySelectorAll('rect[rx]:not([ry]), rect[ry]:not([rx])')) {
@@ -693,6 +752,87 @@ const prepare = () =>
       }
     }
 
+    // What the browser draws itself inside a form control isn't in the page, so the converter drew empty boxes: a
+    // select's text and arrow (oral-student 2-device-check), radio buttons and checkboxes, a date field's
+    // "dd/mm/yyyy" and calendar (oral-instructor 3-create), and an audio player's controls, where it drew the
+    // fallback text instead (oral-student 3-recorded). Draw each as a positioned sibling laid exactly over it.
+    const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    const overlay = (el, css, html = '') => {
+      const box = el.getBoundingClientRect();
+      const o = document.createElement('figma-pseudo');
+      o.dataset.pseudo = `::${el.tagName.toLowerCase()}`;
+      o.style.cssText = `position:absolute;left:0;top:0;margin:0;width:${box.width}px;height:${box.height}px;box-sizing:border-box;pointer-events:none;${css}`;
+      o.innerHTML = html;
+      el.after(o);
+      const at = o.getBoundingClientRect();
+      o.style.left = `${box.left - at.left}px`;
+      o.style.top = `${box.top - at.top}px`;
+    };
+    const textCss = (s) => `display:flex;align-items:center;font-style:${s.fontStyle};font-weight:${s.fontWeight};font-size:${s.fontSize};font-family:${s.fontFamily};letter-spacing:${s.letterSpacing};color:${s.color};padding:0 ${parseFloat(s.paddingRight) + parseFloat(s.borderRightWidth)}px 0 ${parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth)}px`;
+    const chevron = (color) => `<svg width="10" height="6" viewBox="0 0 10 6" style="flex:none;margin-left:6px"><path d="M1 1l4 4 4-4" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const shown = (el) => el.getBoundingClientRect().width && el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+    for (const select of document.querySelectorAll('select')) {
+      const s = getComputedStyle(select);
+      if (select.multiple || select.size > 1 || !shown(select)) continue;
+      const text = `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(select.selectedOptions[0]?.textContent ?? '')}</span>`;
+      overlay(select, textCss(s), text + (s.appearance === 'none' ? '' : chevron(s.color)));
+    }
+    // Chrome's own controls, 13px: a grey ring, or when checked a blue ring round a dot (radio) or a blue box with a
+    // white tick (checkbox), in accent-color when the page sets one.
+    for (const input of document.querySelectorAll('input[type=radio], input[type=checkbox]')) {
+      const s = getComputedStyle(input);
+      if (s.appearance === 'none' || !shown(input)) continue;
+      const accent = s.accentColor === 'auto' ? '#0075ff' : s.accentColor;
+      const radio = input.type === 'radio';
+      const svg = radio
+        ? input.checked ? `<circle cx="6.5" cy="6.5" r="6" fill="#fff" stroke="${accent}"/><circle cx="6.5" cy="6.5" r="3.5" fill="${accent}"/>` : '<circle cx="6.5" cy="6.5" r="6" fill="#fff" stroke="#767676"/>'
+        : input.checked ? `<rect x=".5" y=".5" width="12" height="12" rx="2" ry="2" fill="${accent}" stroke="${accent}"/><path d="M3.5 6.8l2 2 4-4.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>` : '<rect x=".5" y=".5" width="12" height="12" rx="2" ry="2" fill="#fff" stroke="#767676"/>';
+      overlay(input, 'display:flex;align-items:center;justify-content:center', `<svg width="13" height="13" viewBox="0 0 13 13">${svg}</svg>`);
+    }
+    // A date or time field shows its format until filled, and then the value. Chrome writes both in the computer's
+    // locale (dd/mm/yyyy here), not the page's (en-US), so the locale comes from Node, which reads the same setting.
+    const DATE_TYPES = { date: 'date', 'datetime-local': 'both', time: 'time', month: 'month' };
+    const fieldText = (input) => {
+      const kind = DATE_TYPES[input.type];
+      const value = input.value && new Date(input.type === 'time' ? `1970-01-01T${input.value}` : input.value);
+      const parts = (opts) => new Intl.DateTimeFormat(locale, opts).formatToParts(value || new Date(2000, 0, 1, 13)).map((p) =>
+        value ? p.value : { day: 'dd', month: 'mm', year: 'yyyy', hour: '--', minute: '--', dayPeriod: '--' }[p.type] ?? p.value).join('');
+      const date = { day: '2-digit', month: '2-digit', year: 'numeric' };
+      const time = { hour: '2-digit', minute: '2-digit' };
+      return kind === 'both' ? parts({ ...date, ...time }) : parts(kind === 'time' ? time : kind === 'month' ? { month: 'long', year: 'numeric' } : date);
+    };
+    const calendar = (c) => `<svg width="13" height="14" viewBox="0 0 13 14" style="flex:none;margin-left:auto"><path d="M1.5 3h10v10h-10z" fill="none" stroke="${c}"/><path d="M1 2.5h11v2.5H1z" fill="${c}"/><path d="M3.5 .5v2M9.5 .5v2" stroke="${c}"/></svg>`;
+    for (const input of document.querySelectorAll('input[type=date], input[type=datetime-local], input[type=time], input[type=month]')) {
+      const s = getComputedStyle(input);
+      if (!shown(input)) continue;
+      overlay(input, textCss(s), `<span style="white-space:pre">${esc(fieldText(input))}</span>${input.type === 'time' ? '' : calendar(s.color)}`);
+      input.removeAttribute('placeholder');
+    }
+    const clock = (t) => (Number.isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '0:00');
+    for (const audio of document.querySelectorAll('audio[controls]')) {
+      if (!shown(audio)) continue;
+      const time = `${clock(audio.currentTime)}${Number.isFinite(audio.duration) && audio.duration ? ` / ${clock(audio.duration)}` : ''}`;
+      overlay(audio, 'display:flex;align-items:center;gap:16px;padding:0 20px;border-radius:999px;background:#f1f3f4;font:13px Arimo, Arial, sans-serif;color:#000',
+        `<svg width="12" height="14" viewBox="0 0 12 14" style="flex:none"><path d="M1 1l10 6-10 6z"/></svg><span>${time}</span><span style="flex:1;height:4px;border-radius:2px;background:#c4c7c5"></span>` +
+        '<svg width="18" height="16" viewBox="0 0 18 16" style="flex:none"><path d="M1 5.5h3.5L9 1.5v13l-4.5-4H1z"/><path d="M12 4.5a5 5 0 0 1 0 7M14.5 2a8.5 8.5 0 0 1 0 12" fill="none" stroke="#000" stroke-width="1.6"/></svg>');
+      audio.replaceChildren(); // its fallback text, which the browser never shows; the box stays, so the layout does
+    }
+    // A video (the webcam preview on oral-student 3-recording) came out black: show the frame it's on, as a picture.
+    for (const video of document.querySelectorAll('video')) {
+      if (video.readyState < 2 || !shown(video)) continue;
+      try {
+        const canvas = Object.assign(document.createElement('canvas'), { width: video.videoWidth, height: video.videoHeight });
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        const img = new Image();
+        img.src = canvas.toDataURL('image/jpeg', 0.85);
+        const s = getComputedStyle(video);
+        const { width, height } = video.getBoundingClientRect();
+        img.className = video.className;
+        img.style.cssText = `${video.style.cssText};display:${s.display === 'inline' ? 'inline-block' : s.display};width:${width}px;height:${height}px;object-fit:${s.objectFit};object-position:${s.objectPosition}`;
+        video.replaceWith(img);
+      } catch {} // a video from another site, which the page can't read
+    }
+
     // The converter has no canvas support. A canvas the page drew itself can be shown as a picture of it.
     for (const canvas of document.querySelectorAll('canvas')) {
       try {
@@ -706,20 +846,24 @@ const prepare = () =>
     }
 
     // List markers (1. / a. / •) are ::marker boxes, which the converter doesn't draw. Add each as a copy, ending
-    // at the item's left edge, where Chrome draws an outside marker. An item holding something positioned is left
-    // alone, as making the item its containing block would move that.
+    // at the item's left edge, where Chrome draws an outside marker, or at the start of its first line for an inside
+    // one (oral-instructor 4-csv-error). An item holding something positioned is left alone, as making the item its
+    // containing block would move that.
     const MARKERS = { disc: '•', circle: '◦', square: '▪' };
     for (const li of document.body.querySelectorAll('li')) {
       const s = getComputedStyle(li);
       const counted = /^(decimal|lower-alpha|lower-latin|upper-alpha|upper-latin)$/.test(s.listStyleType);
-      if (s.display !== 'list-item' || !(counted || MARKERS[s.listStyleType]) || s.listStylePosition !== 'outside' || s.listStyleImage !== 'none') continue;
+      if (s.display !== 'list-item' || !(counted || MARKERS[s.listStyleType]) || s.listStyleImage !== 'none') continue;
       if (s.position === 'static' && [...li.querySelectorAll('*')].some((e) => /absolute|fixed/.test(getComputedStyle(e).position))) continue;
       const items = [...li.parentElement.children].filter((e) => e.tagName === 'LI');
       const n = li.hasAttribute('value') ? li.value : (li.parentElement.start ?? 1) + items.indexOf(li);
       const letter = (base) => String.fromCharCode(base + ((n - 1) % 26));
       const text = MARKERS[s.listStyleType] ?? `${/lower/.test(s.listStyleType) ? letter(97) : /upper/.test(s.listStyleType) ? letter(65) : n}. `;
       const copy = document.createElement('figma-pseudo');
-      copy.style.cssText = 'position:absolute;right:100%;top:0;white-space:pre';
+      const inside = s.listStylePosition === 'inside';
+      copy.style.cssText = inside
+        ? `position:absolute;left:${parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth) + parseFloat(s.textIndent)}px;top:${parseFloat(s.paddingTop) + parseFloat(s.borderTopWidth)}px;white-space:pre`
+        : 'position:absolute;right:100%;top:0;white-space:pre';
       copy.textContent = text;
       copy.dataset.pseudo = '::marker';
       if (s.position === 'static') li.style.position = 'relative';
@@ -771,15 +915,18 @@ const prepare = () =>
     }
 
     for (const el of document.querySelectorAll('input, textarea')) {
+      if (DATE_TYPES[el.type]) continue; // drawn over above
       if (el.value && !/checkbox|radio|hidden|range|color|file|submit|button|image/.test(el.type)) {
-        el.setAttribute('placeholder', el.type === 'password' ? '•'.repeat(el.value.length) : el.value);
+        // The converter lays text out by its line boxes, and an empty line has none, so an email's blank lines went
+        // (oral-instructor 6-invite-modal). A no-break space keeps the line, and its glyph is dropped below.
+        el.setAttribute('placeholder', el.type === 'password' ? '•'.repeat(el.value.length) : el.value.replace(/^$/gm, '\u00a0'));
       } else if (el.placeholder) {
         const placeholder = getComputedStyle(el, '::placeholder');
         el.style.color = `color-mix(in srgb, ${placeholder.color} ${placeholder.opacity * 100}%, transparent)`;
       }
     }
     return reverted;
-  }, fontNames);
+  }, [fontNames, Intl.DateTimeFormat().resolvedOptions().locale]);
 
 // The converter ignores stroke-dashoffset, doesn't scale stroke-dasharray with the viewBox, and draws a rotated
 // element that has children at its enlarged bounding box, without the rotation. MUI's CircularProgress draws its
@@ -814,9 +961,10 @@ const bakeDashes = () =>
     });
     const still = (el) => [...el.querySelectorAll('*')].every((c) => c.closest('svg') && (!(c instanceof SVGGeometryElement) || c.tagName === 'circle' || dashed.includes(c)));
     const hosts = new Set(
+      // The turn can be on the <svg> itself (the score ring on oral-student 4-results is a -rotate-90 svg) or its box.
       dashed.flatMap((s) => {
-        const host = s.closest('svg')?.parentElement;
-        return host && turned(host) && still(host) ? [host] : [];
+        const host = [s.closest('svg'), s.closest('svg')?.parentElement].find((e) => e && turned(e));
+        return host && still(host) ? [host] : [];
       }),
     );
     for (const host of hosts) {
@@ -1079,8 +1227,11 @@ async function capture(screen) {
       const { width, height } = el.getBoundingClientRect();
       return width <= 1 && height <= 1 && (style.overflow !== 'visible' || style.clip !== 'auto' || style.clipPath !== 'none');
     };
+    // The Noto Sans Symbols runs from prepare(): their glyphs are in Fontsource's "symbols" subset, not "latin".
+    const [latin, symbols] = [window.createFontsourceLoader(), window.createFontsourceLoader({ subset: 'symbols' })];
     const converter = window.createFigmaConverter({
       trace: true,
+      fontLoader: (request) => (/^Noto Sans Symbols/i.test(request.family) ? symbols : latin)(request),
       // The converter draws what the browser doesn't: the copies MUI lays out to measure chips (visibility: hidden),
       // rows behind "Show more" (content-visibility: hidden), a Select's native input (opacity 0), a Slider's
       // value label (scaled to nothing), screen-reader labels, and SVG clip paths and gradients, as black shapes.
@@ -1753,6 +1904,64 @@ async function capture(screen) {
       const gaps = flow.slice(1).map((c, i) => c.transform[m] - (flow[i].transform[m] + flow[i].size[size])).sort((a, b) => a - b);
       if (gaps.length) p.stackSpacing = gaps[gaps.length >> 1];
       if (flow.length) p[start] = flow[0].transform[m];
+    }
+    // The converter cuts a dashed border into pieces, but not on an auto-layout frame, where it keeps one solid stroke:
+    // the drop zone on oral-instructor 4-csv-drag. Dash that stroke as Chrome does, three widths on and two off.
+    for (const [guid, el] of elements) {
+      const node = byGuid.get(guid);
+      const s = getComputedStyle(el);
+      if (node?.strokeWeight && !node.dashPattern && ['Top', 'Right', 'Bottom', 'Left'].every((side) => s[`border${side}Style`] === 'dashed')) {
+        node.dashPattern = [3 * node.strokeWeight, 2 * node.strokeWeight];
+      }
+    }
+    // CSS paints a positioned box with a z-index in its nearest stacking context, but the converter keeps it in its
+    // parent's frame, under whatever comes after that parent: the help window on oral-student 3-help sat under the
+    // page's cards, and the account menu on oral-instructor 2-account-menu under two buttons. Lift each absolute or
+    // fixed one that something later in the page overlaps into the frame of the box it stacks in, above that frame's
+    // other layers by z-index; the rest keep their place, so the layers stay where a designer looks for them. Not
+    // past a box that clips, which would show what CSS hides.
+    const stacks = (e) => {
+      const s = getComputedStyle(e);
+      return e === root || /fixed|sticky/.test(s.position) || (s.zIndex !== 'auto' && (s.position !== 'static' || /flex|grid/.test(getComputedStyle(e.parentElement).display))) ||
+        +s.opacity < 1 || s.transform !== 'none' || s.filter !== 'none' || s.isolation === 'isolate' || s.mixBlendMode !== 'normal' || /paint|layout|strict|content/.test(s.contain);
+    };
+    const nodeOf = new Map([...elements].map(([guid, el]) => [el, byGuid.get(guid)]).filter(([, n]) => n && !gone.has(n)));
+    const meets = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    // Only what paints over it counts: MUI's outlined inputs have a transparent fieldset over their icons.
+    const paints = (e, box) => {
+      const s = getComputedStyle(e);
+      return meets(box, e.getBoundingClientRect()) && (cssAlpha(s.backgroundColor) > 0 || s.backgroundImage !== 'none' || /^(IMG|svg)$/.test(e.tagName));
+    };
+    const covered = (el, host) => {
+      const box = el.getBoundingClientRect();
+      for (let a = el; a && a !== host; a = a.parentElement) {
+        for (let s = a.nextElementSibling; s; s = s.nextElementSibling) if ([s, ...s.querySelectorAll('*')].some((e) => paints(e, box))) return true;
+      }
+      return false;
+    };
+    for (const [el, node] of nodeOf) {
+      const s = getComputedStyle(el);
+      if (!/absolute|fixed/.test(s.position) || zOf(s) <= 0 || !node.parentIndex || node.transform?.m01 || node.transform?.m10) continue;
+      let host = el.parentElement;
+      let clipped = false;
+      for (; host && !stacks(host); host = host.parentElement) clipped ||= getComputedStyle(host).overflow !== 'visible';
+      if (clipped || !host) continue;
+      let frame = host;
+      while (frame && !nodeOf.has(frame)) frame = frame.parentElement;
+      const into = frame && nodeOf.get(frame);
+      if (!into) continue;
+      const position = `~${String(zOf(s)).padStart(6, '0')}${node.parentIndex.position}`; // '~' sorts after every other key
+      if (into !== parent(node) && covered(el, host)) {
+        const [x, y] = [offset(node, 'm02') - offset(into, 'm02'), offset(node, 'm12') - offset(into, 'm12')];
+        const from = kids.get(key(node.parentIndex.guid));
+        from?.splice(from.indexOf(node), 1);
+        kids.set(key(into.guid), [...(kids.get(key(into.guid)) ?? []), node]);
+        node.parentIndex = { guid: into.guid, position };
+        // Pinned top-left: the converter pins a fixed backdrop to the bottom, and the body it now sits in is one Figma
+        // shrinks to the window, which moved the invite dialog on oral-instructor 6-invite-modal 403px up.
+        Object.assign(node, { transform: { ...node.transform, m02: x, m12: y }, horizontalConstraint: 'MIN', verticalConstraint: 'MIN' });
+        if (into.stackMode && into.stackMode !== 'NONE') node.stackPositioning = 'ABSOLUTE';
+      } else if (into === parent(node) && free(node)) node.parentIndex = { ...node.parentIndex, position };
     }
     return {
       html: window.composeClipboardHtml(window.encodeFigmaData(res.document).base64),
