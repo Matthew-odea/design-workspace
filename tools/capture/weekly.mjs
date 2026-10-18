@@ -142,11 +142,11 @@ else {
       const r = JSON.parse(readFileSync(`${here}out/refresh.json`, 'utf8'));
 
       if (Object.keys(r.pasted).length && existsSync(swapFile) && statSync(swapFile).mtimeMs >= roundStarted) {
-        // Figma can drop a paste without a sign, which shows as a pasted screen with no new frame on Capture tests.
+        // Figma can drop a paste without a sign, which shows as a pasted screen with no new frame on the paste page.
         const lost = ({ missing }) => missing.map((m) => /^(\S+) \/ (.+?): 0 new/.exec(m)).filter((m) => m && r.pasted[m[1]]?.includes(m[2]) && !moved.has(`${m[1]} / ${m[2]}`)).map(([, set, screen]) => `out/${set}/${screen}.html`);
         let again = lost(swap());
         if (again.length && spawnSync(process.execPath, ['copy.mjs', '--paste', ...again], { cwd: here, stdio: 'inherit' }).status === 0) again = lost(swap());
-        if (again.length) attention.push(`${again.length} captures were pasted twice and never reached Capture tests in Figma.`);
+        if (again.length) attention.push(`${again.length} captures were pasted twice and never reached Figma.`);
       }
       if (r.paste === 2) break; // denied: someone said no, so nothing more is pasted this week
       if (r.paste === 4) {

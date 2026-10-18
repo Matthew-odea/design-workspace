@@ -1,4 +1,4 @@
-// Re-capture screen sets and paste them into Capture tests, in one go.
+// Re-capture screen sets and paste them into Figma, in one go.
 //   node refresh.mjs <set> ...     e.g. node refresh.mjs oral-instructor oral-student
 //   node refresh.mjs <set>:<screen>,<screen>   only those screens of a set (weekly.mjs retries failed screens this way)
 //   --serial                       one browser at a time, on the set's logins themselves (weekly.mjs uses this)
@@ -83,7 +83,7 @@ for (const batch of batches.filter((b) => b.length)) {
 }
 writeFileSync(`${here}out/refresh.json`, JSON.stringify({ failed, leaked, pasted, paste }, null, 2));
 
-// Runs inside Figma. testsPage is the Capture tests page (figma.captureTestsPage in tools/workspace.json).
+// Runs inside Figma. testsPage is where pastes land (figma.pastePage in tools/workspace.json).
 // An old frame with layers added on top of its capture is kept, so nobody's work is replaced.
 async function swap(flows, testsPage) {
   const tests = await figma.getNodeByIdAsync(testsPage);
@@ -123,6 +123,6 @@ async function swap(flows, testsPage) {
 }
 const moving = Object.fromEntries(Object.entries(flows).filter(([set]) => pasted[set]));
 if (Object.keys(moving).length) {
-  writeFileSync(`${here}out/flow-swap.js`, `${swap}\nreturn await swap(${JSON.stringify(moving)}, ${JSON.stringify(workspace.figma.captureTestsPage)});\n`);
+  writeFileSync(`${here}out/flow-swap.js`, `${swap}\nreturn await swap(${JSON.stringify(moving)}, ${JSON.stringify(workspace.figma.pastePage)});\n`);
   console.log('Next: run out/flow-swap.js with use_figma, to move them onto their pages.');
 }

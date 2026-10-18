@@ -1,6 +1,7 @@
 // Put captures on the macOS clipboard as HTML, which is what Figma reads on paste.
 //   node copy.mjs out/<name>.html | out/<set> ...   one capture, or several (a set folder is every .html in it), as one paste
-//   node copy.mjs --paste out/<set> ...             the same, then paste it into the Capture tests page once you approve
+//   node copy.mjs --paste out/<set> ...             the same, then paste it onto the paste page (figma.pastePage in
+//                                                   tools/workspace.json) once you approve
 //                                                   it in a pop-up. This is how agents paste.
 // Several captures paste as one, side by side, 200px apart, in the order given (a set folder in name order).
 // --paste asks first, in a pop-up: Approve, Deny, or Wait a minute (it asks again a minute later). Only on
@@ -16,8 +17,8 @@ import { tmpdir } from 'node:os';
 import { workspace } from './workspace.mjs';
 import { composeClipboardHtml, decodeFigmaData, encodeFigmaData, parseClipboardHtml } from '@figit/fig-kiwi';
 
-const { fileKey, fileName: FILE, captureTestsPage } = workspace.figma; // FILE is what Figma shows as its window title
-const CAPTURE_TESTS = `figma://file/${fileKey}?node-id=${captureTestsPage.replace(':', '-')}`;
+const { fileKey, fileName: FILE, pastePage } = workspace.figma; // FILE is what Figma shows as its window title
+const PASTE_PAGE = `figma://file/${fileKey}?node-id=${pastePage.replace(':', '-')}`;
 const GAP = 200;
 
 const jxa = `ObjC.import('AppKit');
@@ -143,8 +144,8 @@ function merge(files) {
 }
 
 const paste = process.argv.includes('--paste');
-if (paste && !(fileKey && FILE && captureTestsPage)) {
-  console.error('Set figma.fileKey, fileName and captureTestsPage in tools/workspace.json before pasting.');
+if (paste && !(fileKey && FILE && pastePage)) {
+  console.error('Set figma.fileKey, fileName and pastePage in tools/workspace.json before pasting.');
   process.exit(1);
 }
 const targets = process.argv.slice(2).filter((a) => a !== '--paste');
@@ -167,8 +168,8 @@ if (!paste) {
   console.log(`Copied ${names.length} capture${names.length > 1 ? 's' : ''}. Paste into Figma with Cmd+V.`);
 } else {
   const reading = Math.min(8, 1 + html.length / 5e6); // seconds: 1, and one more for every 5MB
-  const prompt = `Claude is ready to paste ${names.length} capture${names.length > 1 ? 's' : ''} into the Capture tests page:\n${list.join('\n')}\n\nFigma will come to the front for about ${Math.round(reading + 3)} seconds, then you'll be back in {app}. Your clipboard is put back afterwards.\n\nIf you don't answer, it pastes in 30 seconds.`;
-  const result = osascript('paste', prompt, CAPTURE_TESTS, String(reading));
+  const prompt = `Claude is ready to paste ${names.length} capture${names.length > 1 ? 's' : ''} into ${FILE}:\n${list.join('\n')}\n\nFigma will come to the front for about ${Math.round(reading + 3)} seconds, then you'll be back in {app}. Your clipboard is put back afterwards.\n\nIf you don't answer, it pastes in 30 seconds.`;
+  const result = osascript('paste', prompt, PASTE_PAGE, String(reading));
   console.log(`${result}: ${names.join(', ')}`);
   code = result === 'denied' ? 2 : result.startsWith('failed') ? 4 : 0;
 }

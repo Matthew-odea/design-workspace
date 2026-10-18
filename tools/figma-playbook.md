@@ -26,15 +26,15 @@ How to drive the RA-Work file, check that captures came out right, and build on 
 ## Getting screens in
 
 1. **Capture:** `node capture.mjs --profile <dir> screens/<set>.mjs [--only <screen>,...]` screenshots each screen to `out/<set>/<screen>.png` and converts it to Figma layers in `out/<set>/<screen>.html`. About 30 seconds a screen.
-2. **Paste:** `node copy.mjs --paste out/<set> ...` merges everything into one paste, asks Matt in a pop-up, and lands frames on Capture tests named `<set> / <screen>`.
-3. **Place:** the first time, `node layout.mjs <set> ...` writes `out/flow-layout.js`; run it with use_figma to put the frames on their page by journey stage. After that, `refresh.mjs` swaps new captures into the same places.
+2. **Paste:** `node copy.mjs --paste out/<set> ...` merges everything into one paste, asks Matt in a pop-up, and lands frames on the paste page (the Instructor page) named `<set> / <screen>`.
+3. **Place:** after a paste with new screens, `node layout.mjs <set> ...` writes `out/flow-layout.js`; run it with use_figma to put the frames on their page by journey stage. After that, `refresh.mjs` swaps new captures into the same places.
 4. **Build on copies:** the swap leaves alone any frame with layers added on top, so it stops updating. Copy a captured frame before drawing on it.
 
 ### Writing a screen set
 
 - **Wait for anything that mounts late.** A widget that appears mid-capture shifts the element paths `capture.mjs` uses to fix layers after converting, so the fixes land on the wrong layers. Wait for it in `before`.
 - **Viewport-unit sections never stop growing.** `100svh` sections grow with the window, so the window never fits. Freeze those heights at the first window's before capturing.
-- **Paste order is name order**, and "10" sorts before "2". It only matters on Capture tests, since `layout.mjs` and the swap place frames by their `flow`.
+- **Paste order is name order**, and "10" sorts before "2". It only matters where the paste lands, since `layout.mjs` and the swap place frames by their `flow`.
 - **Watch memory.** Read `sysctl -n kern.memorystatus_vm_pressure_level` (1 normal, 2 warning, 4 critical) before a big run, and run sets one at a time when it isn't 1. A big paste merges tens of MB in Node.
 
 ## Checking what landed

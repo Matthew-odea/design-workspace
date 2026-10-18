@@ -1,7 +1,7 @@
 // Lays sets out on their flow page: a row per set under its `row` heading, its stages left to right with a label over
 // each, every frame renamed to its label, which says what the screen does (see `flow` in a set).
 //   node layout.mjs <set> ...     writes out/flow-layout.js; run that with the Figma MCP's use_figma
-// Run it after pasting a set's new screens. It takes each frame's latest paste from Capture tests, or keeps the one
+// Run it after pasting a set's new screens. It takes each frame's latest paste from the paste page, or keeps the one
 // already on its page under its label (only its own page: a copy elsewhere with the same name is left alone), so it can
 // run again. A fresh capture replaces its old frame unless layers were added on top of the old one. A stage longer than
 // COLUMNS frames wraps onto more lines. Sets that share a page stack as rows. Labels it drew before, on any page, are
@@ -74,5 +74,5 @@ async function layout(rows, testsPage) {
   }
   return { missing, kept };
 }
-writeFileSync(`${here}out/flow-layout.js`, `${layout}\nreturn await layout(${JSON.stringify(rows)}, ${JSON.stringify(workspace.figma.captureTestsPage)});\n`);
+writeFileSync(`${here}out/flow-layout.js`, `${layout}\nreturn await layout(${JSON.stringify(rows)}, ${JSON.stringify(workspace.figma.pastePage)});\n`);
 console.log('Next: run out/flow-layout.js with use_figma.');
