@@ -18,6 +18,7 @@ This is where the oral assessment platform's product and design work lives: the 
   - The apps' local `.env` files point at the production API. Never capture or explore against them; the screen sets serve invented data instead (see below).
 - **Figma:** [RA-Work](https://www.figma.com/design/Mei6MvKKeZ8KAUO2476ScB/RA-Work). The Instructor (`18:2`) and Student (`18:3`) pages have today's screens, laid out by the steps of each user's journey. Captures paste onto Capture tests (`2:2`) first, and refresh.mjs moves them onto those pages in place of the old ones. Its key, name and that page id are in `tools/workspace.json`, and the key and name again at the top of `tools/figma-map.js`.
   - `figma-map.md` lists every page and top-level frame with its node id and position. Look frames up there instead of searching the file.
+- **Screens:** `screen-map.md` lists every captured screen of both apps by journey stage: what it shows, its route, the file and line that renders it, its Figma frame, and the command that captures it again. Start there to find a screen, in the code or in Figma.
 
 ## Glossary
 
@@ -38,12 +39,15 @@ This is where the oral assessment platform's product and design work lives: the 
   - `weekly.mjs` re-captures the oral sets when `main` changes in the app's folders, in its own worktree, and writes the merged PRs to `research/<date>-oral-assessment-changes.md`. `weekly.plist` schedules it; it isn't installed.
   - `node check-anonymise.mjs` and `node check-dashes.mjs` are the converter's self-checks.
 - `tools/design-system/`: use_figma scripts for a design system in Figma; the README says what they expect.
-- `tools/figma-map.js`: regenerates `figma-map.md`.
+- `tools/figma-map.js`: the script behind `figma-map.md`; `node tools/capture/regen-map.mjs` runs it and rewrites both maps.
+- `tools/figma-playbook.md`: how to drive Figma, check every pasted frame against its page (`diff.py`, `strips.py`, `payload.mjs` in `tools/capture`), build on captures, and the Figma quirks. Read it before working in the Figma file.
 
 ## Rules
 
 - In Figma, add nothing that isn't needed: no titles, subtitles, notes, placeholders, boxes or backgrounds. Keep layouts loose, so things can be moved around.
-- Whenever you add, move, rename or delete a page or a top-level frame in the Figma file, regenerate `figma-map.md` in the same turn: run `tools/figma-map.js` with use_figma and write what it returns to the file. If the map is over 20 KB, fetch it in parts as the top of the script says, and join them with a script. Never retype it. A new page also needs a line in the script's `about`.
+- Whenever you add, move, rename or delete a page or a top-level frame in the Figma file, regenerate `figma-map.md` in the same turn with `node tools/capture/regen-map.mjs`, which also rewrites `screen-map.md`. Never retype either. A new page also needs a line in the script's `about`.
+- Keep `screen-map.md` current: after changing a screen set (a screen, its `flow` label or stage, `shows`, `source` or `route`) or regenerating `figma-map.md`, run `node tools/capture/screen-map.mjs` in the same turn. Every screen needs `shows` (what it shows and when a user sees it) and `source` (the `file:line` that renders it). The pre-commit hook refuses a commit while the map is stale or a screen lacks either; enable it once per clone with `git config core.hooksPath .githooks`. `weekly.mjs` regenerates the map itself.
+- After a paste, render every pasted frame and run `diff.py` on it, as `tools/figma-playbook.md` says. Check every frame, not a sample.
 - Paste only with `copy.mjs --paste`. It asks Matt in a pop-up first and gives him back his app and clipboard. Never drive Figma with keystrokes.
 - No student data in this repo or in Figma. Capture from the fixture-backed screen sets only, never from production. Strip personal details out of real feedback before saving it.
 - Check claims about what the product does against the code or the live product. Never describe a feature that hasn't been verified.
