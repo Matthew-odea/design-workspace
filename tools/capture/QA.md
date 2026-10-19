@@ -2,6 +2,20 @@
 
 How close `capture.mjs` comes to each page it was tested on, and what it can't get right. Each frame was pasted into Figma, rendered 1:1 with `get_screenshot`, and compared with the page's `.png`. These are the public test sites (`screens/mui-dashboard.mjs`, `google-icons.mjs`, `tailwind.mjs`, `wikipedia.mjs`); re-run them after changing `capture.mjs`, and add the app's own sets once they've been compared the same way.
 
+## What changed (19 Oct 2026)
+
+The second round of fixes, for what the 18 Oct re-diff of all 171 frames still showed. These were checked structurally, in the payloads, and by `check-native.mjs`. The batched test paste never reached RA-Work (twice), so this round has no Figma render diff yet; the next full recapture's diff is the one to read.
+
+- **Glyphs where Chrome drew them.** Figma draws the converter's glyphs, spaced by its own font's widths and broken onto lines by its own slack. Each glyph now goes where Chrome drew its character, across the run of text nodes React writes ("{done} / {total} answered"), and a symbol wider than Chrome's is scaled to fit. This fixes tabular digits ("27.3 /30 (91 %)" on 7-results, 8-release-*, 7-report-generated), the "⏱180 m" and "Instructor✓" spacing, text Chrome wrapped and the converter didn't ("4 / 4 answered100%" and the "Not Started" pills on the 6-* monitor screens; a wrapped layer now keeps its width), and runs that start mid-line (Wikipedia's "formed about 4.6"). It runs after the older per-layer nudges, so they don't move these glyphs twice.
+- **Pending timers stopped.** "Invite sent ✓" on 6-invite-resent turns back into a wider button after 3s, so the row was read half before and half after, and Copy Link wrapped. Once the page settles, the page's timers of a second or more and its intervals are cancelled. This also keeps 7-pdf-failed's error toast.
+- **Arcs split where they cross an axis.** The converter sizes a path by its points; a half circle that starts and ends on a diagonal has no point at its edge, so the camera-off icon on 9-camera-revoked and 9-camera-regrant was stretched 1.4 times and clipped square. Paths with arcs are rewritten in absolute commands, with every arc split at each axis it crosses. This replaces the 18 Oct arc-flag fix, which it includes.
+- **Border spinners.** A round box with one border side coloured, turning, now draws each coloured side as its quarter of the ring at the angle the spin stopped at (1-invite-checking, 2-loading, 9-settings-loading, 5-generating).
+- **Raised layers lifted together.** A box that paints above a lifted one, in the same stacking context, is lifted too, so the dialog on 4-submit-confirm-locked and 4-submit-unanswered stays above the webcam.
+- **Rings with a gap drawn as a box.** Replaces the 18 Oct outline: the ring is its own box round the element, which works on boxes that clip too. The written answer on 3-timeout-sent and 3-timeout-offline gets its 2px ring, not 4px.
+- **The select's text and arrow where Chrome draws them:** 4px inside the padding, and an 8px arrow 5px inside the right border, positioned absolutely. "All Status" on the 6-* screens sat 12px right.
+- **Ligatures.** The converter turns shaping off. Where shaping swaps glyphs but keeps one per character, the swapped glyph is drawn: Fira Code's `<=` on 4-add-students.
+- **Screen set:** 9-camera-revoked now holds the revoked state, as holdToasts holds toasts: starting proctoring cleared it under load.
+
 ## What changed (18 Oct 2026)
 
 Fixes in `capture.mjs` for the faults that repeated across the 171 oral frames, each checked by pasting its example screens and running `diff.py` on them (mean before → after). `node check-native.mjs` checks them all on a made-up page.
@@ -224,17 +238,14 @@ The oral sets were captured and pasted again after the converter fixes, and re-c
 
 These can't be fixed in `capture.mjs`, or weren't this round.
 
+- **Text is drawn in Figma's layout until edited.** Each glyph now sits where Chrome drew it, so line breaks, tabular digits and runs that start mid-line match the page. Editing a text layer in Figma lays it out again with Figma's own metrics, which can break a line in a different place.
+- **Waiting timers are stopped.** Once the page has settled, the page's pending timers of a second or more, and all its intervals, are cancelled, so a state that times out (a toast, "Invite sent ✓") stays for the layers. A screen whose state only arrives on such a timer after that point is captured without it.
+- **Symbols are drawn from Noto.** ⏱ ✓ → and the like come from Noto Sans Symbols or Noto Sans Symbols 2, scaled to the width Chrome gave them, so their shape differs a little from the fallback font Chrome used. None of the oral screens shows a colour emoji; a page that does would get Noto's one-colour glyph.
+- **Ligatures that change the glyph count.** Shaping is redrawn where it keeps one glyph per character (Fira Code's `<=`, `!=`, `->`). A ligature that merges characters into one glyph (an `fi` ligature) still draws as its separate characters.
 - **Native controls are drawn, not captured.** The select, radio, checkbox, date and audio layers are drawings of Chrome's controls, not the controls themselves: a styled `appearance: none` select keeps only its text, and the audio bar is a simplified player.
 - **Dates use the computer's locale.** Chrome writes a date field's format in the computer's locale, and the overlay takes it from Node's, so it's right on the machine that captures, not on one whose Node and Chrome locales differ.
-- **Symbols are monochrome.** ⏱ and other emoji-like symbols are drawn from Noto Sans Symbols 2, in one colour, where Chrome draws Apple's colour emoji.
-- **Ligatures.** Fira Code's `<=` and other programming ligatures are drawn as their separate characters (the CSV example on oral-instructor 4-add-students).
-- **Text that wraps in a narrow flex item.** "4 / 4 answered" next to "100%" on oral-instructor 6-monitor stays on one line in Figma, and the "Not Started" pills keep one line too.
 - **Auto-layout text sits up to 0.5px off.** Figma lays out the children of auto-layout frames itself on paste and puts some on half pixels, so their text can't be moved. Seen in table cells and chips.
-- **Multi-line text.** Lines after the first follow the payload's line spacing, so each can land up to 0.5px from Chrome's rounded position.
-- **Line breaks.** The converter wraps text in its box plus 2–3px, so a line up to 3px too long for Chrome still fits. A title Chrome wraps onto two lines can be one line, clipped, and paragraphs can break a word later. Fixing this means taking Chrome's own line breaks.
-- **Tabular numbers.** The converter lays digits out at their own widths and ignores `font-variant-numeric: tabular-nums`, so right-aligned counts come out narrower and up to 5px off.
-- **Text that starts mid-line and wraps.** The converter can split it in the wrong place, so part of it lands over the start of the line. Seen on Wikipedia 2 and 3 ("larger star system") and in the references on 1. Fixing this means placing every glyph from the browser's own layout.
-- **One font per text layer.** Characters the font lacks get no fallback: 中文, ★ and → on Wikipedia, ⌘ on Tailwind. They're drawn as the first glyph the converter drew, or left out.
+- **One font per text layer, outside the symbol blocks.** Symbols get a Noto font of their own (see above), but other characters the font lacks still get no fallback: 中文 on Wikipedia is drawn as the first glyph the converter drew, or left out.
 - **Variable-font optical size.** The converter lays text out in a fixed instance: Google Sans Flex at opsz 18, and Inter's text cut. Chrome picks the optical size from the font size, so at display sizes the text is wider or narrower than on the page. Seen on the Tailwind hero and the Google Fonts body text.
 - **Transforms.**
   - Rotated elements that have children are drawn unrotated at their enlarged box (Tailwind's book cover and 3D card). A rotated icon button is worse: its unrotated icon is also squeezed into the rotated box.

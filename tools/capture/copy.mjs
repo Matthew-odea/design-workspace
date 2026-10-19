@@ -81,12 +81,15 @@ function run([file, mode, prompt, target, reading]) {
     // Figma can take a few seconds to switch to the file when it was on another tab, and a paste before then is
     // lost without a sign, so wait for the window to show the file (for up to 6 seconds).
     const figma = events.processes.byName('Figma');
-    for (let i = 0; i < 12; i++) {
+    let onFile = false;
+    for (let i = 0; i < 12 && !onFile; i++) {
       try {
-        if (figma.frontmost() && figma.windows[0].name().includes(FILE)) break;
+        onFile = figma.frontmost() && figma.windows[0].name().includes(FILE);
       } catch {}
-      delay(0.5);
+      if (!onFile) delay(0.5);
     }
+    // Pasting anyway once put 38 test frames into whichever other file was showing (19 Oct), so give up instead.
+    if (!onFile) throw new Error('Figma did not switch to ' + FILE + ', so nothing was pasted');
     delay(1);
     const edit = figma.menuBars[0].menus.byName('Edit');
     try {

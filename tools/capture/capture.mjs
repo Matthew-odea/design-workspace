@@ -120,6 +120,20 @@ await context.addInitScript(() => {
       observers.push(this);
     }
   };
+  // And the page's slow timers, so capture() can cancel those still waiting once the page is still: "Invite sent ✓" on
+  // oral-instructor 6-invite-resent turns back into a button after 3s, which is less than a capture takes, and the
+  // row was read half before and half after. Not short ones: the written answer on 3-timeout-sent is focused by one.
+  const pending = (window.__timers = new Set());
+  for (const [set, clear] of [['setTimeout', 'clearTimeout'], ['setInterval', 'clearInterval']]) {
+    const native = window[set];
+    window[set] = function (fn, delay, ...rest) {
+      const id = native.call(this, typeof fn === 'function' && set === 'setTimeout' ? (...a) => (pending.delete(id), fn(...a)) : fn, delay, ...rest);
+      if (set === 'setInterval' || delay >= 1000) pending.add(id);
+      return id;
+    };
+    const nativeClear = window[clear];
+    window[clear] = (id) => (pending.delete(id), nativeClear(id));
+  }
 });
 
 // Keep the icon fonts the pages load, so icons can be redrawn as vectors (see drawIcons).
@@ -204,7 +218,8 @@ const bundle = await build({
     contents: `
       import { createFigmaConverter, createFontsourceLoader } from '@figit/dom-to-figma';
       import { encodeFigmaData, composeClipboardHtml } from '@figit/fig-kiwi';
-      Object.assign(window, { createFigmaConverter, createFontsourceLoader, encodeFigmaData, composeClipboardHtml });`,
+      import { create as fontkitCreate } from 'fontkit';
+      Object.assign(window, { createFigmaConverter, createFontsourceLoader, encodeFigmaData, composeClipboardHtml, fontkitCreate });`,
     resolveDir: here,
   },
   bundle: true,
@@ -550,22 +565,6 @@ const prepare = () =>
         const layers = cssSplit(style[prop]);
         const kept = layers.filter((l) => cssAlpha(/(rgba?|color)\([^)]*\)/.exec(l)?.[0] ?? '') > 0);
         if (kept.length < layers.length) el.style[prop] = kept.join(', ') || 'none';
-        // A ring with an offset (Tailwind's ring-offset) is two plain rings, the offset colour under the ring colour.
-        // The converter made the wider one a stroke as wide as its whole spread, covering the gap (oral-student
-        // 9-camera-revoked). An outline with an offset is the same ring with a gap, which the converter draws.
-        const rings = kept.map((l) => /^(.*\))\s+0px 0px 0px ([\d.]+)px$/.exec(l)).filter(Boolean).sort((a, b) => a[2] - b[2]);
-        // Only with a real gap, and on a box that doesn't clip: an input's frame clipped the outline away.
-        const [inner, outer] = rings.slice(-2);
-        const outlined = rings.length > 1 && +inner[2] > 0 && style.overflow !== 'hidden' && !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
-        if (prop === 'boxShadow' && outlined && (style.outlineStyle === 'none' || cssAlpha(style.outlineColor) === 0)) { // Tailwind's outline-none is a transparent outline
-          el.style.outline = `${outer[2] - inner[2]}px solid ${outer[1]}`;
-          el.style.outlineOffset = `${inner[2]}px`;
-          el.style.boxShadow = kept.filter((l) => !rings.some((r) => r[0] === l)).join(', ') || 'none';
-        } else if (prop === 'boxShadow' && rings.length > 1) {
-          // A box that clips keeps its shadows, which Figma does draw on a clipping frame, but it paints the last one on
-          // top where CSS paints the first, so the gap went under the ring (the Subject field on 6-invite-modal).
-          el.style.boxShadow = [...kept.filter((l) => !rings.some((r) => r[0] === l)), ...rings.map((r) => r[0]).reverse()].join(', ');
-        }
       }
     }
 
@@ -625,23 +624,76 @@ const prepare = () =>
       }
     }
     // - SVG lets an arc's two one-digit flags run into the next number ("a9 9 0 11-18 0"), which the converter read as
-    //   11 and -18, so every Heroicons circle came out a stray arc (the alert icon on oral-student 9-not-found, the
-    //   spinners). Write each arc's numbers out one by one.
+    //   11 and -18, so every Heroicons circle came out a stray arc (the alert icon on oral-student 9-not-found). And the
+    //   converter sizes a path by its points, then stretches it to the box Chrome drew: a half circle that starts and
+    //   ends on a diagonal has no point at its edge, so the camera-off icon on 9-camera-revoked came out 1.4 times too
+    //   big and clipped square. Rewrite each path with arcs in absolute commands, its numbers one by one, and every arc
+    //   split where it crosses an axis, so its outermost points are points.
     const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/;
+    const ARGS = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
+    const numbers = (body, arc) => {
+      const out = [];
+      for (let rest = body, i = 0; (rest = rest.replace(/^[\s,]+/, '')); i++) {
+        const m = (arc && (i % 7 === 3 || i % 7 === 4) ? /^[01]/ : NUMBER).exec(rest);
+        if (!m) break;
+        out.push(+m[0]);
+        rest = rest.slice(m[0].length);
+      }
+      return out;
+    };
+    // An arc from (x1, y1) as one A command per stretch between axis crossings (SVG's endpoint-to-centre conversion).
+    const splitArc = (x1, y1, rx, ry, rot, large, sweep, x2, y2) => {
+      const whole = `A${rx} ${ry} ${rot} ${large} ${sweep} ${x2} ${y2}`;
+      if (rot || !rx || !ry || (x1 === x2 && y1 === y2)) return whole;
+      const [dx, dy] = [(x1 - x2) / 2, (y1 - y2) / 2];
+      const l = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry);
+      if (l > 1) [rx, ry] = [rx * Math.sqrt(l), ry * Math.sqrt(l)];
+      const q = Math.max(0, (rx * rx * ry * ry - rx * rx * dy * dy - ry * ry * dx * dx) / (rx * rx * dy * dy + ry * ry * dx * dx));
+      const f = (large === sweep ? -1 : 1) * Math.sqrt(q);
+      const [cx, cy] = [(f * rx * dy) / ry + (x1 + x2) / 2, (-f * ry * dx) / rx + (y1 + y2) / 2];
+      const t1 = Math.atan2((y1 - cy) / ry, (x1 - cx) / rx);
+      let dt = Math.atan2((y2 - cy) / ry, (x2 - cx) / rx) - t1;
+      if (!sweep && dt > 0) dt -= 2 * Math.PI;
+      else if (sweep && dt < 0) dt += 2 * Math.PI;
+      const cuts = [];
+      for (let k = Math.ceil((Math.min(t1, t1 + dt) + 1e-9) / (Math.PI / 2)); k * (Math.PI / 2) < Math.max(t1, t1 + dt) - 1e-9; k++) cuts.push(k * (Math.PI / 2));
+      if (dt < 0) cuts.reverse();
+      return [...cuts.map((t) => `A${rx} ${ry} 0 0 ${sweep} ${cx + rx * Math.cos(t)} ${cy + ry * Math.sin(t)}`), `A${rx} ${ry} 0 0 ${sweep} ${x2} ${y2}`].join('');
+    };
+    const absolute = (d) => {
+      let [x, y, sx, sy, out] = [0, 0, 0, 0, ''];
+      for (const [, c, body] of d.matchAll(/([MmLlHhVvCcSsQqTtAaZz])([^MmLlHhVvCcSsQqTtAaZz]*)/g)) {
+        const C = c.toUpperCase();
+        const [rel, k, n] = [c !== C, ARGS[C], numbers(body, C === 'A')];
+        if (!k) {
+          out += 'Z';
+          [x, y] = [sx, sy];
+          continue;
+        }
+        for (let i = 0; i + k <= n.length; i += k) {
+          const a = n.slice(i, i + k);
+          if (C === 'H' || C === 'V') {
+            const v = a[0] + (rel ? (C === 'H' ? x : y) : 0);
+            out += `${C}${v}`;
+            if (C === 'H') x = v;
+            else y = v;
+          } else if (C === 'A') {
+            const [ex, ey] = [a[5] + (rel ? x : 0), a[6] + (rel ? y : 0)];
+            out += splitArc(x, y, a[0], a[1], a[2], a[3], a[4], ex, ey);
+            [x, y] = [ex, ey];
+          } else {
+            for (let j = 0; rel && j < k; j += 2) [a[j], a[j + 1]] = [a[j] + x, a[j + 1] + y];
+            out += `${C === 'M' && i ? 'L' : C}${a.join(' ')}`; // pairs after a moveto are linetos
+            [x, y] = a.slice(-2);
+            if (C === 'M' && !i) [sx, sy] = [x, y];
+          }
+        }
+      }
+      return out;
+    };
     for (const path of document.querySelectorAll('svg path[d]')) {
       const d = path.getAttribute('d');
-      const spelled = d.replace(/[Aa][^MmLlHhVvCcSsQqTtZzAa]*/g, (run) => {
-        const out = [];
-        let rest = run.slice(1);
-        for (let i = 0; (rest = rest.replace(/^[\s,]+/, '')); i++) {
-          const m = (i % 7 === 3 || i % 7 === 4 ? /^[01]/ : NUMBER).exec(rest);
-          if (!m) break;
-          out.push(m[0]);
-          rest = rest.slice(m[0].length);
-        }
-        return `${run[0]}${out.join(' ')} `;
-      });
-      if (spelled !== d) path.setAttribute('d', spelled);
+      if (/[Aa]/.test(d)) path.setAttribute('d', absolute(d));
     }
     // - A rect's ry defaults to its rx, but the converter reads a missing one as 0, so a circle came out square.
     for (const r of document.querySelectorAll('rect[rx]:not([ry]), rect[ry]:not([rx])')) {
@@ -757,8 +809,7 @@ const prepare = () =>
     // "dd/mm/yyyy" and calendar (oral-instructor 3-create), and an audio player's controls, where it drew the
     // fallback text instead (oral-student 3-recorded). Draw each as a positioned sibling laid exactly over it.
     const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-    const overlay = (el, css, html = '') => {
-      const box = el.getBoundingClientRect();
+    const overlay = (el, css, html = '', box = el.getBoundingClientRect()) => {
       const o = document.createElement('figma-pseudo');
       o.dataset.pseudo = `::${el.tagName.toLowerCase()}`;
       o.style.cssText = `position:absolute;left:0;top:0;margin:0;width:${box.width}px;height:${box.height}px;box-sizing:border-box;pointer-events:none;${css}`;
@@ -769,13 +820,63 @@ const prepare = () =>
       o.style.top = `${box.top - at.top}px`;
     };
     const textCss = (s) => `display:flex;align-items:center;font-style:${s.fontStyle};font-weight:${s.fontWeight};font-size:${s.fontSize};font-family:${s.fontFamily};letter-spacing:${s.letterSpacing};color:${s.color};padding:0 ${parseFloat(s.paddingRight) + parseFloat(s.borderRightWidth)}px 0 ${parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth)}px`;
-    const chevron = (color) => `<svg width="10" height="6" viewBox="0 0 10 6" style="flex:none;margin-left:6px"><path d="M1 1l4 4 4-4" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     const shown = (el) => el.getBoundingClientRect().width && el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+    // A ring with an offset (Tailwind's ring-offset) is two plain rings, the offset colour under the ring colour. The
+    // converter made the wider one a stroke as wide as both, covering the gap (oral-student 9-camera-revoked, the
+    // written answer on 3-timeout-sent). Draw the ring as a box of its own round the element, gap and all, and drop
+    // both rings.
+    for (const el of document.body.querySelectorAll('*')) {
+      const s = getComputedStyle(el);
+      if (s.boxShadow === 'none' || s.display === 'contents' || el.getClientRects().length !== 1) continue;
+      const layers = cssSplit(s.boxShadow);
+      const rings = layers.map((l) => /^(.*\))\s+0px 0px 0px ([\d.]+)px$/.exec(l)).filter((r) => r && cssAlpha(r[1]) > 0).sort((a, b) => a[2] - b[2]);
+      if (rings.length < 2 || !(+rings.at(-2)[2] > 0)) continue;
+      const [inner, outer] = rings.slice(-2);
+      const d = +outer[2];
+      const b = el.getBoundingClientRect();
+      const corners = ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((c) => (parseFloat(s[`border${c}Radius`]) ? `${parseFloat(s[`border${c}Radius`]) + d}px` : '0')).join(' ');
+      overlay(el, `border:${d - inner[2]}px solid ${outer[1]};border-radius:${corners}`, '', { left: b.left - d, top: b.top - d, width: b.width + 2 * d, height: b.height + 2 * d });
+      el.style.boxShadow = layers.filter((l) => !rings.some((r) => r[0] === l)).join(', ') || 'none';
+    }
+    // A spinner made of a round box with one border side coloured (border-t-transparent), turning, came out a full
+    // ring: the converter gives a round frame one stroke colour (oral-student 2-loading). Draw each coloured side as its
+    // quarter of the ring, turned as far as the paused spin had turned it, and take the turn and the border off.
+    const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
+    for (const el of document.body.querySelectorAll('*')) {
+      const s = getComputedStyle(el);
+      const w = parseFloat(s.borderTopWidth);
+      const colours = SIDES.map((side) => s[`border${side}Color`]);
+      const [W, H] = [el.offsetWidth, el.offsetHeight];
+      if (!w || el.children.length || el.textContent.trim() || W !== H || new Set(colours).size === 1) continue;
+      if (SIDES.some((side) => parseFloat(s[`border${side}Width`]) !== w || s[`border${side}Style`] !== 'solid') || ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].some((c) => parseFloat(s[`border${c}Radius`]) < W / 2 - 0.5)) continue;
+      const m = s.transform === 'none' ? new DOMMatrix() : new DOMMatrix(s.transform);
+      const turn = Math.atan2(m.b, m.a);
+      const [c, r] = [W / 2, (W - w) / 2];
+      const at = (t) => `${c + r * Math.cos(t)} ${c + r * Math.sin(t)}`;
+      const arcs = colours.map((colour, i) => {
+        if (!cssAlpha(colour)) return '';
+        const mid = ((i - 1) * Math.PI) / 2 + turn; // top is -90deg in SVG's y-down turn
+        return `<path d="${absolute(`M${at(mid - Math.PI / 4)}A${r} ${r} 0 0 1 ${at(mid + Math.PI / 4)}`)}" fill="none" stroke="${colour}" stroke-width="${w}"/>`; // split at the axes, as above
+      }).join('');
+      for (const a of el.getAnimations()) a.cancel();
+      el.style.setProperty('transform', 'none', 'important');
+      el.style.borderColor = 'transparent';
+      if (s.position === 'static') el.style.position = 'relative';
+      el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="position:absolute;left:${-w}px;top:${-w}px">${arcs}</svg>`;
+    }
+    // Positioned where Chrome draws them, measured: the text 4px inside the padding, and an 8px arrow 5px inside the
+    // border on the right. Not as a flex row: Figma's auto-layout set the text 12px right (oral-instructor 6-monitor).
     for (const select of document.querySelectorAll('select')) {
       const s = getComputedStyle(select);
       if (select.multiple || select.size > 1 || !shown(select)) continue;
-      const text = `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(select.selectedOptions[0]?.textContent ?? '')}</span>`;
-      overlay(select, textCss(s), text + (s.appearance === 'none' ? '' : chevron(s.color)));
+      const native = s.appearance !== 'none';
+      const [bl, br, bt, bb] = ['Left', 'Right', 'Top', 'Bottom'].map((side) => parseFloat(s[`border${side}Width`]));
+      const [left, right] = [bl + parseFloat(s.paddingLeft) + (native ? 4 : 0), br + (native ? 5 + 8 + 4 : parseFloat(s.paddingRight))];
+      const inner = select.getBoundingClientRect().height - bt - bb;
+      const font = `font-style:${s.fontStyle};font-weight:${s.fontWeight};font-size:${s.fontSize};font-family:${s.fontFamily};letter-spacing:${s.letterSpacing};color:${s.color}`;
+      const text = `<span style="position:absolute;left:${left}px;right:${right}px;top:${bt}px;height:${inner}px;line-height:${inner}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${font}">${esc(select.selectedOptions[0]?.textContent ?? '')}</span>`;
+      const arrow = native ? `<svg width="8" height="5" viewBox="0 0 8 5" style="position:absolute;right:${br + 5}px;top:${bt + (inner - 5) / 2}px"><path d="M.5 .5l3.5 3.5 3.5-3.5" fill="none" stroke="${s.color}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>` : '';
+      overlay(select, '', text + arrow);
     }
     // Chrome's own controls, 13px: a grey ring, or when checked a blue ring round a dot (radio) or a blue box with a
     // white tick (checkbox), in accent-color when the page sets one.
@@ -1167,6 +1268,8 @@ async function capture(screen) {
   await page.evaluate(() => {
     window.requestAnimationFrame = () => 0;
     for (const animation of document.getAnimations()) animation.pause();
+    for (const id of window.__timers ?? []) clearTimeout(id); // clears intervals too: they share one list of ids
+    window.__timers?.clear();
   });
   // Pictures can start loading after the page has gone quiet: when a tab opens, or when growing the window brings
   // lazy ones into view. The converter fetches them again later, so the layers had pictures the screenshot didn't.
@@ -1402,6 +1505,28 @@ async function capture(screen) {
       node.transform.m02 += left - offset(node, 'm02');
       node.transform.m12 += top - offset(node, 'm12');
     }
+    // Fonts as the converter loaded them, opened for shaping, and a glyph's outline in the converter's blob format:
+    // an opcode per command, then its points as little-endian floats in ems.
+    const shapers = new Map();
+    const shaper = (node, style) => {
+      const request = { family: node.fontName.family, weight: +style.fontWeight || 400, italic: style.fontStyle === 'italic' };
+      const k = JSON.stringify(request);
+      if (!shapers.has(k)) shapers.set(k, (/^Noto Sans Symbols/i.test(request.family) ? symbols : latin)(request).then((f) => window.fontkitCreate(new Uint8Array(f.bytes))).catch(() => null));
+      return shapers.get(k);
+    };
+    const OPCODES = { closePath: 0, moveTo: 1, lineTo: 2, quadraticCurveTo: 3, bezierCurveTo: 4 };
+    const glyphBytes = (commands, unitsPerEm) => {
+      const bytes = [];
+      const float = new DataView(new ArrayBuffer(4));
+      for (const { command, args } of commands) {
+        bytes.push(OPCODES[command]);
+        for (const v of args) {
+          float.setFloat32(0, v / unitsPerEm, true);
+          bytes.push(...new Uint8Array(float.buffer));
+        }
+      }
+      return bytes.length ? bytes : [0];
+    };
     // A "…" in a text's font, drawn by the converter: the glyph, with its outline added to this payload, and its width.
     const ellipsis = async (style) => {
       const dots = document.createElement('div');
@@ -1448,6 +1573,72 @@ async function capture(screen) {
       for (const r of decorations.flatMap((d) => d.rects ?? [])) {
         r.y += moves.reduce((a, b) => (Math.abs(b.y - r.y) < Math.abs(a.y - r.y) ? b : a)).by; // the line it underlines
       }
+      // Run last for each layer (see the calls below), so the nudges in between don't move these glyphs a second time.
+      const place = async () => {
+        const glyphs = node.derivedTextData.glyphs; // a truncated layer's, after the "…" went in
+        // Figma draws these glyphs where the converter put them, by its own font's widths: digits set in tabular-nums came
+        // out proportional, so "27.3 /30" opened a gap (oral-instructor 7-results), and a symbol drawn from a fallback font
+        // ran over the space after it ("⏱180 m" on 5-question-editor). Put each glyph where Chrome drew its character, and
+        // shrink a symbol wider than Chrome's to Chrome's width.
+        // React writes "{done} / {total} answered" as several text nodes in a row, which the converter makes one layer.
+        const chars = node.textData.characters;
+        const nodes = [text];
+        for (let n = text.nextSibling; n?.nodeType === Node.TEXT_NODE; n = n.nextSibling) nodes.push(n);
+        const lower = nodes.map((t) => t.data).join('').toLowerCase();
+        const spot = (i, end) => {
+          for (const t of nodes) {
+            if (i < t.data.length || (end && i === t.data.length)) return [t, i];
+            i -= t.data.length;
+          }
+          return [nodes.at(-1), nodes.at(-1).data.length];
+        };
+        const starts = [];
+        for (let s = lower.indexOf(chars.toLowerCase()); chars && s >= 0; s = lower.indexOf(chars.toLowerCase(), s + 1)) starts.push(s);
+        const charRect = (i, n = 1) => {
+          range.setStart(...spot(i, false));
+          range.setEnd(...spot(i + n, true));
+          const rects = [...range.getClientRects()];
+          return rects.find((r) => r.width) ?? rects[0] ?? null;
+        };
+        const start = starts.map((s) => [s, charRect(s)]).filter(([, r]) => r).sort(([, a], [, b]) => Math.hypot(a.left - rect.x, a.top - rect.y) - Math.hypot(b.left - rect.x, b.top - rect.y))[0]?.[0];
+        // On the line Chrome put it on, too: Chrome wrapped "4 / 4 answered" onto two lines where the converter's
+        // text was a little wider than the box but within its slack, so it kept one (oral-instructor 6-monitor).
+        // A layer whose characters can't all be found where it was drawn is left alone.
+        if (start !== undefined && style.direction !== 'rtl') {
+          const [left, top] = [offset(node, 'm02'), offset(node, 'm12')];
+          const placed = glyphs.map((g) => {
+            const ch = String.fromCodePoint(chars.codePointAt(g.firstCharacter));
+            const r = charRect(start + g.firstCharacter, ch.length);
+            if (!r) return /\s/.test(ch) ? 'space' : null; // a space Chrome collapsed draws nothing, so it can stay
+            return r.top >= top - node.lineHeight.value && r.bottom <= top + node.size.y + node.lineHeight.value && { g, ch, r };
+          });
+          if (placed.every(Boolean)) {
+            for (const { g, ch, r } of placed.filter((p) => p !== 'space')) {
+              g.position.x = r.left - left;
+              g.position.y = Math.round(r.top + ascent(style)) - top;
+              if (/\p{S}/u.test(ch) && g.advance * g.fontSize > r.width + 0.5) g.fontSize *= r.width / (g.advance * g.fontSize);
+            }
+            const lines = new Set(placed.filter((p) => p !== 'space').map(({ r }) => Math.round(r.top))).size;
+            if (lines > 1 && node.textAutoResize === 'WIDTH_AND_HEIGHT') node.textAutoResize = 'HEIGHT'; // wrap at this width when edited
+          }
+        }
+        // Chrome shapes text with the font's contextual alternates and ligatures, which the converter turns off, so Fira
+        // Code's "<=" drew as "<" and "=" (oral-instructor 4-add-students). Where shaping swaps glyphs but keeps one per
+        // character, draw the swapped ones.
+        const font = style.fontVariantLigatures === 'none' ? null : await shaper(node, style);
+        const points = [...chars];
+        const run = font?.layout(chars);
+        if (run?.glyphs.length === points.length) {
+          const at = new Map(points.map((c, i) => [points.slice(0, i).join('').length, i])); // UTF-16 offset -> character
+          for (const g of glyphs) {
+            const i = at.get(g.firstCharacter);
+            const shapedGlyph = i !== undefined && run.glyphs[i];
+            if (!shapedGlyph || shapedGlyph.id === font.glyphForCodePoint(points[i].codePointAt(0)).id) continue;
+            res.document.blobs.push({ bytes: glyphBytes(shapedGlyph.path.commands, font.unitsPerEm) });
+            g.commandsBlob = res.document.blobs.length - 1;
+          }
+        }
+      };
 
       // text-overflow: ellipsis cuts the line short with "…" where its box ends. The converter sizes the layer to
       // the whole text, so Figma showed all of it, or clipped it mid-letter. Figma's truncation does the same
@@ -1467,6 +1658,7 @@ async function capture(screen) {
           const { position, firstCharacter } = glyphs[cut];
           glyphs.splice(cut, Infinity, { ...glyph, position: { ...position }, firstCharacter });
         }
+        await place();
         continue;
       }
 
@@ -1526,7 +1718,7 @@ async function capture(screen) {
           const position = { ...prev.position, x: prev.position.x + prev.advance * node.fontSize };
           kept.splice(i, Infinity, { ...glyph, position, firstCharacter: kept[i]?.firstCharacter ?? prev.firstCharacter });
         }
-      }
+      } else await place(); // not a clamped paragraph, whose "…" stands on a character Chrome hides
     }
 
     // Figma draws an angular gradient round the middle of the layer as if the layer were square, from the top
@@ -1939,6 +2131,7 @@ async function capture(screen) {
       }
       return false;
     };
+    const candidates = [];
     for (const [el, node] of nodeOf) {
       const s = getComputedStyle(el);
       if (!/absolute|fixed/.test(s.position) || zOf(s) <= 0 || !node.parentIndex || node.transform?.m01 || node.transform?.m10) continue;
@@ -1949,9 +2142,21 @@ async function capture(screen) {
       let frame = host;
       while (frame && !nodeOf.has(frame)) frame = frame.parentElement;
       const into = frame && nodeOf.get(frame);
-      if (!into) continue;
-      const position = `~${String(zOf(s)).padStart(6, '0')}${node.parentIndex.position}`; // '~' sorts after every other key
-      if (into !== parent(node) && covered(el, host)) {
+      if (into) candidates.push({ el, node, host, into, z: zOf(s), box: el.getBoundingClientRect(), lift: into !== parent(node) && covered(el, host) });
+    }
+    // A lifted box goes above everything in its new frame but the boxes lifted with it, so one that should paint above it
+    // has to come too: the webcam on oral-student 4-submit-unanswered, lifted out from under the dialog's backdrop,
+    // went over the dialog, which nothing covers.
+    for (let more = true; more; ) {
+      more = false;
+      for (const c of candidates) {
+        if (c.lift || c.into === parent(c.node)) continue;
+        if (candidates.some((l) => l.lift && l.host === c.host && l.z <= c.z && meets(l.box, c.box))) more = c.lift = true;
+      }
+    }
+    for (const { node, into, z, lift } of candidates) {
+      const position = `~${String(z).padStart(6, '0')}${node.parentIndex.position}`; // '~' sorts after every other key
+      if (lift) {
         const [x, y] = [offset(node, 'm02') - offset(into, 'm02'), offset(node, 'm12') - offset(into, 'm12')];
         const from = kids.get(key(node.parentIndex.guid));
         from?.splice(from.indexOf(node), 1);
