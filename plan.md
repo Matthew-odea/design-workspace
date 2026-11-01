@@ -17,6 +17,8 @@ What we're doing next and why. Update it as steps finish; delete steps once they
 
 **Explorations built (2 Nov 2026, overnight):** three takes each on the microphone check, the spoken answer and the marking queue, 30 frames in the Redesign page's `Explorations` section. Rationale in `research/redesign/explorations.md`; judge manifest in `research/judging/explorations/manifest.json`.
 
+**Student round-1 fixes done (2 Nov 2026, overnight):** every severity 2–4 judge problem on student frames was fixed in Figma (`research/judging/round-1/fixes-student.md`), and all 194 student frames are exported for round 2 (`research/judging/round-2/manifest-student.json`). Two fixes need new API routes: a student asking for their invite link again, and a new link from an expired one (spec §4.5).
+
 The steps below are suggested, not decided.
 
 0. **Judge the explorations** with the four lenses and hand each winner to its owning share (suggested).
