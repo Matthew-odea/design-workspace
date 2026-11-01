@@ -13,6 +13,8 @@ What we're doing next and why. Update it as steps finish; delete steps once they
 
 **Redesign spec written (2 Nov 2026, overnight, under Matt's go-ahead for major changes):** `research/2026-11-01-redesign-spec.md` is the brief every builder follows: IA, every screen and state, copy, tokens, components, three exploration briefs and the four-share builder split. Its section 4.5 lists the API changes some screens need first.
 
+**Design system built in Figma (2 Nov 2026, overnight):** RA-Work's Design system page has the spec's tokens as variables (Color in Light and Dark), text and effect styles, and every §7 component with its variants and states. The Redesign page is empty, ready for the four builder shares, and `research/redesign/builder-brief.md` gives them the ids, helper code and frame names.
+
 The steps below are suggested, not decided.
 
 1. **Write proposals for the CSE-scale gaps**, starting with whichever the student teams will build first, sized to the decision as `CLAUDE.md` says.

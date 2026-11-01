@@ -18,8 +18,8 @@ const resolve = (v, modeId) => {
 };
 const TSL = await figma.getLocalTextStylesAsync();
 const TS = (n) => TSL.find((s) => s.name === n).id;
-await Promise.all(['Regular', 'Medium'].map((style) => figma.loadFontAsync({ family: 'Inter', style })));
-const frame = (dir, name) => { const f = figma.createAutoLayout(dir, { name }); f.fills = []; return f; };
+await Promise.all(['Regular', 'Medium'].map((style) => figma.loadFontAsync({ family: 'Plus Jakarta Sans', style })));
+const frame = (dir, name) => { const f = figma.createAutoLayout(dir, { name }); f.fills = []; f.clipsContent = false; return f; };
 const text = async (chars, style, colorVar) => { const t = figma.createText(); await t.setTextStyleIdAsync(TS(style)); t.characters = chars; t.fills = [paint(V(colorVar))]; return t; };
 
 const sec = page.findOne((n) => n.type === 'SECTION' && n.name === 'Foundations');
@@ -35,27 +35,27 @@ for (const mode of ['Light', 'Dark']) {
   const modeId = color.modes.find((m) => m.name === mode).modeId;
   const board = frame('HORIZONTAL', `Color / ${mode}`);
   sec.appendChild(board);
-  board.fills = [paint(V('bg/surface'))];
-  board.setBoundVariable('itemSpacing', V('space/3xl'));
-  for (const k of ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']) board.setBoundVariable(k, V('space/2xl'));
-  for (const k of ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius']) board.setBoundVariable(k, V('radius/lg'));
+  board.fills = [paint(V('surface/surface'))];
+  board.setBoundVariable('itemSpacing', V('space/32'));
+  for (const k of ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']) board.setBoundVariable(k, V('space/24'));
+  for (const k of ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius']) board.setBoundVariable(k, V('radius/card'));
   if (mode === 'Dark') board.setExplicitVariableModeForCollection(color, modeId);
   for (const [group, vars] of Object.entries(groups)) {
     const col = frame('VERTICAL', group);
-    col.setBoundVariable('itemSpacing', V('space/md'));
+    col.setBoundVariable('itemSpacing', V('space/12'));
     board.appendChild(col);
     for (const v of vars) {
       const row = frame('HORIZONTAL', v.name);
-      row.setBoundVariable('itemSpacing', V('space/sm'));
+      row.setBoundVariable('itemSpacing', V('space/8'));
       row.counterAxisAlignItems = 'CENTER';
       const sw = figma.createRectangle();
       sw.name = 'swatch'; sw.resize(32, 32);
       sw.fills = [paint(v)];
-      sw.strokes = [paint(V('border/default'))]; sw.strokeWeight = 1; sw.strokeAlign = 'INSIDE';
-      for (const k of ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius']) sw.setBoundVariable(k, V('radius/sm'));
+      sw.strokes = [paint(V('line/border'))]; sw.strokeWeight = 1; sw.strokeAlign = 'INSIDE';
+      for (const k of ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius']) sw.setBoundVariable(k, V('radius/small'));
       const labels = frame('VERTICAL', 'text');
-      labels.appendChild(await text(v.name, 'Label', 'text/primary'));
-      labels.appendChild(await text(hex(resolve(v, modeId)), 'Caption', 'text/secondary'));
+      labels.appendChild(await text(v.name, 'body/medium', 'text/ink'));
+      labels.appendChild(await text(hex(resolve(v, modeId)), 'small', 'text/muted'));
       row.appendChild(sw); row.appendChild(labels);
       col.appendChild(row);
     }
