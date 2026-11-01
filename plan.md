@@ -15,7 +15,11 @@ What we're doing next and why. Update it as steps finish; delete steps once they
 
 **Design system built in Figma (2 Nov 2026, overnight):** RA-Work's Design system page has the spec's tokens as variables (Color in Light and Dark), text and effect styles, and every §7 component with its variants and states. The Redesign page is empty, ready for the four builder shares, and `research/redesign/builder-brief.md` gives them the ids, helper code and frame names.
 
+**Explorations built (2 Nov 2026, overnight):** three takes each on the microphone check, the spoken answer and the marking queue, 30 frames in the Redesign page's `Explorations` section. Rationale in `research/redesign/explorations.md`; judge manifest in `research/judging/explorations/manifest.json`.
+
 The steps below are suggested, not decided.
+
+0. **Judge the explorations** with the four lenses and hand each winner to its owning share (suggested).
 
 1. **Write proposals for the CSE-scale gaps**, starting with whichever the student teams will build first, sized to the decision as `CLAUDE.md` says.
 2. **Fix what's left after the converter fixes** (re-check of all 171 frames, 18 Oct, `tools/capture/QA.md`; the seven repeat faults it listed are fixed):
