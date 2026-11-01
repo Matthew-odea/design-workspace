@@ -11,6 +11,8 @@ What we're doing next and why. Update it as steps finish; delete steps once they
 
 **Decided (Matt, 1 Nov 2026):** recapture the oral screens, then do one redesign of both apps, done really well: the university's brand mixed with Clay, plus touches of other top-tier SaaS. Everything on a page must justify itself from the user's point of view. A separate UX judge scores each iteration against Nielsen's 10 heuristics; iterate until it's better and prettier, then build it in the app repo.
 
+**Redesign spec written (2 Nov 2026, overnight, under Matt's go-ahead for major changes):** `research/2026-11-01-redesign-spec.md` is the brief every builder follows: IA, every screen and state, copy, tokens, components, three exploration briefs and the four-share builder split. Its section 4.5 lists the API changes some screens need first.
+
 The steps below are suggested, not decided.
 
 1. **Write proposals for the CSE-scale gaps**, starting with whichever the student teams will build first, sized to the decision as `CLAUDE.md` says.
