@@ -19,6 +19,8 @@ What we're doing next and why. Update it as steps finish; delete steps once they
 
 **Student round-1 fixes done (2 Nov 2026, overnight):** every severity 2–4 judge problem on student frames was fixed in Figma (`research/judging/round-1/fixes-student.md`), and all 194 student frames are exported for round 2 (`research/judging/round-2/manifest-student.json`). Two fixes need new API routes: a student asking for their invite link again, and a new link from an expired one (spec §4.5).
 
+**Instructor round-1 fixes done (2 Nov 2026, overnight):** every severity 2–4 judge problem on instructor frames was fixed in Figma or recorded as not changed with its reason (`research/judging/round-1/fixes-instructor.md`), and all 220 instructor frames are exported for round 2 (`research/judging/round-2/manifest-instructor.json`). Eight more API needs are in spec §4.5, among them changing a student's email, a per-student question lock, cancelling generation and keeping progress on roster re-upload.
+
 The steps below are suggested, not decided.
 
 0. **Judge the explorations** with the four lenses and hand each winner to its owning share (suggested).
