@@ -9,7 +9,9 @@ What we're doing next and why. Update it as steps finish; delete steps once they
 
 ## Steps
 
-All steps below are suggested, not decided.
+**Decided (Matt, 1 Nov 2026):** recapture the oral screens, then do one redesign of both apps, done really well: the university's brand mixed with Clay, plus touches of other top-tier SaaS. Everything on a page must justify itself from the user's point of view. A separate UX judge scores each iteration against Nielsen's 10 heuristics; iterate until it's better and prettier, then build it in the app repo.
+
+The steps below are suggested, not decided.
 
 1. **Write proposals for the CSE-scale gaps**, starting with whichever the student teams will build first, sized to the decision as `CLAUDE.md` says.
 2. **Fix what's left after the converter fixes** (re-check of all 171 frames, 18 Oct, `tools/capture/QA.md`; the seven repeat faults it listed are fixed):
@@ -18,5 +20,4 @@ All steps below are suggested, not decided.
    - The webcam picture paints above a dialog's dim backdrop (`oral-student / 4-submit-confirm-locked`, `4-submit-unanswered`).
    - A focused student textarea's ring is 4px where the page's is 2px (`oral-student / 3-timeout-sent`, `3-timeout-offline`).
    - Two 180° arcs draw as a rounded square (`oral-student / 9-camera-revoked`, `9-camera-regrant`).
-   - `oral-instructor / 7-pdf-failed` was captured without its error toast (screen-set timing).
 3. **Plan the extension.** Work out which parts of `capture.mjs` can run in a page as a content script, and which need Node: Playwright, fontkit, the Keychain and the macOS clipboard.

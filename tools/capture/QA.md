@@ -2,6 +2,21 @@
 
 How close `capture.mjs` comes to each page it was tested on, and what it can't get right. Each frame was pasted into Figma, rendered 1:1 with `get_screenshot`, and compared with the page's `.png`. These are the public test sites (`screens/mui-dashboard.mjs`, `google-icons.mjs`, `tailwind.mjs`, `wikipedia.mjs`); re-run them after changing `capture.mjs`, and add the app's own sets once they've been compared the same way.
 
+## Recapture (2 Nov 2026)
+
+All 171 oral screens (97 `oral-instructor`, 74 `oral-student`) captured again from the fixture-backed sets, with the converter changes from gtm-tooling, one set at a time; `oral-shared.mjs check` found no request outside the guard. Every screenshot was looked at; none is blank or half-loaded. Nothing was pasted into Figma this round, so the Figma-side faults in `plan.md` weren't re-diffed. The screenshots are also in `out/judging/round-0/`, listed in `research/judging/round-0/manifest.json`.
+
+Screen-set fixes:
+- **3-created** failed every run: it typed a fixed due date (27 Oct 2026), which had gone by, and the form refuses a past date. It now types a date ten days ahead.
+- **2-device-check, 2-device-check-camera, 2-device-check-no-camera** showed "I'm ready, start" greyed out, as if disabled. The button enables about a second after the check appears, and the capture froze its colour transition at the start. They now wait for the enabled button, with the pointer moved off it.
+- **3-timeout-offline** never showed its toast: it waited only for the offline banner, and the timer was frozen before it ran out. It now waits for "your answer is saved and will submit when you reconnect".
+- **7-pdf-failed** now shows its error toast (the 19 Oct timer fix).
+
+Still visible in the screenshots. These are how the app renders, not capture faults:
+- Toasts paint under a dialog's dim backdrop (`oral-instructor / 6-invites-failed`, `9-role-granted`, `9-role-failed`) and over the account menu or page header (most toast screens; on `oral-student / 6-pdf-failed`, the header's Download PDF button paints over the toast).
+- The student offline banner covers the assessment title (`oral-student / 9-offline`, `3-timeout-offline`).
+- Frozen animations: the flashing timer on `oral-student / 3-timer-critical` is caught part-faded, and the pulsing dot on `5-evaluating` is one dot.
+
 ## What changed (19 Oct 2026)
 
 The second round of fixes, for what the 18 Oct re-diff of all 171 frames still showed. These were checked structurally, in the payloads, and by `check-native.mjs`. The batched test paste never reached RA-Work (twice), so this round has no Figma render diff yet; the next full recapture's diff is the one to read.
