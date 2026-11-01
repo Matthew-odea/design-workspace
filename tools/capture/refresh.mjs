@@ -1,7 +1,8 @@
 // Re-capture screen sets and paste them into Figma, in one go.
 //   node refresh.mjs <set> ...     e.g. node refresh.mjs oral-instructor oral-student
 //   node refresh.mjs <set>:<screen>,<screen>   only those screens of a set (weekly.mjs retries failed screens this way)
-//   --serial                       one browser at a time, on the set's logins themselves (weekly.mjs uses this)
+//   --serial                       one browser per set, on the set's logins themselves; sets on the same login profile
+//                                  take turns (weekly.mjs uses this)
 // The pages take the time, not the converting (5-40s a screen, about 1s of it converting), so each set's screens are
 // split across 3 browsers, and every set runs at once. Each browser gets its own copy of the set's logins:
 // .profile-<set>, or .profile-<kind> for a set named <kind>-<anything>, or else .profile.
@@ -18,7 +19,8 @@ import { promisify } from 'node:util';
 import { workspace } from './workspace.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
-// Several browsers on copies of one login can sign each other out, so --serial runs one at a time.
+// Several browsers on copies of one login can sign each other out, so --serial gives each set one browser, on its
+// own profile.
 const serial = process.argv.includes('--serial');
 const BROWSERS = serial ? 1 : 3; // per set, so three sets run 9 headless browsers
 const only = Object.fromEntries(process.argv.slice(2).filter((a) => a !== '--serial').map((a) => [a.split(':')[0], a.split(':')[1]?.split(',')]));
@@ -47,8 +49,11 @@ try {
       }),
     );
   };
-  if (serial) for (const set of sets) await refresh(set);
-  else await Promise.all(sets.map(refresh));
+  if (serial) {
+    // A profile can be open in one browser at a time, so sets on the same one take turns; the rest run at once.
+    const turns = Object.groupBy(sets, logins);
+    await Promise.all(Object.values(turns).map(async (turn) => { for (const set of turn) await refresh(set); }));
+  } else await Promise.all(sets.map(refresh));
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

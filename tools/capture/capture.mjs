@@ -27,7 +27,7 @@ import { chromium, devices } from 'playwright';
 import { build } from 'esbuild';
 import * as fontkit from 'fontkit';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -107,6 +107,18 @@ const context = await chromium.launchPersistentContext(profile, {
   userAgent: devices['Desktop Chrome'].userAgent.replace('Windows NT 10.0; Win64; x64', 'Macintosh; Intel Mac OS X 10_15_7'),
 });
 const page = context.pages()[0] ?? (await context.newPage());
+// A set's route handler that rejects (a backend too slow for its route.fetch) used to end the run, and every screen
+// after it failed; now it fails only its own screen. Failed requests go in a failed screen's note.
+let routeError = null;
+process.on('unhandledRejection', (err) => (routeError ??= err));
+let failedRequests = [];
+const ANALYTICS = /sentry\.io|posthog\.com|piwik|google-analytics|googletagmanager|hotjar|clarity\.ms|intercom/; // sets block them
+page.on('response', (r) => r.status() >= 400 && !ANALYTICS.test(r.url()) && failedRequests.push(`${r.status()} ${r.request().method()} ${r.url().split('?')[0]}`));
+// What was still loading when a screen gave up, for its note: a slow backend, rather than a broken screen.
+const inFlight = new Set();
+page.on('request', (r) => inFlight.add(r));
+page.on('requestfinished', (r) => inFlight.delete(r));
+page.on('requestfailed', (r) => (inFlight.delete(r), !ANALYTICS.test(r.url()) && failedRequests.push(`${r.failure()?.errorText} ${r.method()} ${r.url().split('?')[0]}`)));
 // A set's `setup` runs once before the first page load (oral-*: the API fixtures and the write guard).
 if (set.setup && !login) await set.setup(page);
 // Keep the page's own MutationObservers, so capture() can stop them once the screenshot is taken. After that, Pin's
@@ -148,8 +160,11 @@ page.on('response', async (response) => {
   if (response.request().resourceType() !== 'font') return;
   try {
     const bytes = await response.body();
-    const { familyName } = fontkit.create(bytes);
-    fontNames[new URL(response.url()).pathname.split('/').pop()] = familyName === 'System Font' ? 'SF Pro' : familyName; // macOS's own file for Apple's font
+    const font = fontkit.create(bytes);
+    const { familyName } = font;
+    // A variable font's first family name can be its default instance's ("Mona Sans ExtraLight"), which Figma lacks.
+    const family = font.getName('preferredFamily') ?? familyName;
+    fontNames[new URL(response.url()).pathname.split('/').pop()] = familyName === 'System Font' ? 'SF Pro' : family; // macOS's own file for Apple's font
     if (ICON_FONT.test(familyName)) iconFonts.push({ familyName, bytes, url: response.url() });
   } catch {} // not a font fontkit can read, or the page navigated away first
 });
@@ -264,11 +279,12 @@ async function growToFit(within) {
 
 // Steps can scroll the page to reach a button. The converter lays every panel out from its top, so show it from the
 // top: Loxo's People page scrolled past its Onboarding banner, and the layers had the banner the screenshot didn't.
+// And from its left: a marketing site parked its carousel mid-track, and the layers started at the first card.
 const scrollToTop = (within) =>
   page.evaluate((within) => {
     const root = within ? document.querySelector(within) : document.documentElement;
     if (!within) scrollTo(0, 0);
-    for (const el of root ? [root, ...root.querySelectorAll('*')] : []) if (el.scrollTop) el.scrollTop = 0;
+    for (const el of root ? [root, ...root.querySelectorAll('*')] : []) if (el.scrollTop || el.scrollLeft) el.scrollTo({ top: 0, left: 0, behavior: 'instant' }); // not glided there by scroll-behavior: smooth
   }, within);
 
 // Material icons are words ("add_circle") that the icon font draws as a picture. Figma doesn't have the font,
@@ -426,6 +442,89 @@ async function drawIcons() {
 // Returns the pseudo-elements left out because copying them moved something.
 const prepare = () =>
   page.evaluate(async ([fontNames, locale]) => {
+    // React puts an empty comment between a bold run and the text after it ("<b>X.</b> <!-- -->See all…"). The
+    // converter splits text that starts mid-line only when the node before it shares the line, and a comment shares
+    // none, so the rest of the sentence was drawn from the line's start, over the bold run.
+    const comments = [];
+    for (const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT); walker.nextNode(); ) comments.push(walker.currentNode);
+    comments.forEach((c) => c.remove());
+    // Figma has no balanced wrapping (text-wrap: balance or pretty), so a heading broke as late as each line allowed:
+    // "Have questions? Find / answers". Narrowed to its widest line, the box breaks there anyway. Kept only if no line moves.
+    for (const el of document.body.querySelectorAll('*')) {
+      if (!/balance|pretty/.test(getComputedStyle(el).textWrapStyle) || !el.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const lines = () => {
+        const byTop = {};
+        for (const r of range.getClientRects()) if (r.width) (byTop[Math.round(r.top)] ??= []).push(r);
+        return Object.values(byTop).map((rs) => [Math.min(...rs.map((r) => r.left)), Math.max(...rs.map((r) => r.right))]);
+      };
+      const was = lines();
+      if (was.length < 2) continue;
+      const css = el.style.cssText;
+      const align = getComputedStyle(el).textAlign;
+      el.style.maxWidth = `${Math.ceil(Math.max(...was.map(([l, r]) => r - l))) + 1}px`;
+      if (/center|right|end/.test(align)) el.style.marginLeft = 'auto';
+      if (/center/.test(align)) el.style.marginRight = 'auto';
+      const now = lines();
+      if (now.length !== was.length || now.some(([l, r], i) => Math.abs(l - was[i][0]) > 0.5 || Math.abs(r - was[i][1]) > 0.5)) el.style.cssText = css;
+    }
+    // A run that shares its first or last line with the run beside it, and wraps, can't be one layer: Figma starts each
+    // line of a layer at its left edge, or centres each line alone. The converter splits a run that starts mid-line, but
+    // not one it draws as a frame (gradient text, background-clip: text), nor one that ends mid-line, so on a marketing
+    // site's phone layout "matching" was centred over "Let the". Give each line of such a run a box of its own, broken
+    // where the browser broke it: a copy of its span, or a plain span. Undone if any line moves.
+    {
+      const range = document.createRange();
+      const rects = (node) => (range.selectNodeContents(node), [...range.getClientRects()].filter((r) => r.width > 1));
+      const sameLine = (a, b) => a && b && a.top < b.top + b.height / 2 && b.top + b.height / 2 < a.bottom;
+      const neighbour = (node, way) => {
+        let n = node[way];
+        while (n?.nodeType === Node.TEXT_NODE && !n.data.trim()) n = n[way];
+        return n?.nodeType === Node.TEXT_NODE || n?.nodeType === Node.ELEMENT_NODE ? n : null;
+      };
+      const runs = [];
+      for (const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); walker.nextNode(); ) if (walker.currentNode.data.trim()) runs.push(walker.currentNode);
+      for (const text of runs) {
+        const parent = text.parentElement;
+        if (!(parent instanceof HTMLElement) || /flex|grid/.test(getComputedStyle(parent).display)) continue;
+        const ps = getComputedStyle(parent);
+        const own = ps.display === 'inline' && parent.childNodes.length === 1 && !['Left', 'Right'].some((d) => parseFloat(ps[`padding${d}`]) || parseFloat(ps[`margin${d}`]) || parseFloat(ps[`border${d}Width`]));
+        const box = own ? parent : text;
+        const all = rects(text);
+        if (new Set(all.map((r) => Math.round(r.top))).size < 2) continue;
+        const [before, after] = [neighbour(box, 'previousSibling'), neighbour(box, 'nextSibling')];
+        if (!(sameLine(before && rects(before).at(-1), all[0]) || sameLine(after && rects(after)[0], all.at(-1)))) continue;
+        const at = (i) => (range.setStart(text, i), range.setEnd(text, i + 1), range.getBoundingClientRect());
+        const starts = [];
+        let top = null;
+        for (let i = 0; i < text.length; i++) {
+          const r = at(i);
+          if (!r.width && !r.height) continue;
+          if (top !== null && Math.abs(r.top - top) > r.height / 2) starts.push(i);
+          top = r.top;
+        }
+        if (!starts.length) continue;
+        const lines = [0, ...starts].map((i) => at(i));
+        const whole = text.data;
+        const pieces = [text];
+        for (const [n, i] of starts.entries()) pieces.push(pieces.at(-1).splitText(i - (n ? starts[n - 1] : 0)));
+        const boxes = pieces.map((piece, n) => {
+          if (own && !n) return parent;
+          const wrap = own ? parent.cloneNode(false) : document.createElement('span');
+          if (own) (n === 1 ? parent : pieces[n - 1].parentElement).after(wrap);
+          else piece.before(wrap);
+          wrap.append(piece);
+          return wrap;
+        });
+        if (boxes.some((b, n) => { const r = rects(b)[0]; return !r || Math.abs(r.left - lines[n].left) > 0.5 || Math.abs(r.top - lines[n].top) > 0.5; })) {
+          if (own) boxes.slice(1).forEach((b) => b.remove());
+          else boxes.forEach((b) => b.replaceWith(...b.childNodes));
+          for (const piece of pieces.slice(1)) piece.remove();
+          text.data = whole;
+        }
+      }
+    }
     // A mask whose gradients are opaque all the way hides nothing, e.g. MUI Skeleton's wave variant uses
     // radial-gradient(white, black) to make Safari clip its rounded corners. That's no mask, not one to skip.
     const opaque = (style) =>
@@ -695,6 +794,27 @@ const prepare = () =>
       const d = path.getAttribute('d');
       if (/[Aa]/.test(d)) path.setAttribute('d', absolute(d));
     }
+    // - It keeps the viewBox's aspect ratio, so an SVG drawn with preserveAspectRatio="none" (a marketing
+    //   site's hand-drawn underline, stretched under a phrase) came out short. It ignores a scale() on a <g> too, so scale
+    //   the paths' own coordinates to the box. Only paths of absolute commands without arcs; others are left alone.
+    for (const svg of document.querySelectorAll('svg[preserveAspectRatio="none"][viewBox]')) {
+      const vb = svg.viewBox.baseVal;
+      const box = svg.getBoundingClientRect();
+      const shapes = [...svg.querySelectorAll('*')].filter((n) => !/^(g|title|desc)$/.test(n.tagName));
+      if (!vb.width || !vb.height || !box.width || !box.height || shapes.some((n) => n.tagName !== 'path' || /[a-df-z]|A/.test(n.getAttribute('d') ?? 'x'))) continue;
+      const [sx, sy] = [box.width / vb.width, box.height / vb.height];
+      for (const path of shapes) {
+        let command = '';
+        let i = 0;
+        path.setAttribute('d', path.getAttribute('d').replace(/([MLHVCSQTZ])|(-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?)/g, (_, c, n) => {
+          if (c) return ((command = c), (i = 0), c);
+          const x = command === 'H' || (command !== 'V' && i++ % 2 === 0);
+          return x ? (n - vb.x) * sx : (n - vb.y) * sy;
+        }));
+      }
+      svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+      svg.removeAttribute('preserveAspectRatio');
+    }
     // - A rect's ry defaults to its rx, but the converter reads a missing one as 0, so a circle came out square.
     for (const r of document.querySelectorAll('rect[rx]:not([ry]), rect[ry]:not([rx])')) {
       r.setAttribute(r.hasAttribute('rx') ? 'ry' : 'rx', r.getAttribute('rx') ?? r.getAttribute('ry'));
@@ -791,16 +911,25 @@ const prepare = () =>
         el.append(span);
       }
       // The converter paints gradients but not background-image: url(), so a photo set as a background vanished.
-      // Put it in an <img> over the box, sized and placed the same way.
-      const url = /^url\("?([^")]+)"?\)$/.exec(style.backgroundImage)?.[1];
-      const fit = { cover: 'cover', contain: 'contain', auto: 'none', 'auto auto': 'none' }[style.backgroundSize];
-      if (url && fit && el instanceof HTMLElement && !el.children.length && !el.textContent.trim() && !/^(IMG|INPUT|TEXTAREA|SELECT|VIDEO|IFRAME)$/.test(el.tagName)) {
+      // Put it in an <img> over the box, sized and placed the same way. Gradients layered over the photo (a dark veil
+      // on a marketing site's banners) go in a box over the <img>, or Figma showed the veil alone, a flat grey.
+      const layers = cssSplit(style.backgroundImage);
+      const url = /^url\("?([^")]+)"?\)$/.exec(layers.at(-1))?.[1];
+      const veil = layers.slice(0, -1);
+      // Sizes and positions are listed a layer at a time ("cover, cover"); the photo's is the last.
+      const fit = { cover: 'cover', contain: 'contain', auto: 'none', 'auto auto': 'none' }[cssSplit(style.backgroundSize).at(-1)];
+      if (url && fit && veil.every((l) => /gradient\(/.test(l)) && el instanceof HTMLElement && !el.children.length && !el.textContent.trim() && !/^(IMG|INPUT|TEXTAREA|SELECT|VIDEO|IFRAME)$/.test(el.tagName)) {
         const img = document.createElement('img');
         img.src = url;
-        img.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${fit};object-position:${style.backgroundPosition};border-radius:inherit`;
+        img.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${fit};object-position:${cssSplit(style.backgroundPosition).at(-1)};border-radius:inherit`;
         if (style.position === 'static') el.style.position = 'relative';
         el.style.backgroundImage = 'none';
         el.append(img);
+        if (veil.length) {
+          const over = document.createElement('div');
+          over.style.cssText = `position:absolute;inset:0;border-radius:inherit;background-image:${veil.join(',')}`;
+          el.append(over);
+        }
       }
     }
 
@@ -932,6 +1061,42 @@ const prepare = () =>
         img.style.cssText = `${video.style.cssText};display:${s.display === 'inline' ? 'inline-block' : s.display};width:${width}px;height:${height}px;object-fit:${s.objectFit};object-position:${s.objectPosition}`;
         video.replaceWith(img);
       } catch {} // a video from another site, which the page can't read
+    }
+
+    // Figma has no SVG filters (blur, noise) or masks, and the converter drew their shapes bare: a marketing site's soft
+    // wave washes came out hard and solid. Draw each such SVG as a picture, as Chrome renders it. One that lets its
+    // blur spill past its box (overflow: visible) is drawn with a margin, if it's positioned, so the margin moves nothing.
+    const PAINT = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'opacity', 'stop-color', 'stop-opacity', 'flood-color', 'flood-opacity', 'mix-blend-mode', 'visibility', 'display', 'color'];
+    for (const svg of document.body.querySelectorAll('svg')) {
+      const box = svg.getBoundingClientRect();
+      if (!svg.querySelector('filter, mask') || svg.parentElement.closest('svg') || !box.width || !box.height) continue;
+      const style = getComputedStyle(svg);
+      const spill = style.overflow === 'visible' && /absolute|fixed/.test(style.position);
+      const [mx, my] = spill ? [box.width / 2, box.height / 2] : [0, 0];
+      const copy = svg.cloneNode(true);
+      const from = [svg, ...svg.querySelectorAll('*')];
+      [copy, ...copy.querySelectorAll('*')].forEach((c, i) => {
+        const s = getComputedStyle(from[i]);
+        c.removeAttribute('class');
+        c.setAttribute('style', PAINT.map((p) => `${p}:${s.getPropertyValue(p)}`).join(';'));
+      });
+      Object.entries({ x: mx, y: my, width: box.width, height: box.height, overflow: 'visible' }).forEach(([k, v]) => copy.setAttribute(k, v));
+      const outer = `<svg xmlns="http://www.w3.org/2000/svg" width="${box.width + 2 * mx}" height="${box.height + 2 * my}">${new XMLSerializer().serializeToString(copy)}</svg>`;
+      const picture = new Image();
+      picture.src = `data:image/svg+xml,${encodeURIComponent(outer)}`;
+      try {
+        await picture.decode();
+        const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(box.width + 2 * mx), height: Math.ceil(box.height + 2 * my) });
+        canvas.getContext('2d').drawImage(picture, 0, 0);
+        const img = new Image();
+        img.src = canvas.toDataURL();
+        await img.decode();
+        img.setAttribute('class', svg.getAttribute('class') ?? '');
+        img.style.cssText = `display:${style.display === 'inline' ? 'inline-block' : style.display};width:${canvas.width}px;height:${canvas.height}px;max-width:none;margin:${-my}px ${-mx}px;transform:${style.transform};opacity:${style.opacity}`;
+        svg.replaceWith(img);
+        const now = img.getBoundingClientRect();
+        if (Math.abs(now.left + mx - box.left) > 1 || Math.abs(now.top + my - box.top) > 1) img.replaceWith(svg);
+      } catch {} // an SVG that won't draw as a picture keeps its layers
     }
 
     // The converter has no canvas support. A canvas the page drew itself can be shown as a picture of it.
@@ -1101,12 +1266,39 @@ const bakeImageFilters = () =>
         const context = canvas.getContext('2d');
         context.filter = filter;
         context.drawImage(bitmap, 0, 0);
-        Object.assign(img, { srcset: '', src: canvas.toDataURL() });
+        Object.assign(img, { loading: 'eager', srcset: '', src: canvas.toDataURL() }); // a lazy one out of view never decodes
         img.style.filter = 'none';
         await img.decode();
       } catch {} // another site's image the page may show but not read
     }
   });
+
+// Figma can fade a frame with one gradient mask and nothing more, so a picture masked any other way was left out
+// (a marketing site's illustration fades out on all four sides through two masks). Screenshot it alone, with
+// everything else hidden, and show that instead.
+async function bakeMasks() {
+  const count = await page.evaluate(() => {
+    let n = 0;
+    for (const img of document.images) if (getComputedStyle(img).maskImage !== 'none' && img.getBoundingClientRect().width) img.dataset.solo = n++;
+    return n;
+  });
+  for (let i = 0; i < count; i++) {
+    const solo = `img[data-solo="${i}"]`;
+    const alone = await page.addStyleTag({ content: `html, body { background: transparent !important; } body * { visibility: hidden !important; } ${solo} { visibility: visible !important; }` });
+    const shot = await page.locator(solo).screenshot({ omitBackground: true }).catch(() => null);
+    await alone.evaluate((tag) => tag.remove());
+    if (!shot) continue;
+    await page.evaluate(
+      async ([solo, src]) => {
+        const img = document.querySelector(solo);
+        Object.assign(img, { loading: 'eager', srcset: '', src });
+        Object.assign(img.style, { maskImage: 'none', webkitMaskImage: 'none', objectFit: 'fill' });
+        await img.decode();
+      },
+      [solo, `data:image/png;base64,${shot.toString('base64')}`],
+    );
+  }
+}
 
 // Competitor screens show real candidates. A set that exports `anonymise = { names, photos, logos }` has each
 // candidate's name swapped for "Candidate A", "Candidate B"... everywhere on the page, including a first name on its
@@ -1225,8 +1417,9 @@ async function capture(screen) {
     if (!LOGIN_PAGE.test(new URL(page.url()).pathname)) throw err;
   });
   let landed = new URL(page.url());
-  // An expired session: log in again with the saved login, if there is one, and carry on.
-  const saved = LOGIN_PAGE.test(landed.pathname) && savedLogin(new URL(screen.url).host);
+  // An expired session: log in again with the saved login, if there is one, and carry on. A set can name the saved
+  // login it uses (its `login` export); otherwise it's the one saved for the screen's host.
+  const saved = LOGIN_PAGE.test(landed.pathname) && savedLogin(set.login ?? new URL(screen.url).host);
   if (saved && (await logIn(saved))) {
     // Straight after a login one app held an AI Research stream open for minutes, so the network may not
     // go quiet; the waits below still hold the capture until the page has loaded.
@@ -1275,8 +1468,9 @@ async function capture(screen) {
   // lazy ones into view. The converter fetches them again later, so the layers had pictures the screenshot didn't.
   await page
     .waitForFunction(() => [...document.images].every((img) => {
-      const { top, bottom, width } = img.getBoundingClientRect();
-      return img.complete || !width || bottom < 0 || top > innerHeight; // a lazy one out of view never loads
+      const { top, bottom, left, right, width } = img.getBoundingClientRect();
+      // A lazy one out of view never loads, below the window or off its side (a scrolling logo strip).
+      return img.complete || !width || bottom < 0 || top > innerHeight || right < 0 || left > innerWidth;
     }), null, { timeout: 30000 })
     .catch(() => console.warn(`${screen.name}: images still loading after 30s, capturing anyway.`));
   await page.evaluate(() => document.fonts.ready);
@@ -1303,6 +1497,7 @@ async function capture(screen) {
   if (missing.length) console.warn(`${screen.name}: couldn't draw these icons, so they show as words: ${missing.join(', ')}`);
   await bakeDashes();
   await bakeImageFilters();
+  await bakeMasks();
   const reverted = await prepare();
   if (reverted.length) console.warn(`${screen.name}: left out these decorations, because copying them moved the layout: ${[...new Set(reverted)].join(', ')}`);
   if (!(await page.evaluate(() => 'createFigmaConverter' in window))) {
@@ -1322,7 +1517,10 @@ async function capture(screen) {
     for (const el of windowOnly ? document.body.querySelectorAll('*') : []) {
       if (/absolute|fixed/.test(getComputedStyle(el).position) && el.getBoundingClientRect().top < innerHeight) for (let a = el; a; a = a.parentElement) keep.add(a);
     }
-    const below = (el) => windowOnly && !keep.has(el) && el.getBoundingClientRect().top >= innerHeight;
+    // The first box below keeps its place, without what's in it: left out, it let Figma's auto-layout re-centre what's
+    // above it (a marketing site's hero, on its menu screens, came out 16px low).
+    const out = (el) => el && !keep.has(el) && el.getBoundingClientRect().top >= innerHeight;
+    const below = (el) => windowOnly && out(el) && out(el.parentElement);
     // Screen-reader-only labels (a 1px box that clips) draw nothing, but Figma doesn't clip a text layer to its box.
     // A display: contents box is 0px too, and can still report overflow: hidden (it wraps Pin's whole profile).
     const srOnly = (el, style) => {
@@ -1449,6 +1647,13 @@ async function capture(screen) {
       }
     }
     const byGuid = new Map(res.document.nodeChanges.map((n) => [key(n.guid), n]));
+    // The converter names weight 600 "SemiBold" for every family, but Figma spells Inter's "Semi Bold" (and "Extra
+    // Bold", "Extra Light"), so it drew Inter in a stand-in: wider, and its "→" came out as "U".
+    for (const n of res.document.nodeChanges) {
+      for (const f of [n.fontName, ...(n.derivedTextData?.fontMetaData ?? []).map((m) => m.key)]) {
+        if (f?.family === 'Inter') f.style = f.style.replace(/^(Semi|Extra)(Bold|Light)/, '$1 $2');
+      }
+    }
     // A text layer takes the opacity of the element its text sits in. When that element is a frame of its own,
     // the frame has the opacity already, so Figma applied it twice: a 0.7 tab label came out at 0.49.
     const framed = new Set(res.trace.entries.filter((e) => !e.domPath.includes('::text')).map((e) => e.domPath));
@@ -1504,6 +1709,8 @@ async function capture(screen) {
       const { left, top } = el.getBoundingClientRect();
       node.transform.m02 += left - offset(node, 'm02');
       node.transform.m12 += top - offset(node, 'm12');
+      // Pinned to the bottom, it moved again when Figma resized its parent: a marketing site's chat button, on its menus.
+      Object.assign(node, { horizontalConstraint: 'MIN', verticalConstraint: 'MIN' });
     }
     // Fonts as the converter loaded them, opened for shaping, and a glyph's outline in the converter's blob format:
     // an opcode per command, then its points as little-endian floats in ems.
@@ -1808,11 +2015,28 @@ async function capture(screen) {
         probe.remove();
       }
       const [m00, m01] = [(w * Math.sin(rad)) / line, (-h * Math.cos(rad)) / line]; // as the converter does
+      // Figma's stops end at the edge, CSS's can go past it (a marketing site's panel ends at 103%), so
+      // stretch the gradient to the last stop and bring the stops in to match.
+      const past = radial ? Math.max(1, ...paintStops.map((s) => s.position)) : 1;
+      if (past > 1) {
+        paintStops = paintStops.map((s) => ({ ...s, position: s.position / past }));
+        const t = radial.transform;
+        radial.transform = { m00: t.m00 / past, m01: 0, m02: 0.5 - (0.5 - t.m02) / past, m10: 0, m11: t.m11 / past, m12: 0.5 - (0.5 - t.m12) / past };
+      }
       const transform = radial
         ? radial.transform
         : conic
           ? conicTransform(turn, w, h)
           : { m00, m01, m02: 0.5 - 0.5 * (m00 + m01), m10: -m01, m11: m00, m12: 0.5 - 0.5 * (m00 - m01) };
+      // CSS fades to a transparent stop in its neighbour's colour; Figma fades to the stop's own, which for
+      // "transparent" is black, so a lavender glow came out grey. Give it each neighbour's.
+      if (colours) {
+        paintStops = paintStops.flatMap((s, i, all) => {
+          if (s.color.a > 0) return [s];
+          const near = [all[i - 1], all[i + 1]].filter((n) => n?.color.a > 0);
+          return near.length ? near.map((n) => ({ ...s, color: { ...n.color, a: 0 } })) : [s];
+        });
+      }
       const type = radial ? 'GRADIENT_RADIAL' : conic ? 'GRADIENT_ANGULAR' : 'GRADIENT_LINEAR';
       return { type, stops: paintStops.map(({ color, position }) => ({ color, position })), opacity: 1, visible: true, blendMode: 'NORMAL', transform };
     };
@@ -1945,6 +2169,9 @@ async function capture(screen) {
       }
       // The converter clips only overflow: hidden. auto, scroll and clip clip too (a carousel, a wide table).
       if (node.type === 'FRAME' && [style.overflowX, style.overflowY].some((o) => o !== 'visible')) node.frameMaskDisabled = false;
+      // Figma ignores a shadow's spread on a frame that doesn't clip, so a marketing site's tight card shadows (spread
+      // -26px) came out big and dark. Clip a frame whose contents stay inside it, as clipping then hides nothing.
+      if (node.type === 'FRAME' && node.effects?.some((e) => e.spread) && el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight) node.frameMaskDisabled = false;
       // Nor does it read clip-path. For a polygon, clip to its body: a notch (a popup's pointer) is lost.
       if (node.type === 'FRAME' && style.clipPath.startsWith('polygon(')) {
         const ys = cssSplit(style.clipPath.slice(8, -1)).map((p) => p.trim().split(/\s+(?![^(]*\))/)[1]);
@@ -1982,7 +2209,10 @@ async function capture(screen) {
         // A one-layer gradient in modern colours (oklch): paint it here too, for the colour space.
         node.fillPaints = [...node.fillPaints.filter((p) => p.type === 'SOLID'), gradientPaint(layers[0], box, true)];
       } else if (radial && layers.length === 1) {
-        radial.transform = radialTransform(layers[0], box.width, box.height)?.transform ?? radial.transform;
+        // The converter measures the stops along its own radius, not the one CSS draws, so a ring came out of place.
+        const paint = /^auto( auto)?$/.test(style.backgroundSize) && gradientPaint(layers[0], box, true);
+        if (paint) node.fillPaints = [...node.fillPaints.filter((p) => p.type === 'SOLID'), paint];
+        else radial.transform = radialTransform(layers[0], box.width, box.height)?.transform ?? radial.transform;
       } else if (angular && layers.length === 1 && conicFrom(layers[0]) != null) {
         angular.transform = conicTransform(conicFrom(layers[0]), box.width, box.height);
       }
@@ -2004,6 +2234,17 @@ async function capture(screen) {
           Object.assign(node, { fillPaints: [], strokePaints: [] });
         }
         addLayer(node, '!', { name: 'Mask', mask: true, maskType: 'ALPHA', fillPaints: [gradientPaint(el.dataset.mask, box)] });
+        // Figma doesn't mask a frame that clips, so the rounded cards in a marketing site's carousel kept hard
+        // edges where the page fades them. An unclipped frame round the children, above the mask, gets masked.
+        const inside = (kids.get(key(node.guid)) ?? []).filter((c) => !c.mask && c.name !== 'Fill');
+        if (inside.some((c) => c.type === 'FRAME')) {
+          addLayer(node, '$', { type: 'FRAME', name: 'Masked', fillPaints: [], frameMaskDisabled: true });
+          const wrap = res.document.nodeChanges.at(-1);
+          for (const c of inside) c.parentIndex = { ...c.parentIndex, guid: wrap.guid };
+          kids.set(key(wrap.guid), inside);
+          kids.set(key(node.guid), (kids.get(key(node.guid)) ?? []).filter((c) => !inside.includes(c)).concat(wrap));
+          if (node.stackMode && node.stackMode !== 'NONE') Object.assign(node, { stackPrimarySizing: 'FIXED', stackCounterSizing: 'FIXED' });
+        }
       }
     }
     // The converter numbers each frame's children "0", "1", ... "10", but Figma orders layers by comparing these
@@ -2038,6 +2279,9 @@ async function capture(screen) {
       const chars = node.textData?.characters;
       const glyphs = node.derivedTextData?.glyphs;
       if (glyphs && glyphs.length === chars?.length) node.derivedTextData.glyphs = glyphs.filter((g) => !/[\u00a0\u2007\u202f]/.test(chars[g.firstCharacter]));
+      // The converter shapes text in Google Fonts' Latin subset, which has no "\u2192", and drew the first glyph instead (a
+      // "U" on a marketing site's buttons). Left unshaped, the layer is shaped by Figma, in the whole font.
+      if (glyphs && /[^\u0000-\u024f\u2000-\u206f\u20ac\u2122\u2191\u2193\u2212\u2215]/.test(chars)) delete node.derivedTextData;
       const el = node.guid && elements.get(key(node.guid));
       if (!el || !/^\d+$/.test(node.parentIndex?.position)) continue;
       const style = getComputedStyle(el);
@@ -2175,6 +2419,7 @@ async function capture(screen) {
     };
   }, [`${setName} / ${screen.name}`, screen.grow === false]); // the name tells frames from different sets apart on one Figma page
 
+  if (routeError) throw routeError;
   writeFileSync(`${outDir}/${screen.name}.html`, result.html);
   const { height } = page.viewportSize();
   console.log(
@@ -2185,11 +2430,22 @@ async function capture(screen) {
 mkdirSync(outDir, { recursive: true });
 let failed = 0;
 for (const screen of screens) {
+  routeError = null;
+  failedRequests = [];
+  const note = `${outDir}/${screen.name}.failed`;
   try {
     await capture(screen);
+    rmSync(`${note}.txt`, { force: true });
+    rmSync(`${note}.png`, { force: true });
   } catch (err) {
     failed += 1;
     console.error(`${screen.name}: failed. ${err.message.split('\n')[0]}`);
+    // A note and screenshot of why it failed, beside the screen's output. Playwright's call log can list a request's
+    // headers, with the session's cookie and tokens, so header lines are left out.
+    const call = err.message.replace(/\x1b\[\d+m/g, '').split('\n').filter((l) => !/^\s+- [\w-]+: /.test(l) && !/cookie|token|authorization/i.test(l));
+    const loading = [...inFlight].filter((r) => ['document', 'script', 'xhr', 'fetch'].includes(r.resourceType()) && !ANALYTICS.test(r.url())).map((r) => `${r.method()} ${r.url().split('?')[0]}`);
+    writeFileSync(`${note}.txt`, [`Page: ${page.url()}`, ...call.slice(0, 10), '', `Still loading: ${loading.length}`, ...loading.slice(0, 5), '', 'Failed requests, last 15:', ...[...new Set(failedRequests)].slice(-15)].join('\n') + '\n');
+    await page.screenshot({ path: `${note}.png` }).catch(() => {});
   }
 }
 await context.close();
