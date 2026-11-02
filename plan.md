@@ -32,10 +32,13 @@ The steps below are suggested, not decided.
 0. **Judge the explorations** with the four lenses and hand each winner to its owning share (suggested).
 
 1. **Write proposals for the CSE-scale gaps**, starting with whichever the student teams will build first, sized to the decision as `CLAUDE.md` says.
-2. **Fix what's left after the converter fixes** (re-check of all 171 frames, 18 Oct, `tools/capture/QA.md`; the seven repeat faults it listed are fixed):
+2. **Fix what's left after the converter fixes** (re-check of all 171 frames, 18 Oct, `tools/capture/QA.md`; the seven repeat faults it listed are fixed). Commit `9c18fad` (19 Oct) fixed the faults below in code, and `check-native.mjs` passes on spinners, half circles, focus rings, the webcam under a dialog and symbols (2 Nov), but no frame has been re-pasted and diffed since, so they stay open until the next oral recapture:
    - A space next to a symbol run moves or drops ("⏱ 180m" lands as "⏱180 m", "Instructor ✓" as "Instructor✓"), and on `oral-instructor / 6-invite-resent` the row with "Invite sent ✓" wraps in the captured payload, so Copy Link drops a line. Likely the new symbol-run span.
    - CSS border spinners (one coloured side) draw as full circles (4 frames). Example: `oral-student / 1-invite-checking`.
    - The webcam picture paints above a dialog's dim backdrop (`oral-student / 4-submit-confirm-locked`, `4-submit-unanswered`).
    - A focused student textarea's ring is 4px where the page's is 2px (`oral-student / 3-timeout-sent`, `3-timeout-offline`).
    - Two 180° arcs draw as a rounded square (`oral-student / 9-camera-revoked`, `9-camera-regrant`).
-3. **Plan the extension.** Work out which parts of `capture.mjs` can run in a page as a content script, and which need Node: Playwright, fontkit, the Keychain and the macOS clipboard.
+3. **Plan the extension.** What runs where (checked in `capture.mjs`, 2 Nov): the converter, `prepare()` and the post-processing of the layers already run inside the page through `page.evaluate`, and fontkit is already bundled for the browser. The Node-only parts are Playwright (navigation, growing the window, screenshots, the network listeners, `bakeMasks`'s element screenshots), reading font files from network responses, the Keychain logins, the esbuild bundle and the clipboard and paste in `copy.mjs`. `@figit/dom-to-figma` and `@figit/fig-kiwi` are MIT. Suggested, not decided:
+   - Move the page-side code into its own module that both `capture.mjs` and the extension load, so a fix lands once.
+   - A first version that captures the visible window of the current tab, copies it, and leaves pasting to the user. Growing the window needs `chrome.debugger`, which shows Chrome's "debugging this browser" bar and gets a harder Web Store review, so it comes later.
+   - Unchecked: whether Figma accepts a paste written from an extension's copy event, and how Firefox, which has no `chrome.debugger`, would grow the window.
