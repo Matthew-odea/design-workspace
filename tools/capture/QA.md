@@ -2,7 +2,22 @@
 
 How close `capture.mjs` comes to each page it was tested on, and what it can't get right. Each frame was pasted into Figma, rendered 1:1 with `get_screenshot`, and compared with the page's `.png`. These are the public test sites (`screens/mui-dashboard.mjs`, `google-icons.mjs`, `tailwind.mjs`, `wikipedia.mjs`); re-run them after changing `capture.mjs`, and add the app's own sets once they've been compared the same way.
 
-## Recapture (2 Nov 2026)
+## Recapture of the rebuilt apps (2 Nov 2026, later)
+
+Both apps on `main` (AI-Tutor-Agent `f917827`) were rebuilt on the redesign, so the old sets' routes, selectors and fixtures no longer applied. The sets now come from the app repo's own screenshot tests: one screen per desktop state in `e2e/visual/states.json`, with its invented data (`fixtures/facts.json`). `oral-instructor` runs each state's steps from `instructor.spec.ts` and `instructor-workspace.spec.ts`, bundled with `oral-test-shim.mjs` in place of Playwright Test, so the instructor fixtures live in one place, the app repo. `oral-student` renders the student app's `/__states` gallery. Both run on the tests' frozen clock, Sydney time zone and `en-AU` locale (`capture.mjs` gained a set `locale`). The old `screens/fixtures/oral/` is gone.
+
+All 270 screens captured, one set at a time: 176 instructor (the two phone-only states are left out, since a set has one window size) and 94 student. None failed and `oral-shared.mjs check` found nothing blocked or leaked. Every screenshot was looked at; each shows its named state. Every capture is the same height as its Linux desktop-light baseline to within 40px (font metrics differ between macOS and Linux). Nothing was pasted into Figma, so every screen is "not in Figma yet" in `screen-map.md`, and the Figma-side faults in `plan.md` weren't re-diffed.
+
+Screen-set fixes on the way:
+- **1,000-row lists grew to 44,000px.** `capture.mjs` grows the window until no panel scrolls, which opened the Students table and the Questions list out to every row. The instructor screens now use the page's own height in a 900px window, as the tests' full-page screenshot does (`grow: false`).
+- **Each instructor screen starts from nothing,** as a test does: the last screen's routes, init scripts (the sign-in token), console listeners, storage and offline switch are cleared first. Without that, a signed-in token leaked into the sign-in screens.
+- **Fonts get through.** The tests abort every request outside the apps; the set lets the converter's font hosts fall through to the guard, which allows them.
+
+Still visible in the screenshots, as the app and its tests render them:
+- `help-default` and `help-contact` cut the help panel at the window's bottom; it scrolls inside itself, and the tests' picture is cut the same way.
+- `problem-something-went-wrong` logs the crash it shows (`(data ?? []).map is not a function`), which its test sets up on purpose.
+
+## Recapture of the old apps (2 Nov 2026)
 
 All 171 oral screens (97 `oral-instructor`, 74 `oral-student`) captured again from the fixture-backed sets, with the converter changes from gtm-tooling, one set at a time; `oral-shared.mjs check` found no request outside the guard. Every screenshot was looked at; none is blank or half-loaded. Nothing was pasted into Figma this round, so the Figma-side faults in `plan.md` weren't re-diffed. The screenshots are also in `out/judging/round-0/`, listed in `research/judging/round-0/manifest.json`.
 

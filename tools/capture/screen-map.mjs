@@ -24,7 +24,7 @@ for (const line of (existsSync(`${repo}figma-map.md`) ? readFileSync(`${repo}fig
 }
 
 // The fixtures' invented ids, as the route parameters they stand for.
-const route = (path) => path.replace(/a0a0a0a0-0000-4000-8000-0{11}\d/g, ':assessmentId').replace(/\bz555\d{4}\b/g, ':studentId');
+const route = (path) => path.replace(/\/assessments\/asmt-[\w-]+/g, '/assessments/:assessmentId').replace(/\bz\d{7}\b|<zID>/g, ':studentId');
 const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
 const out = [

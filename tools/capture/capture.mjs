@@ -99,6 +99,7 @@ const context = await chromium.launchPersistentContext(profile, {
   viewport: VIEWPORT,
   bypassCSP: true, // lets the injected converter run and fetch fonts on pages with a strict CSP
   ...(set.timezoneId && { timezoneId: set.timezoneId }), // a set can show its times in its users' zone
+  ...(set.locale && { locale: set.locale }), // and format dates and numbers as they would
   // A set can pass browser flags and permissions, such as a fake camera and microphone for screens that record.
   ...(set.args && { args: set.args }),
   ...(set.permissions && { permissions: set.permissions }),

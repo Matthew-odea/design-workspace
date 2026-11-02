@@ -78,15 +78,14 @@ Screens that failed, by set: ${JSON.stringify(Object.fromEntries(Object.entries(
 Sets the leak check blocked: ${JSON.stringify(leaked)}
 Each failed screen's error, and each blocked request, is near the end of out/weekly.log.
 
-Find the cause of each and fix it in the screen sets (screens/${SETS.map((s) => `${s}.mjs`).join(', ')}, their shared module and fixtures). How they work is in the comments at the top of capture.mjs, refresh.mjs and the sets.
-- A screen that timed out: the app may have changed on ${branch} (a selector, route, label or API call). The app code is in ${TREE}. Add or change a fixture for a call the app now makes. If a screen is only slow, say so.
+Find the cause of each and fix it in the screen sets (screens/${SETS.map((s) => `${s}.mjs`).join(', ')} and their shared modules). How they work is in the comments at the top of capture.mjs, refresh.mjs and the sets.
+- A screen that timed out: each screen is a state in the app's own screenshot tests (e2e/visual in ${TREE}: states.json, the specs and their fixtures), which the sets run. If that test fails on ${branch} too, the fix belongs in the app repo: say so in human rather than working around it here. If a screen is only slow, say so.
 - A leak: a request reached a host it shouldn't. Serve it from a fixture or block it at its source.
 - Test one screen at a time: node capture.mjs --profile <fresh dir> --only <screen> screens/<set>.mjs.
 
 Rules, which stand whatever you find:
 - Never get the leak check to pass by weakening it: leave check() and the request guard alone, and don't drop or skip a screen.
 - Never let a request through to a real API, and never point a set at one.
-- Every person in a fixture is invented: emails @example.com, no real names.
 - Don't paste, use Figma, commit, or run refresh.mjs or weekly.mjs: weekly.mjs captures again after you.
 - Match the code's style: few comments, one line each.
 
@@ -117,6 +116,7 @@ if (swapOnly) swap();
 else {
   if (existsSync(TREE)) git(TREE, 'checkout', '-q', '--detach', head);
   else git(APP, 'worktree', 'add', '-q', '--detach', TREE, head);
+  process.env.ORAL_REPO = TREE; // the oral sets read their screen states from the checkout they capture
   // Install only where the lockfile changed since the last run, or nothing is installed yet.
   for (const dir of install) {
     const lockChanged = last.head && spawnSync('git', ['-C', TREE, 'diff', '--quiet', last.head, head, '--', `${dir}/package-lock.json`]).status !== 0;
