@@ -25,6 +25,8 @@ What we're doing next and why. Update it as steps finish; delete steps once they
 
 **Instructor round-2 fixes done (2 Nov 2026, overnight):** every severity 2–4 judge problem on instructor frames was fixed in Figma or recorded with its reason (`research/judging/round-2/fixes-instructor.md`), and the instructor frames are exported for round 3 (`research/judging/round-3/manifest-instructor.json`). Two more API needs are in spec §4.5: changing an assessment's due date, and telling instructors who the admins are.
 
+**Judge noise measured (2 Nov 2026, overnight):** a judge run's overall harshness drifts between runs, which explains the round 2 to 3 walkthrough drop (9.76 to 9.32): unchanged frames fell just as far (`research/judging/noise/results.md`). From round 4, rounds re-judge only changed frames plus 40 unchanged ones that measure drift (`tools/judging/changed.py`). `tools/judging/stop.py` checks each lens's drift-corrected change against its noise threshold. The stop rule in `research/judging/README.md` is suggested and still needs Matt's sign-off.
+
 The steps below are suggested, not decided.
 
 0. **Judge the explorations** with the four lenses and hand each winner to its owning share (suggested).
