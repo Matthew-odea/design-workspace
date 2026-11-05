@@ -1,6 +1,6 @@
 # Design system scripts
 
-Scripts for keeping a design system in Figma, run with the Figma MCP's use_figma. RA-Work has one since 2 Nov 2026 (built from `research/2026-11-01-redesign-spec.md` §6 and §7; ids and usage in `research/redesign/builder-brief.md`). The scripts expect it laid out like this:
+Scripts for keeping a design system in Figma, run with the Figma MCP's use_figma. RA-Work has one since 2 Nov 2026 (built from AI-Tutor-Agent's `design/research/2026-11-01-redesign-spec.md` §6 and §7; ids and usage in `design/research/redesign/builder-brief.md`). The scripts expect it laid out like this:
 
 - A page named **Design system**, with a `Changes` log, a section named **Foundations** for the colour boards and a section named **Components**.
 - **Variables** for every value: Primitives, Color (Light and Dark modes, tokens grouped by job: `surface/`, `text/`, `line/`, `brand/`, `link/`, `status/`, `overlay/`, `shadow/`), Spacing (`space/<px>`), Radius, Size, Type and Motion. RA-Work has no Product collection, because both apps share one primary; `color-boards.js` moves a `Product / …` board beside the others if one exists.
@@ -14,7 +14,7 @@ Scripts for keeping a design system in Figma, run with the Figma MCP's use_figma
    - Bind every fill, stroke, padding, gap and radius to a variable, and give every text node a text style.
 2. After changing a colour token, run `color-boards.js` with use_figma. It rebuilds the Foundations colour boards so their hex labels match.
 3. Record the change on the page under a new dated heading, one bullet per change, ending with "Why:" and the reason.
-4. If a page or top-level frame changed, regenerate `figma-map.md` as the project CLAUDE.md says.
+4. If a page or top-level frame changed, regenerate the project's `figma-map.md` with `node tools/capture/regen-map.mjs`.
 
 ## Gotchas
 

@@ -3,7 +3,9 @@
 //   --manual                             with --login: leave the window open until you close it yourself, for logins
 //                                        with steps it mistakes for being in (Indeed's emailed code)
 //   node capture.mjs <url> [name]        capture one page to out/<name>.html and out/<name>.png
-//   node capture.mjs screens/<set>.mjs   capture every screen in a set to out/<set>/ (see screens/*.mjs for options)
+//   node capture.mjs <set>               capture every screen in a set to out/<set>/: the project's screens/<set>.mjs
+//                                        (tools/workspace.json's "project"), else this tool's; or a path to any set
+//                                        (see screens/*.mjs for options)
 //   --profile <dir>                      use this browser profile instead of .profile (the logins live there)
 //   --only <screen>,<screen>             capture only these screens of the set (refresh.mjs splits a set this way)
 //   node capture.mjs --save-login <url> <email or phone>
@@ -12,7 +14,7 @@
 // Two browsers can't share a profile, so to run captures side by side, give each its own copy of the logins.
 // The Singleton files are the lock of a browser that has .profile open; the copy mustn't inherit it.
 //   rm -rf <dir> && cp -R .profile <dir> && rm -f <dir>/Singleton{Lock,Socket,Cookie}
-//   node capture.mjs --profile <dir> screens/<set>.mjs
+//   node capture.mjs --profile <dir> <set>
 // The copy keeps the logins because Playwright's Chromium encrypts cookies with a fixed key, not the Keychain.
 // Sessions expire, so if a copy lands on the login page, copy .profile again before asking for a new login.
 // Apps that share one login cookie across kinds of user (say instructor and student) need a profile per kind:
@@ -29,9 +31,10 @@ import { build } from 'esbuild';
 import * as fontkit from 'fontkit';
 import { fontFamily, ICON_FONT, iconGlyphs } from './fonts.mjs';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { setFile } from './workspace.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
 let VIEWPORT = { width: 1440, height: 900 };
@@ -50,7 +53,7 @@ const login = args.includes('--login');
 const manual = args.includes('--manual');
 const [target, name = 'capture'] = args.filter((a) => !a.startsWith('--'));
 if (!target) {
-  console.error('Usage: node capture.mjs [--login] [--profile <dir>] <url> [name] | node capture.mjs [--profile <dir>] screens/<set>.mjs');
+  console.error('Usage: node capture.mjs [--login] [--profile <dir>] <url> [name] | node capture.mjs [--profile <dir>] <set or path to set.mjs>');
   process.exit(1);
 }
 
@@ -88,9 +91,9 @@ if (args.includes('--save-login')) {
 let outDir = `${here}out`;
 let set = { default: [{ name, path: target }], baseUrl: target };
 let setName = name;
-if (target.endsWith('.mjs')) {
-  set = await import(pathToFileURL(resolve(target)));
-  setName = basename(target, '.mjs');
+if (target.endsWith('.mjs') || (!target.includes('://') && existsSync(setFile(target)))) {
+  set = await import(pathToFileURL(setFile(target)));
+  setName = basename(setFile(target), '.mjs');
   outDir = `${here}out/${setName}`;
 }
 if (set.viewport) VIEWPORT = set.viewport; // a phone app's sets are the size of the phone

@@ -19,6 +19,8 @@ How to drive the RA-Work file, check that captures came out right, and build on 
 
 ## The maps
 
+The maps live in the project folder (`project` in `tools/workspace.json`; for RA-Work, AI-Tutor-Agent's `design/`), with `figma-map.js`, the script behind the first.
+
 - `figma-map.md` lists every page and top-level frame with its id, position and size. Look frames up there instead of searching the file. People edit the file by hand too, so if an id from the map doesn't resolve, regenerate before going on.
 - `screen-map.md` lists every captured screen with what it shows, its route, its code and its Figma frame.
 - `node tools/capture/regen-map.mjs` regenerates both, about $0.03 on Haiku. To check one without the whole map, swap figma-map.js's return for a hash and the text's length, and compare them with the same hash of the local file.

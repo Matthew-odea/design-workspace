@@ -6,10 +6,11 @@
 // touched those paths since the last run, which costs nothing. Otherwise it checks the branch out in its own worktree
 // (out/worktree, so your own checkout is never touched), installs what changed, serves the apps from it, and
 // re-captures the sets with refresh.mjs (leak check, then the usual paste pop-up). A headless Claude runs
-// out/flow-swap.js with use_figma after each paste, and tools/figma-map.js at the end.
+// out/flow-swap.js with use_figma after each paste, and the project's figma-map.js at the end.
 // When screens fail or the leak check blocks a set, a headless Claude looks for the cause in the screen sets and fixes
 // it, and those are captured again, up to FIXES times. A paste that never reached Figma is pasted once more.
-// It lists the PRs merged since the last run, and what it fixed, in research/<date>-<name>-changes.md.
+// It lists the PRs merged since the last run, and what it fixed, in the project's research/<date>-<name>-changes.md
+// ("project" in tools/workspace.json, which also holds the screen sets and the maps).
 // Whatever still needs a person, or anything that stops the run, comes up in a window like the paste pop-up's.
 // launchd can run it on Monday mornings: weekly.plist opens weekly.command in iTerm, because iTerm already has the
 // permissions the paste needs (see the top of weekly.plist). Its output is in out/weekly.log, with the cost of the
@@ -17,10 +18,10 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { figmaMap, useFigma } from './figma.mjs';
-import { expand, workspace } from './workspace.mjs';
+import { expand, needProject, setFile, workspace } from './workspace.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
-const repo = new URL('../../', import.meta.url).pathname;
+const repo = needProject(); // the screen sets, the maps and research/
 const { name, branch, paths, sets: SETS, install = [], serve } = workspace.weekly;
 const APP = expand(workspace.weekly.repo);
 const TREE = `${here}out/worktree`;
@@ -78,10 +79,10 @@ Screens that failed, by set: ${JSON.stringify(Object.fromEntries(Object.entries(
 Sets the leak check blocked: ${JSON.stringify(leaked)}
 Each failed screen's error, and each blocked request, is near the end of out/weekly.log.
 
-Find the cause of each and fix it in the screen sets (screens/${SETS.map((s) => `${s}.mjs`).join(', ')} and their shared modules). How they work is in the comments at the top of capture.mjs, refresh.mjs and the sets.
+Find the cause of each and fix it in the screen sets (${SETS.map(setFile).join(', ')} and their shared modules). How they work is in the comments at the top of capture.mjs, refresh.mjs and the sets.
 - A screen that timed out: each screen is a state in the app's own screenshot tests (e2e/visual in ${TREE}: states.json, the specs and their fixtures), which the sets run. If that test fails on ${branch} too, the fix belongs in the app repo: say so in human rather than working around it here. If a screen is only slow, say so.
 - A leak: a request reached a host it shouldn't. Serve it from a fixture or block it at its source.
-- Test one screen at a time: node capture.mjs --profile <fresh dir> --only <screen> screens/<set>.mjs.
+- Test one screen at a time: node capture.mjs --profile <fresh dir> --only <screen> <set>.
 
 Rules, which stand whatever you find:
 - Never get the leak check to pass by weakening it: leave check() and the request guard alone, and don't drop or skip a screen.
@@ -90,8 +91,8 @@ Rules, which stand whatever you find:
 - Match the code's style: few comments, one line each.
 
 Answer with retry: whether capturing these again is worth it (after a fix, or when they look only slow). summary: one or two plain sentences on what you found and changed, naming the files. human: only if something needs a person, in a sentence.`;
-  const out = spawnSync(CLAUDE, ['-p', '--model', 'opus', '--output-format', 'json', '--json-schema', JSON.stringify(FIX_SCHEMA), '--max-budget-usd', '10', '--setting-sources', 'project,local', '--permission-mode', 'dontAsk', '--add-dir', TREE,
-    '--allowedTools', 'Read Grep Glob Edit(screens/**) Write(screens/**) Bash(node:*) Bash(ls:*) Bash(git log:*) Bash(git diff:*) Bash(git show:*)'], { input: prompt, cwd: here, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 90 * 60e3, killSignal: 'SIGKILL' }); // Claude ignores SIGTERM
+  const out = spawnSync(CLAUDE, ['-p', '--model', 'opus', '--output-format', 'json', '--json-schema', JSON.stringify(FIX_SCHEMA), '--max-budget-usd', '10', '--setting-sources', 'project,local', '--permission-mode', 'dontAsk', '--add-dir', TREE, '--add-dir', repo,
+    '--allowedTools', `Read Grep Glob Edit(/${repo}screens/**) Write(/${repo}screens/**) Bash(node:*) Bash(ls:*) Bash(git log:*) Bash(git diff:*) Bash(git show:*)`], { input: prompt, cwd: here, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 90 * 60e3, killSignal: 'SIGKILL' }); // Claude ignores SIGTERM
   const reply = (() => { try { return JSON.parse(out.stdout); } catch { return {}; } })();
   cost += reply.total_cost_usd ?? 0;
   // Stopped by its time or budget, it may still have fixed some, so those are tried.
@@ -125,9 +126,9 @@ else {
     }
   }
 
-  const server = spawn('zsh', ['-c', serve.replaceAll('{worktree}', TREE)], { cwd: here, stdio: 'inherit' });
+  const server = spawn('zsh', ['-c', serve.replaceAll('{worktree}', TREE).replaceAll('{project}', repo)], { cwd: here, stdio: 'inherit' });
   try {
-    const urls = await Promise.all(SETS.map(async (s) => (await import(`${here}screens/${s}.mjs`)).baseUrl));
+    const urls = await Promise.all(SETS.map(async (s) => (await import(setFile(s))).baseUrl));
     for (let i = 0; ; i++) {
       const up = urls.every((u) => spawnSync('curl', ['-sk', '-o', '/dev/null', '-w', '%{http_code}', u], { encoding: 'utf8' }).stdout === '200');
       if (up) break;
@@ -200,7 +201,7 @@ notes.push(
   '',
   moved.size ? `${moved.size} frames replaced in ${fileName}.` : 'Nothing was pasted, so no frames were replaced.',
   ...(notMoved.size ? ['Not replaced (each keeps its old frame):', ...[...notMoved.values()].map((s) => `- ${s}`)] : []),
-  ...(fixes.length ? ['', 'What Claude found and fixed, uncommitted in tools/capture/screens:', ...fixes.map((f) => `- ${f.replace(/\n+/g, '\n  ')}`)] : []),
+  ...(fixes.length ? ['', `What Claude found and fixed, uncommitted in ${repo}screens:`, ...fixes.map((f) => `- ${f.replace(/\n+/g, '\n  ')}`)] : []),
   ...(attention.length ? ['', 'Needs a person:', ...attention.map((a) => `- ${a}`)] : []),
 );
 const notesFile = `research/${now.slice(0, 10)}-${name}-changes.md`;

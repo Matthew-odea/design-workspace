@@ -4,6 +4,7 @@
     "fileName": "RA-Work",
     "pastePage": "18:2"
   },
+  "project": "~/development/AI-Tutor-Agent/design",
   "weekly": {
     "name": "oral-assessment",
     "repo": "~/development/AI-Tutor-Agent",
@@ -21,6 +22,6 @@
       "oral-assessment-instructor",
       "oral-assessment-student"
     ],
-    "serve": "node screens/oral-shared.mjs serve {worktree}"
+    "serve": "node {project}screens/oral-shared.mjs serve {worktree}"
   }
 }

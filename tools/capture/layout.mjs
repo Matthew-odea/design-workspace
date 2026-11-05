@@ -7,14 +7,14 @@
 // COLUMNS frames wraps onto more lines. Sets that share a page stack as rows. Labels it drew before, on any page, are
 // replaced. It returns the frames it couldn't find, and the old frames it kept.
 import { writeFileSync } from 'node:fs';
-import { workspace } from './workspace.mjs';
+import { setFile, workspace } from './workspace.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
 const sets = process.argv.slice(2);
 if (!sets.length) throw new Error('Name the sets, e.g. node layout.mjs oral-instructor oral-student');
 const rows = [];
 for (const set of sets) {
-  const { flow } = await import(`${here}screens/${set}.mjs`);
+  const { flow } = await import(setFile(set));
   if (!flow?.stages) throw new Error(`${set} has no flow.stages`);
   rows.push({ set, ...flow });
 }

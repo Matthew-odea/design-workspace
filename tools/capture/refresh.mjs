@@ -16,7 +16,7 @@ import { execFile, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
-import { workspace } from './workspace.mjs';
+import { setFile, workspace } from './workspace.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
 // Several browsers on copies of one login can sign each other out, so --serial gives each set one browser, on its
@@ -34,7 +34,7 @@ const flows = {};
 const names = {};
 try {
   const refresh = async (set) => {
-    const { default: all, flow } = await import(`${here}screens/${set}.mjs`);
+    const { default: all, flow } = await import(setFile(set));
     if (flow) flows[set] = flow;
     const screens = all.filter((s) => !only[set] || only[set].includes(s.name));
     names[set] = screens.map((s) => s.name);
@@ -43,7 +43,7 @@ try {
       shards.map(async (shard, i) => {
         const profile = serial ? here + logins(set) : `${tmp}/${set}-${i}`;
         if (!serial) cpSync(here + logins(set), profile, { recursive: true, filter: (src) => !/Singleton(Lock|Socket|Cookie)$/.test(src) });
-        const args = ['capture.mjs', '--profile', profile, '--only', shard.map((s) => s.name).join(','), `screens/${set}.mjs`];
+        const args = ['capture.mjs', '--profile', profile, '--only', shard.map((s) => s.name).join(','), setFile(set)];
         const out = await promisify(execFile)(process.execPath, args, { cwd: here, maxBuffer: 1 << 26 }).catch((err) => err);
         process.stdout.write(`${out.stdout ?? ''}${out.stderr ?? out.message}`.replace(/^Next: .*\n/m, '').replace(/^(?=.)/gm, `${set} `));
       }),
@@ -66,7 +66,7 @@ for (const set of sets) {
   const files = readdirSync(here + dir).filter((f) => f.endsWith('.html') && statSync(`${here}${dir}/${f}`).mtimeMs >= started);
   failed[set] = names[set].filter((n) => !files.includes(`${n}.html`));
   if (failed[set].length) console.error(`${set}: ${failed[set].length} screens failed, so their old frames stay.`);
-  const { check } = await import(`${here}screens/${set}.mjs`);
+  const { check } = await import(setFile(set));
   if (check && (await check([set]))) {
     console.error(`${set}: the leak check found real details, so it isn't pasted.`);
     leaked.push(set);
