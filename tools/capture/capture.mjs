@@ -147,6 +147,9 @@ await context.addInitScript(() => {
     const nativeClear = window[clear];
     window[clear] = (id) => (pending.delete(id), nativeClear(id));
   }
+  // capture() brings an offline page back online for the converter's fonts. Listening first, before the page does, lets
+  // it hide that: listened to later, the app still heard it and drew "Back online".
+  addEventListener('online', (e) => window.__holdOffline && e.stopImmediatePropagation(), true);
 });
 
 // Keep the icon fonts the pages load, so icons can be redrawn as vectors (see drawIcons).
@@ -570,6 +573,11 @@ const prepare = () =>
         const alias = rule.style.fontFamily.replace(/["']/g, '');
         const file = /url\("?([^")]+)/.exec(rule.style.getPropertyValue('src'))?.[1]?.split('/').pop();
         const name = fontNames[file]?.replace(/ Variable$/, '');
+        // Google Fonts names a weight it cuts from a variable font after the font's default instance: the apps' Fira
+        // Code 400 is "Fira Code Light", which Figma lacks, so it drew a stand-in with gaps between the letters. The
+        // page's own name is the family there.
+        const weights = '(Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|ExtraBold|Black)';
+        if (name?.toLowerCase().startsWith(`${alias.toLowerCase()} `) && new RegExp(`^ ${weights}$`, 'i').test(name.slice(alias.length))) continue;
         // A family split into a file per weight has names like "IBM Plex Mono Medm", so take the shortest.
         if (name && name !== alias && !(realNames[alias.toLowerCase()]?.length <= name.length)) realNames[alias.toLowerCase()] = name;
       }
@@ -595,11 +603,14 @@ const prepare = () =>
     // The converter takes each font's Latin subset from Fontsource, which has no → ← ✓ ▸ ⏱ ⌘, and drew glyph 0 for
     // them: "R" for ←, nothing for → (oral-instructor 4-add-students). Chrome draws them from a fallback font. Give each
     // run of the symbol blocks a family that has it, whose own subset fontLoader fetches: Noto Sans Symbols for the
-    // characters in NOTO_SYMBOLS (read from its file), Noto Sans Symbols 2 for the rest. Chrome skips a family it
-    // doesn't have, so nothing moves. Only the symbol blocks: Wikipedia's Chinese is in neither. Not SVG or icons.
+    // characters in NOTO_SYMBOLS, Noto Sans Symbols 2 for those in NOTO_SYMBOLS_2 (each read from its file). Chrome skips
+    // a family it doesn't have, so nothing moves. Only the symbol blocks: Wikipedia's Chinese is in neither. Not SVG or
+    // icons. A character in neither keeps its own font, which Figma falls back from: "↵" in Symbols 2 drew nothing.
     const SYMBOLS = String.raw`\u2190-\u21ff\u2300-\u23ff\u2460-\u24ff\u25a0-\u27bf\u2900-\u297f\u2b00-\u2bff`;
     const SYMBOL_RUN = new RegExp(`[${SYMBOLS}]+`, 'u');
     const NOTO_SYMBOLS = String.raw`\u2190-\u2199\u2300-\u230f\u2311-\u2315\u2317\u231c-\u231f\u2322-\u2323\u2329-\u232a\u232c-\u2335\u237c\u2380-\u2394\u2396-\u239a\u23af\u23be-\u23cd\u23d0-\u23db\u23e2-\u23e8\u2460-\u24ff\u25cc\u260a-\u260d\u2613\u2624-\u262f\u2638-\u263b\u263d-\u2653\u2669-\u267e\u2690-\u269d\u26a2-\u26a9\u26ad-\u26bc\u26ce\u26e2-\u26ff\u271d-\u2721\u2776-\u2793\u2921-\u2922`;
+    const NOTO_SYMBOLS_2 = String.raw`\u21af\u21e6-\u21f0\u21f3\u2316\u2318\u231a-\u231b\u2324-\u2328\u232b\u237b\u237d-\u237f\u2394\u23ce-\u23cf\u23e9-\u23ea\u23ed-\u23ef\u23f1-\u23ff\u25a0-\u2609\u260e-\u2612\u2614-\u2623\u2630-\u2637\u263c\u2654-\u2668\u267f-\u268f\u269e-\u26a1\u26aa-\u26ac\u26bd-\u26cd\u26cf-\u26e1\u2700-\u2704\u2706-\u2709\u270b-\u271c\u2722-\u2727\u2729-\u274b\u274d\u274f-\u2753\u2756-\u2775\u2794\u2798-\u27af\u27b1-\u27be\u2b00-\u2b0d\u2b12-\u2b2f\u2b4d-\u2b73\u2b76-\u2b95\u2b97-\u2bfd\u2bff`;
+    const [IN_SYMBOLS, IN_SYMBOLS_2] = [NOTO_SYMBOLS, NOTO_SYMBOLS_2].map((set) => new RegExp(`[${set}]`, 'u'));
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const runs = [];
     for (let t; (t = walker.nextNode()); ) if (SYMBOL_RUN.test(t.data) && !t.parentElement.closest('svg, [data-icon], [data-icon-pseudo]')) runs.push(t);
@@ -608,10 +619,17 @@ const prepare = () =>
       const parts = t.data.split(new RegExp(`([${SYMBOLS}]+)`, 'u'));
       t.replaceWith(...parts.filter(Boolean).flatMap((part) => {
         if (!SYMBOL_RUN.test(part)) return [part];
-        return part.split(new RegExp(`([${NOTO_SYMBOLS}]+)`, 'u')).filter(Boolean).map((run) => {
+        const runs = [];
+        for (const c of part) {
+          const family = IN_SYMBOLS.test(c) ? 'Noto Sans Symbols' : IN_SYMBOLS_2.test(c) ? 'Noto Sans Symbols 2' : null;
+          if (runs.at(-1)?.family === family) runs.at(-1).text += c;
+          else runs.push({ family, text: c });
+        }
+        return runs.map(({ family, text }) => {
+          if (!family) return text;
           const span = document.createElement('span');
-          span.style.fontFamily = `"${new RegExp(`^[${NOTO_SYMBOLS}]`, 'u').test(run) ? 'Noto Sans Symbols' : 'Noto Sans Symbols 2'}", ${fontFamily}`;
-          span.textContent = run;
+          span.style.fontFamily = `"${family}", ${fontFamily}`;
+          span.textContent = text;
           return span;
         });
       }));
@@ -1192,6 +1210,12 @@ const prepare = () =>
         el.style.color = `color-mix(in srgb, ${placeholder.color} ${placeholder.opacity * 100}%, transparent)`;
       }
     }
+    // The same in text that keeps its line breaks: a blank line between feedback paragraphs (whitespace-pre-line) shifted
+    // every glyph after it, and Figma drew the rest as scattered letters (oral-student results-long-feedback).
+    for (const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); walker.nextNode(); ) {
+      const t = walker.currentNode;
+      if (t.data.includes('\n\n') && /^(pre|pre-wrap|pre-line|break-spaces)$/.test(getComputedStyle(t.parentElement).whiteSpace)) t.data = t.data.replace(/\n(?=\n)/g, '\n ');
+    }
     return reverted;
   }, [fontNames, Intl.DateTimeFormat().resolvedOptions().locale]);
 
@@ -1494,6 +1518,48 @@ async function capture(screen) {
   }
   writeFileSync(`${outDir}/${screen.name}.png`, shot);
   await page.evaluate(() => window.__observers?.forEach((o) => o.disconnect()));
+  // The converter fetches fonts as it goes, and a page the screen set took offline gave it none, so every text layer was
+  // dropped (oral-instructor overview-offline). Back online for it, with the page told nothing, so it doesn't redraw.
+  if (!(await page.evaluate(() => navigator.onLine))) {
+    await page.evaluate(() => {
+      window.__holdOffline = true;
+      Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false });
+    });
+    await page.context().setOffline(false);
+  }
+  // A modal <dialog> paints in the browser's top layer, above everything, over its ::backdrop, and the converter sees
+  // neither: every dialog and side sheet lost its dim, and the top bar drew over a sheet's title. Move each to the end
+  // of the body, fixed where it showed and above everything, with a box for its backdrop under it. Leaving the top
+  // layer restarts its CSS animations, so each is put back where it was paused. Two open at once (the extension dialog
+  // over the student sheet) keep the browser's order: a dialog's backdrop hit-tests as the dialog, so the dialogs met at
+  // its centre are the ones above it. A dialog under another is inert, so it isn't met itself.
+  await page.evaluate(() => {
+    const modals = [...document.querySelectorAll('dialog')].filter((d) => d.matches(':modal'));
+    const above = (d) => {
+      const { left, top, width, height } = d.getBoundingClientRect();
+      const met = [...new Set(document.elementsFromPoint(left + width / 2, top + height / 2).map((el) => el.closest('dialog')).filter(Boolean))];
+      return met.includes(d) ? met.indexOf(d) : met.length;
+    };
+    const order = modals.map((d) => [d, above(d)]).sort((a, b) => b[1] - a[1]);
+    for (const [i, [d]] of order.entries()) {
+      const { left, top, width, height } = d.getBoundingClientRect();
+      const scrolled = [d, ...d.querySelectorAll('*')].filter((el) => el.scrollTop || el.scrollLeft).map((el) => [el, el.scrollTop, el.scrollLeft]);
+      const paused = document.getAnimations().filter((a) => d.contains(a.effect?.target)).map((a) => [a.effect.target, a.animationName, a.currentTime]);
+      const { backgroundColor, backgroundImage } = getComputedStyle(d, '::backdrop');
+      const backdrop = document.createElement('div');
+      Object.assign(backdrop.style, { position: 'fixed', inset: '0', zIndex: String(2147483000 + 2 * i), backgroundColor, backgroundImage });
+      document.body.append(backdrop, d);
+      Object.assign(d.style, { position: 'fixed', inset: 'auto', left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, maxWidth: 'none', maxHeight: 'none', margin: '0', zIndex: String(2147483001 + 2 * i) });
+      for (const [el, y, x] of scrolled) el.scrollTo(x, y);
+      for (const a of document.getAnimations()) {
+        if (a.playState === 'paused') continue;
+        const was = paused.find(([target, name]) => target === a.effect?.target && name === a.animationName);
+        // One with no match had finished (the dialog's fade-in), and restarted would draw its first frame.
+        if (!was) a.cancel();
+        else (a.pause(), (a.currentTime = was[2]));
+      }
+    }
+  });
   const missing = await drawIcons();
   if (missing.length) console.warn(`${screen.name}: couldn't draw these icons, so they show as words: ${missing.join(', ')}`);
   await bakeDashes();
@@ -1812,6 +1878,30 @@ async function capture(screen) {
         // On the line Chrome put it on, too: Chrome wrapped "4 / 4 answered" onto two lines where the converter's
         // text was a little wider than the box but within its slack, so it kept one (oral-instructor 6-monitor).
         // A layer whose characters can't all be found where it was drawn is left alone.
+        // In text that keeps its line breaks the converter has fewer glyphs than characters (no glyph for some breaks, one
+        // stand-in for a run of them) but numbers them one per character, so every glyph after the first break was put at
+        // another character's place: a code block lost its indents, feedback paragraphs scattered (oral-student
+        // results-long-feedback). Number each by its outline instead: the next character drawn with that outline.
+        const fontForShapes = start !== undefined && glyphs.length !== chars.length && /\n/.test(chars) && (await shaper(node, style));
+        if (fontForShapes) {
+          const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+          const shapes = new Map();
+          for (const ch of new Set(chars)) {
+            const h = hex(glyphBytes(fontForShapes.glyphForCodePoint(ch.codePointAt(0)).path.commands, fontForShapes.unitsPerEm));
+            (shapes.get(h) ?? shapes.set(h, new Set()).get(h)).add(ch);
+          }
+          const numbers = [];
+          for (let g = 0, i = 0; g < glyphs.length && i < chars.length; g++, i++) {
+            const could = shapes.get(hex(res.document.blobs[glyphs[g].commandsBlob].bytes));
+            while (could && i < chars.length && !could.has(chars[i])) i++; // an outline no character has is the stand-in
+            numbers.push(i);
+          }
+          if (numbers.length === glyphs.length && numbers.at(-1) < chars.length) {
+            glyphs.forEach((g, k) => (g.firstCharacter = numbers[k]));
+            // A break draws nothing, but its stand-in has an outline.
+            node.derivedTextData.glyphs = glyphs.filter((g) => chars[g.firstCharacter] !== '\n');
+          }
+        }
         if (start !== undefined && style.direction !== 'rtl') {
           const [left, top] = [offset(node, 'm02'), offset(node, 'm12')];
           const placed = glyphs.map((g) => {
@@ -2297,8 +2387,10 @@ async function capture(screen) {
       // background, then a static box round the positioned label, which CSS paints over the background.
       const { width, height } = el.getBoundingClientRect();
       if (style.position !== 'static' || !el.children.length || (width && height && !positionedOnly(el))) continue;
-      const z = Math.max(-1, ...layerZ(el));
-      if (z < 0) continue;
+      // Its lowest layer: a sheet's body holds a sticky table header at z-index 10, and lifted by that, the whole body
+      // went over the sheet's footer, which comes later at z 0 (oral-instructor add-students-csv-problems).
+      const z = Math.min(...layerZ(el));
+      if (!(z >= 0)) continue;
       const siblings = kids.get(key(node.parentIndex.guid)) ?? [];
       const under = siblings.filter((n) => {
         const sibling = n !== node && elements.get(key(n.guid));
@@ -2412,6 +2504,11 @@ async function capture(screen) {
         Object.assign(node, { transform: { ...node.transform, m02: x, m12: y }, horizontalConstraint: 'MIN', verticalConstraint: 'MIN' });
         if (into.stackMode && into.stackMode !== 'NONE') node.stackPositioning = 'ABSOLUTE';
       } else if (into === parent(node) && free(node)) node.parentIndex = { ...node.parentIndex, position };
+    }
+    // Fontsource and Figma spell this family differently, and Figma drew its runs in nothing: the top bar's "⌘K" showed
+    // "K". Last, as the font loaders above need Fontsource's spelling.
+    for (const n of res.document.nodeChanges) {
+      for (const f of [n.fontName, ...(n.derivedTextData?.fontMetaData ?? []).map((m) => m.key)]) if (f?.family === 'Noto Sans Symbols 2') f.family = 'Noto Sans Symbols2';
     }
     return {
       html: window.composeClipboardHtml(window.encodeFigmaData(res.document).base64),
