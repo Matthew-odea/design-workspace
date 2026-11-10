@@ -3,9 +3,12 @@
 // It captures a made-up page with one of each case, decodes the layers and fails on the first one that comes out wrong:
 // Heroicons circles and half circles, native controls, a textarea with a blank line, a dashed border, rings with a
 // gap, an inside list marker, symbols, a raised menu and a webcam under a dialog, a modal <dialog> and its backdrop
-// over a sticky bar, a border spinner, tabular digits, wrapped text and a ligature.
+// over a sticky bar, a border spinner, tabular digits, wrapped text, a ligature,
+// a Material Symbols icon and a picture with two masks. Then it does the same through the extension (extension/), in the
+// Chromium Playwright brings, with a strict CSP on the page.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chromium } from 'playwright';
 import { tmpdir } from 'node:os';
 import { decodeFigmaData, parseClipboardHtml } from '@figit/fig-kiwi';
 
@@ -13,6 +16,7 @@ const here = new URL('.', import.meta.url).pathname;
 const dir = mkdtempSync(`${tmpdir()}/native-`);
 const ring = 'border:1px solid transparent;outline:2px solid transparent;box-shadow:#fff 0 0 0 2px, #0a7 0 0 0 4px';
 writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.googleapis.com/css2?family=Inter&family=Fira+Code&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
 <body style="margin:0;font:16px Inter, sans-serif">
 <header style="height:60px"><div style="position:relative"><div style="position:absolute;top:30px;left:20px;z-index:50;width:200px;height:80px;background:#fff">Raised menu</div></div></header>
 <main style="background:#eee;padding:20px">
@@ -34,6 +38,8 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
   <p style="font-variant-numeric:tabular-nums">111</p>
   <p style="width:60px">alpha beta gamma</p>
   <p style="font:16px 'Fira Code'">n <= 1 = 2</p>
+  <span style="font:24px 'Material Symbols Outlined'">home</span>
+  <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Crect width='8' height='4' fill='red'/%3E%3C/svg%3E" style="width:80px;height:40px;mask-image:linear-gradient(to right, transparent, #000), linear-gradient(#000, transparent);mask-composite:intersect">
 </main>
 <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='green'/%3E%3C/svg%3E" style="position:fixed;right:16px;bottom:16px;width:160px;height:120px;z-index:40">
 <div style="position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5)"><div style="margin:200px auto;width:300px;background:#fff">A dialog</div></div>
@@ -43,66 +49,103 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
 <script>document.getElementById('modal').showModal(); document.getElementById('upper').showModal()</script>`);
 writeFileSync(`${dir}/native-check.mjs`, `export const baseUrl = 'file://${dir}/page.html';\nexport default [{ name: 'page', path: '' }];`);
 
-const fail = (what) => {
-  throw new Error(what);
-};
+// The page through the extension: built, loaded with access to every site (a click on its button grants the tab alone,
+// and a test can't click), and run by its worker. Returns the payload it copied.
+async function throughExtension() {
+  execFileSync(process.execPath, [`${here}extension/build.mjs`]);
+  cpSync(`${here}extension`, `${dir}/extension`, { recursive: true });
+  const manifest = JSON.parse(readFileSync(`${dir}/extension/manifest.json`, 'utf8'));
+  writeFileSync(`${dir}/extension/manifest.json`, JSON.stringify({ ...manifest, host_permissions: ['<all_urls>'] }));
+  const context = await chromium.launchPersistentContext(`${dir}/extension-profile`, {
+    channel: 'chromium', // the headless shell can't load extensions
+    viewport: { width: 1440, height: 1600 }, // the extension takes the window only, so all of the page is in it
+    args: [`--disable-extensions-except=${dir}/extension`, `--load-extension=${dir}/extension`],
+  });
+  try {
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    const page = context.pages()[0] ?? (await context.newPage());
+    // A page that may fetch only from itself: the extension's fetches, of fonts and Fontsource, mustn't fall under it.
+    await page.route('https://native-check.test/', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': "connect-src 'self'" }, body: readFileSync(`${dir}/page.html`, 'utf8') }));
+    await page.goto('https://native-check.test/', { waitUntil: 'networkidle' });
+    await page.evaluate(() => document.fonts.ready);
+    const { html } = await worker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ url: 'https://native-check.test/*' });
+      return self.capture(tab);
+    });
+    writeFileSync(`${here}out/native-check/page.extension.html`, html); // beside capture.mjs's, to compare
+    return html;
+  } finally {
+    await context.close();
+  }
+}
+
 try {
   execFileSync(process.execPath, [`${here}capture.mjs`, '--profile', `${dir}/profile`, `${dir}/native-check.mjs`], { cwd: here, stdio: 'pipe' });
-  const { nodeChanges: nodes, blobs } = decodeFigmaData(parseClipboardHtml(readFileSync(`${here}out/native-check/page.html`, 'utf8')).fig).message;
-  const key = (g) => `${g.sessionID}:${g.localID}`;
-  const byGuid = new Map(nodes.map((n) => [key(n.guid), n]));
-  const text = (re) => nodes.find((n) => re.test(n.textData?.characters ?? ''));
-  const chain = (n) => {
-    const keys = [];
-    for (; n?.parentIndex; n = byGuid.get(key(n.parentIndex.guid))) keys.push(n.parentIndex.position);
-    return keys;
-  };
-  // A vector's points, from its network blob: counts, then each vertex as a style id and two floats.
-  const vertices = (n) => {
-    const v = new DataView(new Uint8Array(blobs[n.vectorData.vectorNetworkBlob].bytes).buffer);
-    return Array.from({ length: v.getUint32(0, true) }, (_, i) => [v.getFloat32(16 + i * 12, true), v.getFloat32(20 + i * 12, true)]);
-  };
-  const vectors = nodes.filter((n) => n.type === 'VECTOR');
-  const circle = vectors.map((n) => n.size).find((s) => s.x > 15 && s.x < 20);
-  if (!circle || Math.abs(circle.x - 18) > 1.5 || Math.abs(circle.y - 18) > 1.5) fail(`the Heroicons circle came out ${JSON.stringify(circle)}, not 18x18`);
-  const half = vectors.find((n) => Math.round(n.size.x) === 24 && n.strokePaints?.[0]?.color.r > 0.7);
-  if (!half || !vertices(half).some(([x, y]) => x < 0.5 && Math.abs(y - 12) < 0.5)) fail('the half circles have no point at their edge, so they stretch');
-  const select = nodes.find((n) => n.name === '::select');
-  const option = text(/^Option B$/);
-  if (!select || !option) fail('the select has no text');
-  let inset = 0;
-  for (let n = option; n && n !== select; n = byGuid.get(key(n.parentIndex.guid))) inset += n.transform.m02;
-  if (Math.abs(inset - 13) > 0.5) fail(`the select's text is ${inset}px in, not 13 (border, padding and Chrome's 4px)`);
-  if (nodes.filter((n) => n.name === '::input').length !== 3) fail('the radios weren\'t drawn'); // and the date field's
-  if (!text(/^(dd|mm|yyyy)[/.-]/)) fail('the date field has no format');
-  if (!text(/Line one\n\u00a0\nLine three/)) fail('the textarea lost its blank line');
-  if (!nodes.some((n) => JSON.stringify(n.dashPattern) === '[6,4]')) fail('the dashed border came out solid');
-  for (const name of ['::button', '::textarea']) if (!nodes.some((n) => n.name === name && n.strokeWeight === 2)) fail(`the ring round the ${name.slice(2)} has no gap`);
-  if (!nodes.some((n) => n.name === '::marker' && n.textData?.characters === '•')) fail('the inside list marker is missing');
-  if (text(/^→$/)?.fontName?.family !== 'Noto Sans Symbols') fail('→ isn\'t drawn from Noto Sans Symbols');
-  if (text(/^⇧$/)?.fontName?.family !== 'Noto Sans Symbols2') fail('⇧ isn\'t drawn from Noto Sans Symbols 2, the one that has it, spelt as Figma spells it');
-  if (text(/^Press ↵$/)?.fontName?.family !== 'Inter') fail('↵, in neither Noto font, didn\'t keep its own font');
-  if (!chain(text(/^Raised menu$/)).some((p) => p.startsWith('~'))) fail('the raised menu still paints under the content after it');
-  const [camera, dialog] = [nodes.find((n) => n.type !== 'TEXT' && Math.round(n.size?.x) === 160 && Math.round(n.size?.y) === 120), text(/^A dialog$/)];
-  const top = (n) => chain(n).find((p) => p.startsWith('~'));
-  if (!camera || !(top(dialog) > (top(camera) ?? ''))) fail('the webcam paints over the dialog above it');
-  if (!nodes.some((n) => n.size?.x >= 1400 && n.fillPaints?.some((p) => p.color && !p.color.r && Math.round(p.color.g * 255) === 0x66))) fail('the modal dialog has no backdrop');
-  if (!(top(text(/^A modal$/)) > (top(text(/^Top bar$/)) ?? ''))) fail('the sticky bar paints over the modal dialog');
-  if (!(top(text(/^Upper modal$/)) > top(text(/^A modal$/)))) fail('the modal opened second paints under the first');
-  if (vectors.filter((n) => n.strokePaints?.some((p) => p.color && Math.round(p.color.b * 255) === 0xaa)).length !== 1) fail('the border spinner isn\'t one coloured arc');
-  const xs = text(/^111$/)?.derivedTextData.glyphs.map((g) => g.position.x) ?? [];
-  if (xs.length !== 3 || Math.abs(xs[1] - xs[0] - (xs[2] - xs[1])) > 0.2 || xs[1] - xs[0] < 8) fail(`tabular digits are spaced ${xs}, not as Chrome draws them`);
-  if (new Set(text(/^alpha beta gamma$/)?.derivedTextData.glyphs.map((g) => g.position.y)).size < 2) fail('wrapped text came out on one line');
-  const lig = text(/^n <= 1 = 2$/)?.derivedTextData.glyphs.filter((g) => g.firstCharacter === 3 || g.firstCharacter === 7).map((g) => g.commandsBlob);
-  if (!lig || lig[0] === lig[1]) fail('Fira Code\'s <= isn\'t drawn as its ligature');
-  const para = text(/^First para/);
-  if (para?.derivedTextData?.baselines?.length !== 3) fail(`the blank line between paragraphs is gone (${para?.derivedTextData?.baselines?.length} lines, not 3)`);
-  const outlines = {}; // each outline should stand for one letter; numbered wrong, the glyphs after a break sit at other letters' places
-  for (const g of para.derivedTextData.glyphs) if (/\S/.test(para.textData.characters[g.firstCharacter])) (outlines[blobs[g.commandsBlob].bytes.join()] ??= new Set()).add(para.textData.characters[g.firstCharacter]);
-  if (Object.values(outlines).some((s) => s.size > 1)) fail('the glyphs after a line break are numbered for the wrong characters');
-  const mono = text(/^n <= 1 = 2$/)?.fontName;
-  if (`${mono?.family} ${mono?.style}` !== 'Fira Code Regular') fail(`Fira Code 400 is named ${JSON.stringify(mono)}, after the name inside Google's file, which Figma lacks`);
-  console.log('ok: circles, half circles, select, radios, date, textarea, dashes, rings, marker, symbols, raised menu, webcam under the dialog, modal dialog, spinner, tabular digits, wrapping, blank lines and ligature all drawn');
+  for (const [how, html] of [['capture.mjs', readFileSync(`${here}out/native-check/page.html`, 'utf8')], ['the extension', await throughExtension()]]) {
+    const fail = (what) => {
+      throw new Error(`${how}: ${what}`);
+    };
+    const { nodeChanges: nodes, blobs } = decodeFigmaData(parseClipboardHtml(html).fig).message;
+    const key = (g) => `${g.sessionID}:${g.localID}`;
+    const byGuid = new Map(nodes.map((n) => [key(n.guid), n]));
+    const text = (re) => nodes.find((n) => re.test(n.textData?.characters ?? ''));
+    const chain = (n) => {
+      const keys = [];
+      for (; n?.parentIndex; n = byGuid.get(key(n.parentIndex.guid))) keys.push(n.parentIndex.position);
+      return keys;
+    };
+    // A vector's points, from its network blob: counts, then each vertex as a style id and two floats.
+    const vertices = (n) => {
+      const v = new DataView(new Uint8Array(blobs[n.vectorData.vectorNetworkBlob].bytes).buffer);
+      return Array.from({ length: v.getUint32(0, true) }, (_, i) => [v.getFloat32(16 + i * 12, true), v.getFloat32(20 + i * 12, true)]);
+    };
+    const vectors = nodes.filter((n) => n.type === 'VECTOR');
+    const circle = vectors.map((n) => n.size).find((s) => s.x > 15 && s.x < 20);
+    if (!circle || Math.abs(circle.x - 18) > 1.5 || Math.abs(circle.y - 18) > 1.5) fail(`the Heroicons circle came out ${JSON.stringify(circle)}, not 18x18`);
+    const half = vectors.find((n) => Math.round(n.size.x) === 24 && n.strokePaints?.[0]?.color.r > 0.7);
+    if (!half || !vertices(half).some(([x, y]) => x < 0.5 && Math.abs(y - 12) < 0.5)) fail('the half circles have no point at their edge, so they stretch');
+    const select = nodes.find((n) => n.name === '::select');
+    const option = text(/^Option B$/);
+    if (!select || !option) fail('the select has no text');
+    let inset = 0;
+    for (let n = option; n && n !== select; n = byGuid.get(key(n.parentIndex.guid))) inset += n.transform.m02;
+    if (Math.abs(inset - 13) > 0.5) fail(`the select's text is ${inset}px in, not 13 (border, padding and Chrome's 4px)`);
+    if (nodes.filter((n) => n.name === '::input').length !== 3) fail('the radios weren\'t drawn'); // and the date field's
+    if (!text(/^(dd|mm|yyyy)[/.-]/)) fail('the date field has no format');
+    if (!text(/Line one\n\u00a0\nLine three/)) fail('the textarea lost its blank line');
+    if (!nodes.some((n) => JSON.stringify(n.dashPattern) === '[6,4]')) fail('the dashed border came out solid');
+    for (const name of ['::button', '::textarea']) if (!nodes.some((n) => n.name === name && n.strokeWeight === 2)) fail(`the ring round the ${name.slice(2)} has no gap`);
+    if (!nodes.some((n) => n.name === '::marker' && n.textData?.characters === '•')) fail('the inside list marker is missing');
+    if (text(/^→$/)?.fontName?.family !== 'Noto Sans Symbols') fail('→ isn\'t drawn from Noto Sans Symbols');
+    if (text(/^⇧$/)?.fontName?.family !== 'Noto Sans Symbols2') fail('⇧ isn\'t drawn from Noto Sans Symbols 2, the one that has it, spelt as Figma spells it');
+    if (text(/^Press ↵$/)?.fontName?.family !== 'Inter') fail('↵, in neither Noto font, didn\'t keep its own font');
+    if (!chain(text(/^Raised menu$/)).some((p) => p.startsWith('~'))) fail('the raised menu still paints under the content after it');
+    const [camera, dialog] = [nodes.find((n) => n.type !== 'TEXT' && Math.round(n.size?.x) === 160 && Math.round(n.size?.y) === 120), text(/^A dialog$/)];
+    const top = (n) => chain(n).find((p) => p.startsWith('~'));
+    if (!camera || !(top(dialog) > (top(camera) ?? ''))) fail('the webcam paints over the dialog above it');
+    if (!nodes.some((n) => n.size?.x >= 1400 && n.fillPaints?.some((p) => p.color && !p.color.r && Math.round(p.color.g * 255) === 0x66))) fail('the modal dialog has no backdrop');
+    if (!(top(text(/^A modal$/)) > (top(text(/^Top bar$/)) ?? ''))) fail('the sticky bar paints over the modal dialog');
+    if (!(top(text(/^Upper modal$/)) > top(text(/^A modal$/)))) fail('the modal opened second paints under the first');
+    if (vectors.filter((n) => n.strokePaints?.some((p) => p.color && Math.round(p.color.b * 255) === 0xaa)).length !== 1) fail('the border spinner isn\'t one coloured arc');
+    const xs = text(/^111$/)?.derivedTextData.glyphs.map((g) => g.position.x) ?? [];
+    if (xs.length !== 3 || Math.abs(xs[1] - xs[0] - (xs[2] - xs[1])) > 0.2 || xs[1] - xs[0] < 8) fail(`tabular digits are spaced ${xs}, not as Chrome draws them`);
+    if (new Set(text(/^alpha beta gamma$/)?.derivedTextData.glyphs.map((g) => g.position.y)).size < 2) fail('wrapped text came out on one line');
+    const lig = text(/^n <= 1 = 2$/)?.derivedTextData.glyphs.filter((g) => g.firstCharacter === 3 || g.firstCharacter === 7).map((g) => g.commandsBlob);
+    if (!lig || lig[0] === lig[1]) fail('Fira Code\'s <= isn\'t drawn as its ligature');
+    const para = text(/^First para/);
+    if (para?.derivedTextData?.baselines?.length !== 3) fail(`the blank line between paragraphs is gone (${para?.derivedTextData?.baselines?.length} lines, not 3)`);
+    const outlines = {}; // each outline should stand for one letter; numbered wrong, the glyphs after a break sit at other letters' places
+    for (const g of para.derivedTextData.glyphs) if (/\S/.test(para.textData.characters[g.firstCharacter])) (outlines[blobs[g.commandsBlob].bytes.join()] ??= new Set()).add(para.textData.characters[g.firstCharacter]);
+    if (Object.values(outlines).some((s) => s.size > 1)) fail('the glyphs after a line break are numbered for the wrong characters');
+    const mono = text(/^n <= 1 = 2$/)?.fontName;
+    if (`${mono?.family} ${mono?.style}` !== 'Fira Code Regular') fail(`Fira Code 400 is named ${JSON.stringify(mono)}, after the name inside Google's file, which Figma lacks`);
+    const icon = nodes.find((n) => n.name === 'Icon / home');
+    if (!icon || text(/^home$/) || !nodes.some((n) => n.type === 'VECTOR' && byGuid.get(key(n.parentIndex.guid))?.parentIndex && chain(n).length > chain(icon).length)) fail('the Material Symbols icon isn\'t drawn as a vector');
+    // Baked, it's a screenshot at least as wide as it shows (80px); unbaked, the 8px SVG drawn at 4x.
+    const masked = nodes.find((n) => Math.round(n.size?.x) === 80 && Math.round(n.size?.y) === 40)?.fillPaints?.find((p) => p.type === 'IMAGE');
+    if (!(new DataView(new Uint8Array(blobs[masked?.image.dataBlob]?.bytes ?? 24).buffer).getUint32(16) >= 80)) fail('the picture with two masks wasn\'t drawn through its masks');
+    console.log(`ok (${how}): circles, half circles, select, radios, date, textarea, dashes, rings, marker, symbols, raised menu, webcam under the dialog, modal dialog, spinner, tabular digits, wrapping, blank lines, ligature, icon font and masked picture all drawn`);
+  }
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

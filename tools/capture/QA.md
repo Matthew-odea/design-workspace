@@ -2,6 +2,14 @@
 
 How close `capture.mjs` comes to each page it was tested on, and what it can't get right. Each frame was pasted into Figma, rendered 1:1 with `get_screenshot`, and compared with the page's `.png`. These are the public test sites (`screens/mui-dashboard.mjs`, `google-icons.mjs`, `tailwind.mjs`, `wikipedia.mjs`); re-run them after changing `capture.mjs`, and add the app's own sets once they've been compared the same way.
 
+## The Chrome extension (11 Nov 2026)
+
+`extension/` captures the tab you're on with one click and puts the layers on the clipboard, for Cmd+V in Figma. It runs `page.mjs`, the same page-side steps as `capture.mjs`, which moved there out of `capture.mjs` unchanged: `capture.mjs`'s payloads came out byte-identical before and after on `check-native.mjs`'s page, `mui-dashboard / 1-dashboard` and `google-icons / 1-symbols-outlined`.
+
+- **Same layers as `capture.mjs`.** On `check-native.mjs`'s page (served with `connect-src 'self'`) every check passes through both, with the same 89 layers, the same 25 text layers in the same fonts, and the masked picture's pixels equal. On mui.com's dashboard, a GitHub repo page and Google Fonts' icons it copied 762, 669 and 829 layers in 2-3s, with every icon drawn. None of it has been pasted into Figma yet; the clipboard holds the same payload `copy.mjs` writes, behind Chrome's `<meta charset='utf-8'>`.
+- **What it does differently.** Fonts come from the page's `@font-face` rules, fetched from the browser's cache, not off the network; a picture with masks is screenshotted over white and over black and its transparency worked out from the two, since Chrome's tab screenshot has no transparent background; there are no logins, since the browser is already signed in.
+- **What it can't do yet.** It takes the top of the page, one window high, not the grown window (that needs `chrome.debugger`); it can't cancel the page's timers or stop its MutationObservers, which `capture.mjs` catches with an init script before the page loads; and it leaves the tab rewritten, so the tab needs a reload before it's used again. No screenshot is kept to diff against.
+
 ## What changed (11 Nov 2026)
 
 Fixes for the faults the 10 Nov paste of the rebuilt apps showed (66 of 279 frames flagged). `check-native.mjs` gained a case for each.

@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Capture to Figma",
+  "version": "0.1.0",
+  "description": "Copies the top of the page, one window high, as editable Figma layers. Paste into Figma with Cmd+V.",
+  "permissions": ["activeTab", "scripting", "clipboardWrite"],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_title": "Capture to Figma" }
+}

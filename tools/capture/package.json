@@ -8,7 +8,8 @@
     "capture": "node capture.mjs",
     "copy": "node copy.mjs",
     "refresh": "node refresh.mjs",
-    "save-login": "node capture.mjs --save-login"
+    "save-login": "node capture.mjs --save-login",
+    "extension": "node extension/build.mjs"
   },
   "dependencies": {
     "@figit/dom-to-figma": "0.2.4",

@@ -1,13 +1,11 @@
-// Checks that capture.mjs's bakeDashes redraws dashed strokes without moving them.
+// Checks that page.mjs's bakeDashes redraws dashed strokes without moving them.
 //   node check-dashes.mjs
 // It draws four dashed circles: MUI's spinner (in a rotated box), one with its own transform attribute, one with a
 // CSS transform, and one inside a <mask> (Jobright's match rings). It screenshots them before and after bakeDashes,
 // and fails if it throws, leaves a dash, or any drawing changes by more than antialiasing at the dash ends.
 import { chromium } from 'playwright';
-import { readFileSync } from 'node:fs';
+import { bakeDashes } from './page.mjs';
 
-const src = readFileSync(new URL('capture.mjs', import.meta.url), 'utf8');
-const bake = src.slice(src.indexOf('const bakeDashes = () =>'), src.indexOf('\n// ', src.indexOf('const bakeDashes = () =>')));
 const html = `<!doctype html><body style="margin:0;background:#fff">
 <span style="display:inline-block;width:80px;height:80px;transform:rotate(-90deg)"><svg viewBox="22 22 44 44" width="80" height="80"><circle cx="44" cy="44" r="20.2" fill="none" stroke="#1976d2" stroke-width="3.6" style="stroke-dasharray:80px,200px;stroke-dashoffset:-15px"></circle></svg></span>
 <svg width="100" height="100" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="#e53935" stroke-width="8" stroke-dasharray="60 20" transform="rotate(-90 50 50)"></circle></svg>
@@ -21,7 +19,7 @@ try {
   await page.setContent(html);
   const boxes = await page.evaluate(() => [...document.body.children].map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.right]; }));
   const before = await page.screenshot();
-  await eval(`(async () => { ${bake}; await bakeDashes(); })()`);
+  await page.evaluate(bakeDashes);
   const after = await page.screenshot();
   const changed = await page.evaluate(async ([a, b, boxes]) => {
     const load = (d) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = `data:image/png;base64,${d}`; });

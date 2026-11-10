@@ -3,3 +3,4 @@ node_modules/
 tools/capture/.profile*/
 tools/capture/out/
 research/judging/__pycache__/
+tools/capture/extension/capture.js
