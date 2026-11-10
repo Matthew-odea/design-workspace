@@ -74,6 +74,10 @@ function run([file, mode, prompt, target, reading]) {
     return 'pasted';
   }
 
+  function squash(text) {
+    return text.toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
   function pasteInto(events) {
     const app = Application.currentApplication();
     app.includeStandardAdditions = true;
@@ -84,7 +88,8 @@ function run([file, mode, prompt, target, reading]) {
     let onFile = false;
     for (let i = 0; i < 12 && !onFile; i++) {
       try {
-        onFile = figma.frontmost() && figma.windows[0].name().includes(FILE);
+        // Compared without spaces and punctuation: the window says "RA Work" for the file RA-Work.
+        onFile = figma.frontmost() && squash(figma.windows[0].name()).includes(squash(FILE));
       } catch {}
       if (!onFile) delay(0.5);
     }
