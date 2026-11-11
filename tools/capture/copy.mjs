@@ -69,9 +69,12 @@ function run([file, mode, prompt, target, reading]) {
       return 'failed: ' + e.message; // Figma wasn't there to paste into; the finally below still tidies up
     } finally {
       back.frontmost = true;
-      delay(2);
-      pasteboard.clearContents;
-      pasteboard.writeObjects($(saved));
+      if (file) {
+        // --clipboard pasted what was already there, so there's nothing to put back
+        delay(2);
+        pasteboard.clearContents;
+        pasteboard.writeObjects($(saved));
+      }
     }
     return 'pasted';
   }
