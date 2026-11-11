@@ -82,6 +82,8 @@ export async function after(frameName) {
   alone?.remove();
   const reverted = await steps.prepare([fontNames, Intl.DateTimeFormat().resolvedOptions().locale]);
   const doc = await snapshot(frameName); // before convert(), which leaves marks on the page
-  const { html } = await steps.convert([frameName, true]);
+  // Our finished layers, for check-native.mjs only, so a page they fail on still copies (Tailwind's home: a blend mode
+  // the payload format has no name for).
+  const html = await steps.convert([frameName, true]).then((r) => r.html, () => null);
   return { html, snapshot: snapshotHtml(doc), layers: doc.count, missing, reverted: [...new Set(reverted)] };
 }

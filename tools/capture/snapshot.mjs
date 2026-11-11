@@ -5,22 +5,25 @@
 // Each element names its layer through owningReactComponent, which Figma's import uses before anything else.
 import { muiName } from './page.mjs';
 
-// The styles Figma's own capture records, by their CSS names; each element keeps the ones that differ from a bare
-// element of its tag.
-const STYLES = ['align-content', 'align-items', 'align-self', 'appearance', 'background-color', 'background-image',
+// The styles Figma's own capture records (all it recorded on mui.com and Wikipedia), by their CSS names. Each element
+// keeps the ones that differ from a plain <div>, as Figma's does: measured against each tag's own defaults, a <b> lost
+// its bold and a <p> its bottom margin.
+const STYLES = ['align-content', 'align-items', 'align-self', 'appearance', 'aspect-ratio', 'background-color',
+  'background-image', 'background-position-x', 'background-position-y', 'background-repeat', 'background-size',
   ...['top', 'right', 'bottom', 'left'].flatMap((s) => [`border-${s}-color`, `border-${s}-style`, `border-${s}-width`]),
   'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius',
-  'bottom', 'box-shadow', 'box-sizing', 'clip', 'clip-path', 'color', 'column-gap', 'content', 'display', 'flex-basis',
-  'flex-direction', 'flex-grow', 'flex-shrink', 'flex-wrap', 'font-family', 'font-size', 'font-style', 'font-weight',
+  'border-collapse', 'border-spacing', 'bottom', 'box-shadow', 'box-sizing', 'clear', 'clip', 'clip-path', 'color',
+  'column-gap', 'column-width', 'contain', 'content', 'content-visibility', 'display', 'flex-basis', 'flex-direction',
+  'flex-grow', 'flex-shrink', 'flex-wrap', 'float', 'font-family', 'font-size', 'font-style', 'font-weight',
   'grid-column-end', 'grid-column-start', 'grid-row-end', 'grid-row-start', 'grid-template-areas',
   'grid-template-columns', 'grid-template-rows', 'height', 'justify-content', 'justify-items', 'left', 'letter-spacing',
-  'line-height', 'list-style-type', 'margin-bottom', 'margin-left', 'margin-right', 'margin-top', 'max-height',
-  'max-width', 'min-height', 'min-width', 'object-fit', 'opacity', 'outline-color', 'outline-style', 'outline-width',
-  'overflow', 'overflow-x', 'overflow-y', 'padding-bottom', 'padding-left', 'padding-right', 'padding-top', 'position',
-  'right', 'row-gap', 'text-align', 'text-decoration-color', 'text-decoration-line', 'text-indent', 'text-overflow',
-  'text-transform', 'top', 'transform', 'transform-origin', 'vertical-align', 'visibility', 'white-space', 'width',
-  'z-index'];
-const ALWAYS = new Set(['display', 'position', 'box-sizing', 'width', 'height']);
+  'line-height', 'list-style-image', 'list-style-type', 'margin-bottom', 'margin-left', 'margin-right', 'margin-top',
+  'mask-image', 'mask-position', 'mask-repeat', 'mask-size', 'max-height', 'max-width', 'min-height', 'min-width',
+  'object-fit', 'opacity', 'outline-color', 'outline-style', 'outline-width', 'overflow', 'overflow-x', 'overflow-y',
+  'padding-bottom', 'padding-left', 'padding-right', 'padding-top', 'position', 'quotes', 'right', 'row-gap',
+  'text-align', 'text-decoration-color', 'text-decoration-line', 'text-decoration-style', 'text-indent',
+  'text-overflow', 'text-transform', 'top', 'transform', 'transform-origin', 'vertical-align', 'visibility',
+  'white-space', 'width', 'z-index'];
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'META', 'LINK', 'HEAD', 'TITLE', 'BASE']);
 const camel = (p) => p.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 // SVG paint that lives in CSS, written onto the copy as attributes so the markup draws on its own.
@@ -35,19 +38,12 @@ const base64 = (text) => {
 };
 
 export async function snapshot(title = document.title) {
-  // A bare element of each tag, in a blank frame, gives the defaults to leave out.
+  // A plain <div> in a blank frame gives the defaults to leave out.
   const blank = document.body.appendChild(document.createElement('iframe'));
   blank.style.cssText = 'position: fixed; left: -10000px; width: 100px; height: 100px; visibility: hidden';
-  const defaults = new Map();
-  const defaultsFor = (tag) => {
-    if (!defaults.has(tag)) {
-      const el = blank.contentDocument.body.appendChild(blank.contentDocument.createElement(tag));
-      const cs = blank.contentWindow.getComputedStyle(el);
-      defaults.set(tag, Object.fromEntries(STYLES.map((p) => [p, cs.getPropertyValue(p)])));
-      el.remove();
-    }
-    return defaults.get(tag);
-  };
+  const plain = blank.contentDocument.body.appendChild(blank.contentDocument.createElement('div'));
+  const plainStyle = blank.contentWindow.getComputedStyle(plain);
+  const def = Object.fromEntries(STYLES.map((p) => [p, plainStyle.getPropertyValue(p)]));
 
   let next = 0;
   const id = () => `h2d-node-${next++}`;
@@ -82,13 +78,27 @@ export async function snapshot(title = document.title) {
     fonts[key].usages.push({ ...usage, metrics: { fontBoundingBoxAscent: m.fontBoundingBoxAscent, fontBoundingBoxDescent: m.fontBoundingBoxDescent } });
   };
 
+  // The extension takes one window, so leave out what's wholly outside it: Wikipedia's article was 27,829 elements, too
+  // many to paste, and Figma doesn't clip the frame. An element outside stays when something inside it shows.
+  // A box with no size (display: contents, an empty span) reports the page's corner, so it doesn't count.
+  const shows = (r) => (r.width > 0 || r.height > 0) && r.right >= 0 && r.bottom >= 0 && r.left <= innerWidth && r.top <= innerHeight;
+
+  let floats;
+  const hasFloat = () => (floats ??= [...document.querySelectorAll('body *')].some((e) => getComputedStyle(e).float !== 'none'));
+
   const text = (nodes, cs) => {
     const range = document.createRange();
     range.setStart(nodes[0], 0);
     range.setEnd(nodes.at(-1), nodes.at(-1).length);
+    if (!shows(range.getBoundingClientRect())) return null;
     const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top + r.height / 2)));
     font(cs);
-    return { nodeType: 3, id: id(), text: nodes.map((n) => n.data).join(''), rect: rectOf(range.getBoundingClientRect()), lineCount: Math.max(1, lines.size) };
+    let value = nodes.map((n) => n.data).join('');
+    // Figma trims a text's edge spaces, which the page draws between inline pieces ("text-5xl text-white" lost its
+    // gaps). A no-break space survives, and at the end of a line it draws nothing; centred text keeps its own.
+    const keeps = /^pre|break-spaces/.test(cs.whiteSpace); // otherwise a run of spaces and newlines draws as one space
+    if (/^(start|left|justify)$/.test(cs.textAlign)) value = value.replace(keeps ? /^ +| +$/g : /^\s+|\s+$/g, (m) => '\u00a0'.repeat(keeps ? m.length : 1));
+    return { nodeType: 3, id: id(), text: value, rect: rectOf(range.getBoundingClientRect()), lineCount: Math.max(1, lines.size) };
   };
 
   const svg = (el) => {
@@ -109,18 +119,20 @@ export async function snapshot(title = document.title) {
     const cs = getComputedStyle(el);
     if (cs.display === 'none') return null;
     const tag = el.tagName.toUpperCase();
-    const def = defaultsFor(el.tagName.toLowerCase());
     const styles = {};
     for (const p of STYLES) {
       const v = cs.getPropertyValue(p);
-      if (ALWAYS.has(p) || v !== def[p]) styles[camel(p)] = v;
+      // A size is the box's own, never the plain <div>'s; an inline box has none (Figma's never gives one).
+      if (p === 'width' || p === 'height' ? v !== 'auto' : v !== def[p]) styles[camel(p)] = v;
     }
     const attributes = {};
     for (const { name, value } of el.attributes) if (!/^(class|style|on)/.test(name) && !name.startsWith('data-')) attributes[name] = value;
-    const node = { nodeType: 1, id: id(), tag, attributes, styles, rect: rectOf(el.getBoundingClientRect()), childNodes: [] };
+    const box = el.getBoundingClientRect();
+    const node = { nodeType: 1, id: id(), tag, attributes, styles, rect: rectOf(box), childNodes: [] };
     const name = el instanceof HTMLElement || el instanceof SVGElement ? muiName(el) : null;
     if (name) node.owningReactComponent = name;
     if (tag === 'SVG') {
+      if (!shows(box)) return null;
       node.content = svg(el);
       return node;
     }
@@ -131,8 +143,13 @@ export async function snapshot(title = document.title) {
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) attributes.value = el.value;
     for (const url of cs.backgroundImage.matchAll(/url\("?([^")]+)"?\)/g)) asset(new URL(url[1], location.href).href);
     let run = [];
+    const inline = (n) => n?.nodeType === Node.ELEMENT_NODE && /^inline/.test(getComputedStyle(n).display);
     const flush = () => {
-      if (run.some((t) => t.data.trim())) node.childNodes.push(text(run, cs));
+      // Whitespace alone is a space when it sits between two inline boxes ("text-5xl text-white" lost its spaces) or
+      // where the page keeps it.
+      const keep = run.some((t) => t.data.trim()) || (run.length && (/^pre|break-spaces/.test(cs.whiteSpace) || (inline(run[0].previousSibling) && inline(run.at(-1).nextSibling))));
+      const t = keep && text(run, cs);
+      if (t) node.childNodes.push(t);
       run = [];
     };
     for (const child of el.childNodes) {
@@ -147,6 +164,28 @@ export async function snapshot(title = document.title) {
       }
     }
     flush();
+    if (!node.childNodes.length && !shows(box) && el !== document.documentElement) return null;
+    // Figma can't flow text round a float, so a block whose lines all stop short of its edge (Wikipedia's paragraphs
+    // beside the infobox) takes the width its lines use, or its text runs under the float.
+    const runsOnly = [...el.children].every((c) => /^(inline|none|contents)/.test(getComputedStyle(c).display));
+    if (!/^inline/.test(cs.display) && runsOnly && /^(start|left|justify)$/.test(cs.textAlign) && [...el.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && c.data.trim())) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const right = Math.max(...[...range.getClientRects()].map((r) => r.right));
+      const inner = box.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
+      if (right > box.left && inner - right > 24 && hasFloat()) {
+        styles.width = `${right - box.left + parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth)}px`;
+        node.rect.width = right - box.left + parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth);
+      }
+    }
+    // A box that runs past the window's bottom (a page-length background, the body) stops at it, as Figma would grow
+    // the frame to it: Wikipedia's article came out 43,080px tall.
+    if (box.bottom > innerHeight) {
+      const height = Math.max(0, innerHeight - Math.max(box.top, 0));
+      node.rect.height = height;
+      Object.assign(styles, { height: `${height}px`, minHeight: '0px', maxHeight: 'none' });
+      if (box.top < innerHeight) styles.overflow = 'hidden';
+    }
     return node;
   };
 
@@ -154,6 +193,8 @@ export async function snapshot(title = document.title) {
     const root = element(document.documentElement);
     await Promise.all(pending);
     const view = { x: 0, y: 0, width: innerWidth, height: innerHeight };
+    Object.assign(root.styles, { height: `${innerHeight}px`, overflow: 'hidden' }); // the window, clipped
+    root.rect = { ...view };
     const doc = { documentTitle: title, root, documentRect: view, viewportRect: view, devicePixelRatio, version: 2, assets, fonts };
     Object.defineProperty(doc, 'count', { value: next }); // elements and text runs, for the extension's message
     return doc;
