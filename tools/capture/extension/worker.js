@@ -73,7 +73,10 @@ async function capture(tab) {
     await step(tab.id, 'unmask', [i, at && (await matte(shots, at, scale))]);
   }
   const result = await step(tab.id, 'after', tab.title || new URL(tab.url).host);
-  await chrome.scripting.executeScript({ target, args: [result.html], func: copy });
+  // The helper (host/install.sh) copies from outside Chrome, which Figma's desktop app needs; without it, Chrome copies,
+  // and only Figma in the browser takes that.
+  result.helper = await chrome.runtime.sendNativeMessage('com.capture_to_figma.copy', { html: result.html }).then((r) => r?.ok, () => false);
+  if (!result.helper) await chrome.scripting.executeScript({ target, args: [result.html], func: copy });
   return result;
 }
 self.capture = capture; // for check-native.mjs
@@ -84,9 +87,9 @@ const show = (tabId, text, color, title) =>
 chrome.action.onClicked.addListener(async (tab) => {
   await show(tab.id, '…', '#777', 'Capturing…');
   try {
-    const { layers, missing, reverted } = await capture(tab);
+    const { layers, missing, reverted, helper } = await capture(tab);
     const notes = [missing.length && `Icons left as words: ${missing.join(', ')}.`, reverted.length && `Left out, as copying them moved the layout: ${reverted.join(', ')}.`].filter(Boolean);
-    await show(tab.id, '✓', '#0a7d4f', [`Copied ${layers} layers. Paste into Figma with Cmd+V.`, ...notes, 'Reload the tab before using it again: the capture rewrote it.'].join('\n'));
+    await show(tab.id, '✓', '#0a7d4f', [`Copied ${layers} layers. Paste into Figma with Cmd+V.`, ...(helper ? [] : ["Figma's desktop app won't take this copy without the helper (host/install.sh); Figma in the browser will."]), ...notes, 'Reload the tab before using it again: the capture rewrote it.'].join('\n'));
   } catch (err) {
     await show(tab.id, '!', '#c62828', `Couldn't capture this tab: ${err.message}`);
   }

@@ -3,7 +3,17 @@
   "name": "Capture to Figma",
   "version": "0.1.0",
   "description": "Copies the top of the page, one window high, as editable Figma layers. Paste into Figma with Cmd+V.",
-  "permissions": ["activeTab", "scripting", "clipboardWrite"],
-  "background": { "service_worker": "worker.js" },
-  "action": { "default_title": "Capture to Figma" }
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "clipboardWrite",
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_title": "Capture to Figma"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq7EZRJeOBE4QxYsiaSaAkN5cBRKRvUGXRerUuI34lhmip0Jf0bvcsgYCtkl0oXlhiHiFv0Rq/vnPMYCIICPGprJj8RWswls5oNWntTqMSeymp8koFeGOhgoQxxYJUxDp5M2vvF+4ZrwsmEABi+lUMpe42O2n2sd/AUJH87ZbbJLMkhCPAdidHuPokGw0A1QX6hyuvKEki0Fyeib5JcyWIKLQVLbUhlvLz+v5hrETZDIn4w3A4cAiRg2eJ65d+M170kZilvuaLyrtQ4GzG/lU+MZRubz7Ybnoh/TLCqH5tQdb6Q1WlsogPhDl5bwTMvM3iOHtScKGxulYu4PkU6UsowIDAQAB"
 }
