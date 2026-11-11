@@ -1,0 +1,168 @@
+// The page as Figma's own web-capture format ("h2d", version 2): a snapshot of the DOM that Figma's editor turns into
+// layers itself. Figma's desktop app takes this from a Chrome copy; it drops our finished layers (convert()) when Chrome
+// has tagged the clipboard with the page they came from, which every Chrome copy is (QA.md, "The Chrome extension").
+// Run it after page.mjs's fixes (icons drawn as SVG, dashes, masks, lifted dialogs), so Figma's import gets them too.
+// Each element names its layer through owningReactComponent, which Figma's import uses before anything else.
+import { muiName } from './page.mjs';
+
+// The styles Figma's own capture records, by their CSS names; each element keeps the ones that differ from a bare
+// element of its tag.
+const STYLES = ['align-content', 'align-items', 'align-self', 'appearance', 'background-color', 'background-image',
+  ...['top', 'right', 'bottom', 'left'].flatMap((s) => [`border-${s}-color`, `border-${s}-style`, `border-${s}-width`]),
+  'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius',
+  'bottom', 'box-shadow', 'box-sizing', 'clip', 'clip-path', 'color', 'column-gap', 'content', 'display', 'flex-basis',
+  'flex-direction', 'flex-grow', 'flex-shrink', 'flex-wrap', 'font-family', 'font-size', 'font-style', 'font-weight',
+  'grid-column-end', 'grid-column-start', 'grid-row-end', 'grid-row-start', 'grid-template-areas',
+  'grid-template-columns', 'grid-template-rows', 'height', 'justify-content', 'justify-items', 'left', 'letter-spacing',
+  'line-height', 'list-style-type', 'margin-bottom', 'margin-left', 'margin-right', 'margin-top', 'max-height',
+  'max-width', 'min-height', 'min-width', 'object-fit', 'opacity', 'outline-color', 'outline-style', 'outline-width',
+  'overflow', 'overflow-x', 'overflow-y', 'padding-bottom', 'padding-left', 'padding-right', 'padding-top', 'position',
+  'right', 'row-gap', 'text-align', 'text-decoration-color', 'text-decoration-line', 'text-indent', 'text-overflow',
+  'text-transform', 'top', 'transform', 'transform-origin', 'vertical-align', 'visibility', 'white-space', 'width',
+  'z-index'];
+const ALWAYS = new Set(['display', 'position', 'box-sizing', 'width', 'height']);
+const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'META', 'LINK', 'HEAD', 'TITLE', 'BASE']);
+const camel = (p) => p.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+// SVG paint that lives in CSS, written onto the copy as attributes so the markup draws on its own.
+const SVG_PAINT = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap',
+  'stroke-linejoin', 'stroke-dasharray', 'opacity', 'color', 'visibility'];
+
+const base64 = (text) => {
+  const bytes = new TextEncoder().encode(text);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+
+export async function snapshot(title = document.title) {
+  // A bare element of each tag, in a blank frame, gives the defaults to leave out.
+  const blank = document.body.appendChild(document.createElement('iframe'));
+  blank.style.cssText = 'position: fixed; left: -10000px; width: 100px; height: 100px; visibility: hidden';
+  const defaults = new Map();
+  const defaultsFor = (tag) => {
+    if (!defaults.has(tag)) {
+      const el = blank.contentDocument.body.appendChild(blank.contentDocument.createElement(tag));
+      const cs = blank.contentWindow.getComputedStyle(el);
+      defaults.set(tag, Object.fromEntries(STYLES.map((p) => [p, cs.getPropertyValue(p)])));
+      el.remove();
+    }
+    return defaults.get(tag);
+  };
+
+  let next = 0;
+  const id = () => `h2d-node-${next++}`;
+  const assets = {};
+  const fonts = {};
+  const pending = [];
+  const ctx = document.createElement('canvas').getContext('2d');
+  const [sx, sy] = [scrollX, scrollY];
+  const rectOf = (r) => ({ x: r.x + sx, y: r.y + sy, width: r.width, height: r.height });
+
+  const asset = (url) => {
+    if (!url || assets[url]) return;
+    assets[url] = { url, blob: null };
+    pending.push(fetch(url).then((r) => r.blob()).then(async (blob) => {
+      const data = await new Promise((done) => {
+        const reader = new FileReader();
+        reader.onload = () => done(reader.result);
+        reader.readAsDataURL(blob);
+      });
+      assets[url].blob = { type: blob.type, base64Blob: data.replace(/^data:[^;]*/, 'data:application/octet-stream') };
+    }).catch(() => delete assets[url])); // shortcut: another site's picture that won't share itself is left out; fetch it from the worker with host access if that matters
+  };
+
+  const font = (cs) => {
+    const family = cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
+    const key = family.toLowerCase();
+    fonts[key] ??= { familyName: family, faces: [], usages: [] };
+    const usage = { fontWeight: cs.fontWeight, fontStyle: cs.fontStyle, fontStretch: cs.fontStretch, fontSize: cs.fontSize };
+    if (fonts[key].usages.some((u) => Object.keys(usage).every((k) => u[k] === usage[k]))) return;
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} "${family}"`;
+    const m = ctx.measureText('Hg');
+    fonts[key].usages.push({ ...usage, metrics: { fontBoundingBoxAscent: m.fontBoundingBoxAscent, fontBoundingBoxDescent: m.fontBoundingBoxDescent } });
+  };
+
+  const text = (nodes, cs) => {
+    const range = document.createRange();
+    range.setStart(nodes[0], 0);
+    range.setEnd(nodes.at(-1), nodes.at(-1).length);
+    const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top + r.height / 2)));
+    font(cs);
+    return { nodeType: 3, id: id(), text: nodes.map((n) => n.data).join(''), rect: rectOf(range.getBoundingClientRect()), lineCount: Math.max(1, lines.size) };
+  };
+
+  const svg = (el) => {
+    const copy = el.cloneNode(true);
+    const from = [el, ...el.querySelectorAll('*')];
+    const to = [copy, ...copy.querySelectorAll('*')];
+    from.forEach((src, i) => {
+      const cs = getComputedStyle(src);
+      for (const p of SVG_PAINT) to[i].setAttribute(p, cs.getPropertyValue(p));
+    });
+    const box = el.getBoundingClientRect();
+    copy.setAttribute('width', `${box.width}px`);
+    copy.setAttribute('height', `${box.height}px`);
+    return copy.outerHTML;
+  };
+
+  const element = (el) => {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none') return null;
+    const tag = el.tagName.toUpperCase();
+    const def = defaultsFor(el.tagName.toLowerCase());
+    const styles = {};
+    for (const p of STYLES) {
+      const v = cs.getPropertyValue(p);
+      if (ALWAYS.has(p) || v !== def[p]) styles[camel(p)] = v;
+    }
+    const attributes = {};
+    for (const { name, value } of el.attributes) if (!/^(class|style|on)/.test(name) && !name.startsWith('data-')) attributes[name] = value;
+    const node = { nodeType: 1, id: id(), tag, attributes, styles, rect: rectOf(el.getBoundingClientRect()), childNodes: [] };
+    const name = el instanceof HTMLElement || el instanceof SVGElement ? muiName(el) : null;
+    if (name) node.owningReactComponent = name;
+    if (tag === 'SVG') {
+      node.content = svg(el);
+      return node;
+    }
+    if (el instanceof HTMLImageElement) {
+      attributes.currentSrc = el.currentSrc || el.src;
+      asset(attributes.currentSrc);
+    }
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) attributes.value = el.value;
+    for (const url of cs.backgroundImage.matchAll(/url\("?([^")]+)"?\)/g)) asset(new URL(url[1], location.href).href);
+    let run = [];
+    const flush = () => {
+      if (run.some((t) => t.data.trim())) node.childNodes.push(text(run, cs));
+      run = [];
+    };
+    for (const child of el.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        run.push(child);
+        continue;
+      }
+      flush();
+      if (child.nodeType === Node.ELEMENT_NODE && !SKIP.has(child.tagName.toUpperCase()) && child !== blank) {
+        const c = element(child);
+        if (c) node.childNodes.push(c);
+      }
+    }
+    flush();
+    return node;
+  };
+
+  try {
+    const root = element(document.documentElement);
+    await Promise.all(pending);
+    const view = { x: 0, y: 0, width: innerWidth, height: innerHeight };
+    const doc = { documentTitle: title, root, documentRect: view, viewportRect: view, devicePixelRatio, version: 2, assets, fonts };
+    Object.defineProperty(doc, 'count', { value: next }); // elements and text runs, for the extension's message
+    return doc;
+  } finally {
+    blank.remove();
+  }
+}
+
+// The clipboard HTML Figma's capture writes: its metadata, then the snapshot, each base64 in a comment.
+export const snapshotHtml = (doc) =>
+  `<meta charset="utf-8"><span data-metadata="<!--(figmeta)${base64(JSON.stringify({ dataType: 'h2d', source: 'mcp', capturedAtIso: new Date().toISOString() }))}(/figmeta)-->"></span>` +
+  `<span data-h2d="<!--(figh2d)${base64(JSON.stringify(doc))}(/figh2d)-->"></span>`;

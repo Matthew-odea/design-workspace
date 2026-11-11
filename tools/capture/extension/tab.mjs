@@ -3,6 +3,7 @@
 // screenshots, then after().
 import { create } from 'fontkit';
 import * as steps from '../page.mjs';
+import { snapshot, snapshotHtml } from '../snapshot.mjs';
 import { fontFamily, ICON_FONT, iconGlyphs } from '../fonts.mjs';
 
 // Each font file the page loaded, as capture.mjs reads them off the network: the family each names itself, by file name,
@@ -80,6 +81,7 @@ export const unmask = async ([i, src]) => (alone?.remove(), (alone = null), src 
 export async function after(frameName) {
   alone?.remove();
   const reverted = await steps.prepare([fontNames, Intl.DateTimeFormat().resolvedOptions().locale]);
-  const { html, layers } = await steps.convert([frameName, true]);
-  return { html, layers, missing, reverted: [...new Set(reverted)] };
+  const doc = await snapshot(frameName); // before convert(), which leaves marks on the page
+  const { html } = await steps.convert([frameName, true]);
+  return { html, snapshot: snapshotHtml(doc), layers: doc.count, missing, reverted: [...new Set(reverted)] };
 }

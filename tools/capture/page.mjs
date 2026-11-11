@@ -1019,6 +1019,21 @@ export const liftDialogs = () => {
   }
 };
 
+// Name each layer after its MUI component, e.g. "Button / contained / sizeMedium",
+// so designers can read the layers and a later pass can swap them for library instances.
+export const muiName = (el) => {
+  if (el.dataset.icon) return `Icon / ${el.dataset.icon}`;
+  if (el.dataset.layer) return el.dataset.layer; // the phone app's pages name each view after its component
+  if (el.dataset.pseudo) return el.dataset.pseudo;
+  const roots = [...el.classList].filter((c) => /^Mui\w+-root$/.test(c));
+  if (!roots.length) return null;
+  const prefix = roots.at(-1).slice(0, -'-root'.length);
+  const modifiers = [...el.classList]
+    .filter((c) => c.startsWith(`${prefix}-`) && c !== `${prefix}-root`)
+    .map((c) => c.slice(prefix.length + 1));
+  return [prefix.slice(3), ...new Set(modifiers)].slice(0, 4).join(' / ');
+};
+
 export const convert = async ([frameName, windowOnly]) => {
   const root = document.body;
   // The app positions everything over the body, so the body itself is 0px tall. Figma would stack that
@@ -1131,20 +1146,6 @@ export const convert = async ([frameName, windowOnly]) => {
     return { ray: rx, transform: { m00: sx, m01: 0, m02: 0.5 - (cx / w) * sx, m10: 0, m11: sy, m12: 0.5 - (cy / h) * sy } };
   };
 
-  // Name each layer after its MUI component, e.g. "Button / contained / sizeMedium",
-  // so designers can read the layers and a later pass can swap them for library instances.
-  const muiName = (el) => {
-    if (el.dataset.icon) return `Icon / ${el.dataset.icon}`;
-    if (el.dataset.layer) return el.dataset.layer; // the phone app's pages name each view after its component
-    if (el.dataset.pseudo) return el.dataset.pseudo;
-    const roots = [...el.classList].filter((c) => /^Mui\w+-root$/.test(c));
-    if (!roots.length) return null;
-    const prefix = roots.at(-1).slice(0, -'-root'.length);
-    const modifiers = [...el.classList]
-      .filter((c) => c.startsWith(`${prefix}-`) && c !== `${prefix}-root`)
-      .map((c) => c.slice(prefix.length + 1));
-    return [prefix.slice(3), ...new Set(modifiers)].slice(0, 4).join(' / ');
-  };
   const key = (g) => (typeof g === 'string' ? g : `${g.sessionID}:${g.localID}`);
   const find = (path) => (path === ':scope' ? root : root.querySelector(path));
   const elements = new Map();
