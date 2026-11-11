@@ -3,6 +3,7 @@
 //   node copy.mjs --paste out/<set> ...             the same, then paste it onto the paste page (figma.pastePage in
 //                                                   tools/workspace.json) once you approve
 //                                                   it in a pop-up. This is how agents paste.
+//   node copy.mjs --paste --clipboard               paste what's already on the clipboard, such as the extension's copy
 // Several captures paste as one, side by side, 200px apart, in the order given (a set folder in name order).
 // --paste asks first, in a pop-up: Approve, Deny, or Wait a minute (it asks again a minute later). Only on
 // Approve does it bring Figma to the front, for about 3 seconds (a few more for a big paste), paste from its Edit
@@ -24,10 +25,11 @@ const GAP = 200;
 const jxa = `ObjC.import('AppKit');
 const FILE = ${JSON.stringify(FILE)};
 function run([file, mode, prompt, target, reading]) {
-  const html = $.NSString.stringWithContentsOfFileEncodingError(file, $.NSUTF8StringEncoding, null);
-  if (html.isNil()) throw new Error('Could not read ' + file);
+  const html = file && $.NSString.stringWithContentsOfFileEncodingError(file, $.NSUTF8StringEncoding, null);
+  if (file && html.isNil()) throw new Error('Could not read ' + file);
   const pasteboard = $.NSPasteboard.generalPasteboard;
   const put = () => {
+    if (!file) return; // --clipboard: paste it as it is
     pasteboard.clearContents;
     if (!pasteboard.setStringForType(html, $.NSPasteboardTypeHTML)) throw new Error('Could not write to the clipboard');
   };
@@ -156,17 +158,18 @@ if (paste && !(fileKey && FILE && pastePage)) {
   console.error('Set figma.fileKey, fileName and pastePage in tools/workspace.json before pasting.');
   process.exit(1);
 }
-const targets = process.argv.slice(2).filter((a) => a !== '--paste');
-if (!targets.length) {
-  console.error('Usage: node copy.mjs [--paste] out/<name>.html | out/<set> ...');
+const asCopied = process.argv.includes('--clipboard');
+const targets = process.argv.slice(2).filter((a) => a !== '--paste' && a !== '--clipboard');
+if (asCopied ? !paste || targets.length : !targets.length) {
+  console.error('Usage: node copy.mjs [--paste] out/<name>.html | out/<set> ...  or  node copy.mjs --paste --clipboard');
   process.exit(1);
 }
 const files = targets.flatMap((t) =>
   statSync(t).isDirectory() ? readdirSync(t).filter((f) => f.endsWith('.html')).sort().map((f) => `${t}/${f}`) : [t],
 );
-const { html, names } = merge(files);
-const file = `${tmpdir()}/figma-capture-${process.pid}.html`;
-writeFileSync(file, html);
+const { html, names } = asCopied ? { html: '', names: ['what is on the clipboard'] } : merge(files);
+const file = asCopied ? '' : `${tmpdir()}/figma-capture-${process.pid}.html`;
+if (file) writeFileSync(file, html);
 const osascript = (...args) =>
   execFileSync('osascript', ['-l', 'JavaScript', '-e', jxa, file, ...args], { encoding: 'utf8' }).trim();
 const list = names.length > 12 ? [...names.slice(0, 12), `and ${names.length - 12} more`] : names;
@@ -175,11 +178,11 @@ if (!paste) {
   osascript('copy');
   console.log(`Copied ${names.length} capture${names.length > 1 ? 's' : ''}. Paste into Figma with Cmd+V.`);
 } else {
-  const reading = Math.min(8, 1 + html.length / 5e6); // seconds: 1, and one more for every 5MB
+  const reading = asCopied ? 3 : Math.min(8, 1 + html.length / 5e6); // seconds: 1, and one more for every 5MB
   const prompt = `Claude is ready to paste ${names.length} capture${names.length > 1 ? 's' : ''} into ${FILE}:\n${list.join('\n')}\n\nFigma will come to the front for about ${Math.round(reading + 3)} seconds, then you'll be back in {app}. Your clipboard is put back afterwards.\n\nIf you don't answer, it pastes in 30 seconds.`;
   const result = osascript('paste', prompt, PASTE_PAGE, String(reading));
   console.log(`${result}: ${names.join(', ')}`);
   code = result === 'denied' ? 2 : result.startsWith('failed') ? 4 : 0;
 }
-rmSync(file, { force: true });
+if (file) rmSync(file, { force: true });
 process.exit(code);
