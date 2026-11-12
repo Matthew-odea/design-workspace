@@ -108,6 +108,18 @@ export async function snapshot(title = document.title) {
     from.forEach((src, i) => {
       const cs = getComputedStyle(src);
       for (const p of SVG_PAINT) to[i].setAttribute(p, cs.getPropertyValue(p));
+      // Figma's SVG import ignores filters, and MUI's charts brighten every area with filter: brightness(120%), so
+      // put the brightness into the paint itself.
+      const bright = /^brightness\(([\d.]+)(%?)\)$/.exec(cs.filter);
+      if (bright) {
+        const k = bright[2] ? bright[1] / 100 : +bright[1];
+        for (const p of ['fill', 'stroke']) {
+          const c = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(.*)\)$/.exec(to[i].getAttribute(p) ?? '');
+          if (c) to[i].setAttribute(p, `rgba(${[c[1], c[2], c[3]].map((v) => Math.min(255, Math.round(v * k))).join(', ')}, ${c[4].replace(/^,\s*/, '') || 1})`);
+        }
+        to[i].removeAttribute('filter');
+        to[i].style?.removeProperty('filter');
+      }
     });
     const box = el.getBoundingClientRect();
     copy.setAttribute('width', `${box.width}px`);
@@ -147,7 +159,9 @@ export async function snapshot(title = document.title) {
     const flush = () => {
       // Whitespace alone is a space when it sits between two inline boxes ("text-5xl text-white" lost its spaces) or
       // where the page keeps it.
-      const keep = run.some((t) => t.data.trim()) || (run.length && (/^pre|break-spaces/.test(cs.whiteSpace) || (inline(run[0].previousSibling) && inline(run.at(-1).nextSibling))));
+      // Only spaces, tabs and newlines collapse: trim() also drops a no-break space, which Wikipedia puts alone in a
+      // span ("4.6&nbsp;billion" came out "4.6billion").
+      const keep = run.some((t) => /[^ \t\n\r\f]/.test(t.data)) || (run.length && (/^pre|break-spaces/.test(cs.whiteSpace) || (inline(run[0].previousSibling) && inline(run.at(-1).nextSibling))));
       const t = keep && text(run, cs);
       if (t) node.childNodes.push(t);
       run = [];
@@ -174,8 +188,19 @@ export async function snapshot(title = document.title) {
       const right = Math.max(...[...range.getClientRects()].map((r) => r.right));
       const inner = box.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
       if (right > box.left && inner - right > 24 && hasFloat()) {
-        styles.width = `${right - box.left + parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth)}px`;
-        node.rect.width = right - box.left + parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth);
+        // A little room over: Figma's text measures a hair wider, and a line that filled the width wrapped its last
+        // word onto the next line's text.
+        const width = Math.min(box.width, right - box.left + Math.max(8, (right - box.left) * 0.05) + parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth));
+        styles.width = `${width}px`;
+        node.rect.width = width;
+        // The room over would let a short word move up a line, so break each line where the browser did.
+        const lines = [];
+        let top = -Infinity;
+        for (const c of node.childNodes) {
+          if (c.rect.y > top + c.rect.height / 2 && top > -Infinity) lines.push(c);
+          top = Math.max(top, c.rect.y);
+        }
+        for (const c of lines) node.childNodes.splice(node.childNodes.indexOf(c), 0, { nodeType: 1, id: id(), tag: 'BR', attributes: {}, styles: {}, rect: { ...c.rect, width: 0 }, childNodes: [] });
       }
     }
     // A box that runs past the window's bottom (a page-length background, the body) stops at it, as Figma would grow
