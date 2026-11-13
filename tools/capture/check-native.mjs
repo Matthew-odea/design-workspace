@@ -44,7 +44,8 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
   <span style="font:24px 'Material Symbols Outlined'">home</span>
   <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Crect width='8' height='4' fill='red'/%3E%3C/svg%3E" style="width:80px;height:40px;mask-image:linear-gradient(to right, transparent, #000), linear-gradient(#000, transparent);mask-composite:intersect">
   <p id="inline">Inline <b>bold</b> <a href="#">link</a> 4.6<span>&nbsp;</span>billion end</p>
-  <div style="width:320px"><div style="float:right;width:120px;height:140px;background:#ccc"></div><p id="beside">Words that wrap beside the float, over a few short lines of text, then stop.</p></div>
+  <p id="boxed" style="width:300px">An orrery (<span style="border-bottom:1px dotted">/ˈɒr.ə.ri/</span> <span style="display:inline-block;width:18px;height:14px;background:#36c"></span>) is a mechanical model of the Solar System that shows the planets.</p>
+  <div style="width:320px"><div style="float:right;width:120px;height:140px;background:#ccc"></div><p id="beside">Words that wrap beside <a href="#">the float</a> over a few short lines of text, then stop.</p></div>
   <svg width="20" height="20"><rect id="bright" width="20" height="20" fill="rgb(0, 100, 200)" style="filter:brightness(150%)"/></svg>
   <div class="MuiChip-root MuiChip-filled" style="display:inline-block">Chip</div>
 </main>
@@ -217,6 +218,7 @@ function checkSnapshot(html) {
   const beside = byId('beside');
   if (!beside || !(parseFloat(beside.styles.width) < 300)) fail(`the paragraph beside the float is ${beside?.styles.width} wide, so Figma runs it under the float`);
   const breaks = beside.childNodes.filter((c) => c.tag === 'BR').length;
+  if (!/the float over/.test(plain(textOf(beside)))) fail(`the space after a link beside the float is lost: "${plain(textOf(beside))}"`);
   if (breaks < 2) fail(`the paragraph beside the float has ${breaks} line breaks, not one per line after the first`);
   if (beside.childNodes.some((c, i) => beside.childNodes[i - 1]?.tag === 'BR' && c.nodeType === 3 && /^\u00a0/.test(c.text))) fail('a line beside the float starts with a space');
   const bright = all.find(([n]) => n.content?.includes('id="bright"'))?.[0]?.content ?? '';
@@ -224,6 +226,12 @@ function checkSnapshot(html) {
   if (!all.some(([n]) => n.owningReactComponent === 'Icon / home' && (n.content?.startsWith('<svg') || n.childNodes?.some((c) => c.content?.startsWith('<svg'))))) fail('the Material Symbols icon isn\'t an SVG named for it');
   const baked = all.find(([n]) => n.tag === 'IMG' && Math.round(n.rect.width) === 80 && Math.round(n.rect.height) === 40)?.[0];
   if (!baked?.attributes.currentSrc?.startsWith('data:image/png') || !doc.assets[baked.attributes.currentSrc]?.blob) fail('the picture with two masks isn\'t its baked screenshot, with the picture in the assets');
+  // The rest of the line after a box in a paragraph is its own box, where the browser put it: Figma started it back at
+  // the paragraph's left, over the first line (Wikipedia's pronunciation and audio button).
+  const boxed = byId('boxed');
+  const after = boxed?.childNodes.find((c) => c.tag === 'SPAN' && c.styles.whiteSpace === 'nowrap' && /^\) is a/.test(plain(textOf(c))));
+  const next = boxed?.childNodes[boxed.childNodes.indexOf(after) + 1];
+  if (!after || !/^\) is a/.test(plain(textOf(after))) || !(after.rect.x > boxed.rect.x + 100) || ![next, boxed.childNodes[boxed.childNodes.indexOf(after) + 2]].some((n) => n?.nodeType === 3 && Math.abs(n.rect.x - boxed.rect.x) < 1)) fail('the text after a box in a paragraph isn\'t split into the rest of its line, where the browser put it, and the lines after');
   const foreign = byId('foreign');
   if (!foreign || !doc.assets[foreign.attributes.currentSrc]?.blob?.base64Blob) fail("the picture from another site, which won't let the page read it, isn't in the assets");
   if (!(maskedEdge < 64)) fail(`the masked picture's left edge, faded out by its mask, came out ${maskedEdge}/255 opaque: something was drawn over it`);

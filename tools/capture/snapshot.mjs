@@ -190,11 +190,104 @@ export async function snapshot(title = document.title, given = {}) {
       flush();
       if (child.nodeType === Node.ELEMENT_NODE && !SKIP.has(child.tagName.toUpperCase()) && child !== blank) {
         const c = element(child);
-        if (c) node.childNodes.push(lined(c, [...child.getClientRects()].filter((r) => r.width > 0)));
+        if (c) node.childNodes.push(lined(Object.defineProperty(c, 'el', { value: child }), [...child.getClientRects()].filter((r) => r.width > 0)));
       }
     }
     flush();
     if (!node.childNodes.length && !shows(box) && el !== document.documentElement) return null;
+    // A run of text over several lines is one piece, so split it into a piece a line, where the browser broke it.
+    const perLine = (c) => {
+      if (c.nodeType !== 3 || c.lineCount < 2 || !c.dom) return [c];
+      const range = document.createRange();
+      const lines = [];
+      for (const t of c.dom) {
+        for (let i = 0; i < t.length; i++) {
+          range.setStart(t, i);
+          range.setEnd(t, i + 1);
+          const r = [...range.getClientRects()].find((b) => b.width > 0);
+          const line = lines.at(-1);
+          if (r && (!line || r.top > line.top + 2)) lines.push({ top: r.top, text: t.data[i], boxes: [r] });
+          else if (line) {
+            line.text += t.data[i];
+            if (r) line.boxes.push(r);
+          }
+        }
+      }
+      return lines.map(({ top, text, boxes }) => {
+        const [left, right] = [Math.min(...boxes.map((b) => b.left)), Math.max(...boxes.map((b) => b.right))];
+        const bottom = Math.max(...boxes.map((b) => b.bottom));
+        const piece = { nodeType: 3, id: id(), text: text.replace(/\s+$/, '').replace(/^\s+/, ''), rect: rectOf(new DOMRect(left, top, right - left, bottom - top)), lineCount: 1 };
+        return lined(piece, [{ top }]);
+      }).filter((p) => p.text).map((p, i, all) => {
+        // The run's own edges stay, as no-break spaces Figma won't trim: the space after a link ("a linkand").
+        if (i === 0 && /^[\s\u00a0]/.test(c.text)) p.text = `\u00a0${p.text}`;
+        if (i === all.length - 1 && /[\s\u00a0]$/.test(c.text)) p.text += '\u00a0';
+        return p;
+      });
+    };
+    // A box inside a paragraph (Wikipedia's pronunciation, with its dotted underline, and its audio button) becomes a
+    // frame, and Figma starts the text after it back at the paragraph's left, over the first line. So the rest of the
+    // box's line goes in a box of its own, where the browser put it, and the lines after it start at the left as they
+    // should.
+    const boxed = (c) => {
+      const s = getComputedStyle(c);
+      if (s.float !== 'none' || /absolute|fixed/.test(s.position) || s.display === 'none') return false; // out of the line
+      return s.display !== 'inline' || /^(IMG|SVG|CANVAS|VIDEO|INPUT|SELECT|TEXTAREA|BUTTON|IFRAME)$/i.test(c.tagName) || ['borderTopWidth', 'borderBottomWidth', 'borderLeftWidth', 'paddingLeft'].some((k) => parseFloat(s[k]) > 0) || s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none';
+    };
+    // Itself a box, or an inline element holding one (Wikipedia's pronunciation is three spans down).
+    const boxy = (c) => c?.nodeType === 1 && (boxed(c) || (getComputedStyle(c).display === 'inline' && [...c.querySelectorAll('*')].some(boxed)));
+    if (/^(block|list-item|flow-root|table-cell|inline|inline-block)$/.test(cs.display) && node.childNodes.some((c) => boxy(c.el)) && node.childNodes.some((c) => c.nodeType === 3 || !boxy(c.el))) {
+      const union = (rects) => {
+        const [x, y] = [Math.min(...rects.map((r) => r.x)), Math.min(...rects.map((r) => r.y))];
+        return { x, y, width: Math.max(...rects.map((r) => r.x + r.width)) - x, height: Math.max(...rects.map((r) => r.y + r.height)) - y };
+      };
+      // A text run's part on the line, and the rest.
+      const split = (c) => {
+        const pieces = perLine(c);
+        if (pieces.length < 2) return [c, null];
+        const at = c.text.indexOf(pieces[0].text) + pieces[0].text.length;
+        const rest = { ...pieces[1], text: c.text.slice(at).replace(/^[ \t\n]+/, ''), rect: union(pieces.slice(1).map((p) => p.rect)), lineCount: pieces.length - 1 };
+        return [pieces[0], lined(rest, pieces.slice(1).map((p) => ({ top: p.lines[0] })))];
+      };
+      const out = [];
+      let group = null;
+      let mid = null; // the middle of the box's line, in the window
+      const close = () => {
+        // Nothing to show (the space between two boxes) needs no box.
+        if (!group?.some((g) => g.nodeType !== 3 || /[^ \t\n\u00a0]/.test(g.text))) return void (group = null);
+        // The paragraph's text styles, which its text would have taken from it, on a box the height of its lines.
+        const inherited = Object.fromEntries(Object.entries(styles).filter(([k]) => /^(font|color$|lineHeight|letterSpacing|wordSpacing|textTransform|textShadow|direction)/.test(k)));
+        const rect = union(group.map((g) => g.rect));
+        const lh = parseFloat(cs.lineHeight);
+        if (lh > rect.height) Object.assign(rect, { y: rect.y - (lh - rect.height) / 2, height: lh });
+        out.push(Object.defineProperty({ nodeType: 1, id: id(), tag: 'SPAN', attributes: {}, styles: { ...inherited, display: 'inline-block', whiteSpace: 'nowrap' }, rect, childNodes: group }, 'ends', { value: true }));
+        group = null;
+      };
+      for (const c of node.childNodes) {
+        if (boxy(c.el)) {
+          close();
+          out.push(c);
+          const r = c.el.getBoundingClientRect();
+          [mid, group] = [r.top + r.height / 2, []];
+          continue;
+        }
+        if (!group || !c.lines || c.lines[0] > mid) {
+          close();
+          out.push(c);
+          continue;
+        }
+        if (c.lines[1] <= mid) {
+          group.push(c);
+          continue;
+        }
+        const [head, rest] = c.nodeType === 3 ? split(c) : [null, c]; // an element over two lines stays whole
+        if (head) group.push(head);
+        close();
+        if (rest) out.push(rest);
+      }
+      close();
+      node.childNodes = out;
+    }
     // Figma can't flow text round a float. On a page with floats, break each line of a paragraph where the browser did,
     // so a line beside a float keeps its words (Wikipedia's text ran under its pictures, or a line's last word wrapped
     // onto the next line's text). A paragraph wholly beside a float also takes the width its lines use, with a little
@@ -210,39 +303,14 @@ export async function snapshot(title = document.title, given = {}) {
         styles.width = `${width}px`;
         node.rect.width = width;
       }
-      // A run of text over several lines is one piece, so split it into a piece a line, where the browser broke it.
-      const perLine = (c) => {
-        if (c.nodeType !== 3 || c.lineCount < 2 || !c.dom) return [c];
-        const range = document.createRange();
-        const lines = [];
-        for (const t of c.dom) {
-          for (let i = 0; i < t.length; i++) {
-            range.setStart(t, i);
-            range.setEnd(t, i + 1);
-            const r = [...range.getClientRects()].find((b) => b.width > 0);
-            const line = lines.at(-1);
-            if (r && (!line || r.top > line.top + 2)) lines.push({ top: r.top, text: t.data[i], boxes: [r] });
-            else if (line) {
-              line.text += t.data[i];
-              if (r) line.boxes.push(r);
-            }
-          }
-        }
-        return lines.map(({ top, text, boxes }) => {
-          const [left, right] = [Math.min(...boxes.map((b) => b.left)), Math.max(...boxes.map((b) => b.right))];
-          const bottom = Math.max(...boxes.map((b) => b.bottom));
-          const piece = { nodeType: 3, id: id(), text: text.replace(/\s+$/, '').replace(/^\s+/, ''), rect: rectOf(new DOMRect(left, top, right - left, bottom - top)), lineCount: 1 };
-          return lined(piece, [{ top }]);
-        }).filter((p) => p.text);
-      };
       node.childNodes = node.childNodes.flatMap(perLine);
       // A piece starts a line when its first line is below the last line so far: a piece that wraps reports one tall box,
       // which made the piece continuing its second line look like a new one.
       const starts = [];
       let last = null;
-      for (const c of node.childNodes) {
+      for (const [i, c] of node.childNodes.entries()) {
         if (!c.lines) continue;
-        if (last !== null && c.lines[0] > last + 2) starts.push(c);
+        if (last !== null && c.lines[0] > last + 2 && !node.childNodes[i - 1]?.ends) starts.push(c); // the rest of a box's line ends its line itself
         last = last === null ? c.lines[1] : Math.max(last, c.lines[1]);
       }
       // A line drops the space it starts with, which a no-break space (above) wouldn't, so take it off.
