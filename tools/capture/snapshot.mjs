@@ -49,6 +49,7 @@ export async function snapshot(title = document.title, given = {}) {
   const id = () => `h2d-node-${next++}`;
   const assets = {};
   const unfetched = [];
+  let components = 0;
   const fonts = {};
   const pending = [];
   const ctx = document.createElement('canvas').getContext('2d');
@@ -159,6 +160,17 @@ export async function snapshot(title = document.title, given = {}) {
     const node = { nodeType: 1, id: id(), tag, attributes, styles, rect: rectOf(box), childNodes: [] };
     const name = el instanceof HTMLElement || el instanceof SVGElement ? muiName(el) : null;
     if (name) node.owningReactComponent = name;
+    // A design-system component, as Figma's own capture reads it: Figma swaps the layer for an instance of that library
+    // component on paste. data-figma-variant-props is JSON, e.g. {"Status":"In progress"}.
+    const assetKey = el.getAttribute('data-figma-asset-key');
+    if (assetKey) {
+      let variantProps;
+      try {
+        variantProps = JSON.parse(el.getAttribute('data-figma-variant-props'));
+      } catch {}
+      node.figmaComponentMetadata = { assetKey, ...(variantProps && { variantProps }) };
+      components++;
+    }
     if (tag === 'SVG') {
       if (!shows(box)) return null;
       node.content = svg(el);
@@ -343,13 +355,16 @@ export async function snapshot(title = document.title, given = {}) {
     const doc = { documentTitle: title, root, documentRect: whole, viewportRect: view, devicePixelRatio, version: 2, assets, fonts };
     Object.defineProperty(doc, 'count', { value: next }); // elements and text runs, for the extension's message
     Object.defineProperty(doc, 'unfetched', { value: unfetched });
+    Object.defineProperty(doc, 'components', { value: components });
     return doc;
   } finally {
     blank.remove();
   }
 }
 
-// The clipboard HTML Figma's capture writes: its metadata, then the snapshot, each base64 in a comment.
+// The clipboard HTML Figma's capture writes: its metadata, then the snapshot, each base64 in a comment. Figma swaps tagged
+// components for library instances only for the sources its remote config lists, which is Figma Make's own ("make-local",
+// checked 13 Nov 2026), so a page with tags says it's that.
 export const snapshotHtml = (doc) =>
-  `<meta charset="utf-8"><span data-metadata="<!--(figmeta)${base64(JSON.stringify({ dataType: 'h2d', source: 'mcp', capturedAtIso: new Date().toISOString() }))}(/figmeta)-->"></span>` +
+  `<meta charset="utf-8"><span data-metadata="<!--(figmeta)${base64(JSON.stringify({ dataType: 'h2d', source: doc.components ? 'make-local' : 'mcp', capturedAtIso: new Date().toISOString() }))}(/figmeta)-->"></span>` +
   `<span data-h2d="<!--(figh2d)${base64(JSON.stringify(doc))}(/figh2d)-->"></span>`;

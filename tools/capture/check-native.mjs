@@ -43,6 +43,7 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
   <p style="font:16px 'Fira Code'">n <= 1 = 2</p>
   <span style="font:24px 'Material Symbols Outlined'">home</span>
   <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Crect width='8' height='4' fill='red'/%3E%3C/svg%3E" style="width:80px;height:40px;mask-image:linear-gradient(to right, transparent, #000), linear-gradient(#000, transparent);mask-composite:intersect">
+  <button id="tagged" data-figma-asset-key="1d78fa5a60e798eef0263e92307d0a5d8c9463f7" data-figma-variant-props='{"Variant":"Outlined","Label":"Save"}'>Save</button>
   <p id="inline">Inline <b>bold</b> <a href="#">link</a> 4.6<span>&nbsp;</span>billion end</p>
   <p id="boxed" style="width:300px">An orrery (<span style="border-bottom:1px dotted">/ˈɒr.ə.ri/</span> <span style="display:inline-block;width:18px;height:14px;background:#36c"></span>) is a mechanical model of the Solar System that shows the planets.</p>
   <div style="width:320px"><div style="float:right;width:120px;height:140px;background:#ccc"></div><p id="beside">Words that wrap beside <a href="#">the float</a> over a few short lines of text, then stop.</p></div>
@@ -232,6 +233,10 @@ function checkSnapshot(html) {
   const after = boxed?.childNodes.find((c) => c.tag === 'SPAN' && c.styles.whiteSpace === 'nowrap' && /^\) is a/.test(plain(textOf(c))));
   const next = boxed?.childNodes[boxed.childNodes.indexOf(after) + 1];
   if (!after || !/^\) is a/.test(plain(textOf(after))) || !(after.rect.x > boxed.rect.x + 100) || ![next, boxed.childNodes[boxed.childNodes.indexOf(after) + 2]].some((n) => n?.nodeType === 3 && Math.abs(n.rect.x - boxed.rect.x) < 1)) fail('the text after a box in a paragraph isn\'t split into the rest of its line, where the browser put it, and the lines after');
+  // A page's design-system tags, which Figma swaps for library instances, only for Figma Make's source.
+  const meta = byId('tagged')?.figmaComponentMetadata;
+  if (meta?.assetKey !== '1d78fa5a60e798eef0263e92307d0a5d8c9463f7' || meta.variantProps?.Variant !== 'Outlined') fail(`the tagged button's component came out ${JSON.stringify(meta)}`);
+  if (decode(field('figmeta')).source !== 'make-local') fail("a page with design-system tags isn't marked as the source Figma links components for");
   const foreign = byId('foreign');
   if (!foreign || !doc.assets[foreign.attributes.currentSrc]?.blob?.base64Blob) fail("the picture from another site, which won't let the page read it, isn't in the assets");
   if (!(maskedEdge < 64)) fail(`the masked picture's left edge, faded out by its mask, came out ${maskedEdge}/255 opaque: something was drawn over it`);
