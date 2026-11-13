@@ -52,9 +52,10 @@ async function pageFonts() {
 let fontNames;
 let missing = [];
 
-// For the worker, which grows the tab's viewport until nothing scrolls, as capture.mjs grows its window.
-export const overflow = () => steps.overflow();
-export const viewport = () => ({ width: innerWidth, height: innerHeight });
+// For the worker, which grows the tab's viewport until no panel scrolls. Only panels: the snapshot takes the page's own
+// scroll as it is, and growing the viewport to a long article (Wikipedia, 43,000px at 2x) ran the browser out of memory.
+export const overflow = () => steps.panelOverflow();
+export const viewport = () => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio });
 
 // Pictures below the fold load once scrolled to (loading="lazy", or a script watching), and the capture takes the whole
 // page, so pass down it once before anything is frozen, then wait for what started loading.
@@ -90,15 +91,15 @@ export async function before() {
   return { masks: steps.markMasks(), scale: devicePixelRatio };
 }
 
-// For a masked picture's screenshots: show it alone, over white or black, and say where it is. Null when it's out of view.
+// For a masked picture's screenshots: show it alone, over white or black, and say where it is on the page. Null when it
+// has no size.
 let alone;
 export function solo([i, background]) {
   alone ??= document.head.appendChild(document.createElement('style'));
   alone.textContent = `html { background: ${background} !important; } body { background: transparent !important; } body * { visibility: hidden !important; } img[data-solo="${i}"] { visibility: visible !important; }`;
-  const img = document.querySelector(`img[data-solo="${i}"]`);
-  img.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); // the screenshot only sees the window
-  const { left, top, width, height } = img.getBoundingClientRect();
-  return left >= 0 && top >= 0 && left + width <= innerWidth && top + height <= innerHeight ? { left, top, width, height } : null;
+  const { left, top, width, height } = document.querySelector(`img[data-solo="${i}"]`).getBoundingClientRect();
+  // Where it is on the page: the worker screenshots just that box, wherever it is.
+  return width && height ? { x: left + scrollX, y: top + scrollY, width, height } : null;
 }
 export const unmask = async ([i, src]) => (alone?.remove(), (alone = null), src && (await steps.unmask([`img[data-solo="${i}"]`, src])));
 

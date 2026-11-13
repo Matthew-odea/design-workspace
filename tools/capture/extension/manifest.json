@@ -7,7 +7,8 @@
     "activeTab",
     "scripting",
     "clipboardWrite",
-    "debugger"
+    "debugger",
+    "system.memory"
   ],
   "background": {
     "service_worker": "worker.js"

@@ -17,39 +17,51 @@ const step = (tabId, name, arg) =>
       return result?.ok;
     });
 
-// The grown viewport, through the debugger, which captureVisibleTab can't see past. The page needs a frame to show a
-// change before a screenshot.
-async function shoot(debuggee) {
+// Just the picture's box, wherever it is on the page, at the screen's own resolution: through the debugger, which
+// captureVisibleTab can't see past, and without drawing the rest of a tall page. The page needs a frame to show a change
+// before a screenshot.
+async function shoot(debuggee, { x, y, width, height }, scale) {
   await new Promise((r) => setTimeout(r, 150));
-  const { data } = await chrome.debugger.sendCommand(debuggee, 'Page.captureScreenshot', { format: 'png' });
+  const clip = { x, y, width, height, scale };
+  const { data } = await chrome.debugger.sendCommand(debuggee, 'Page.captureScreenshot', { format: 'png', clip, captureBeyondViewport: true });
   return `data:image/png;base64,${data}`;
 }
 
 // Grow the viewport until no panel scrolls, as capture.mjs grows its window: an app that scrolls a panel, not the
 // page (MUI's dashboard), showed 842px of 1,745. Panels with a fixed height don't grow with it, so stop, and undo the
-// last step, as soon as growing stops helping.
-const MAX_HEIGHT = 65536;
+// last step, as soon as growing stops helping. A real browser draws the whole viewport, which costs memory (a 43,000px
+// one at 2x ran it out), so grow in steps and price each before taking it: drawn at the screen's density if the memory
+// free now covers it, at 1x (a quarter of the cost; the same layout, though a page offering pictures at two resolutions
+// may switch to its 1x ones) if only that fits, and not at all if neither does, with a note saying where it stopped.
+const STEP = 4000;
 async function grow(tabId, debuggee) {
-  const { width, height } = await step(tabId, 'viewport');
-  const size = (h) => chrome.debugger.sendCommand(debuggee, 'Emulation.setDeviceMetricsOverride', { width, height: h, deviceScaleFactor: 0, mobile: false });
+  const { width, height, dpr } = await step(tabId, 'viewport');
+  const cost = (h, scale) => width * scale * h * scale * 4 * 2; // 4 bytes a pixel, drawn twice over
+  let scale = 0; // the screen's own
+  const size = (h) => chrome.debugger.sendCommand(debuggee, 'Emulation.setDeviceMetricsOverride', { width, height: h, deviceScaleFactor: scale, mobile: false });
   let [shown, extra] = [height, await step(tabId, 'overflow')];
-  while (extra > 0 && shown < MAX_HEIGHT) {
-    const next = Math.min(shown + extra, MAX_HEIGHT);
+  while (extra > 0) {
+    const next = shown + Math.min(extra, STEP);
+    const { availableCapacity } = await chrome.system.memory.getInfo();
+    if (cost(next, dpr) > availableCapacity) scale = 1;
+    if (cost(next, 1) > availableCapacity) return `Stopped growing the page at ${shown}px, as the computer was short of memory: a panel below that is cut off.`;
     await size(next);
     await new Promise((r) => setTimeout(r, 300));
     const left = await step(tabId, 'overflow');
     if (left >= extra) {
-      await size(shown);
+      await size(shown); // growing didn't help: a panel with a fixed height
       break;
     }
     [shown, extra] = [next, left];
   }
+  return null;
 }
 
 // A screenshot over white and one over black give the picture with its transparency: a pixel of colour c and opacity a
 // shows as c·a + 255(1 - a) over white and c·a over black. capture.mjs gets this from Playwright's transparent screenshot.
 async function matte([white, black], { left, top, width, height }, scale) {
-  const [x, y, w, h] = [left, top, width, height].map((v) => Math.max(1, Math.round(v * scale)));
+  const [x, y] = [left, top].map((v) => Math.round(v * scale));
+  const [w, h] = [width, height].map((v) => Math.max(1, Math.round(v * scale)));
   const crop = async (url) => {
     const g = new OffscreenCanvas(w, h).getContext('2d');
     g.drawImage(await createImageBitmap(await (await fetch(url)).blob()), -x, -y);
@@ -84,22 +96,23 @@ async function capture(tab) {
   // Chrome shows "started debugging this browser" while it's attached, so only for the capture.
   await chrome.debugger.attach(debuggee, '1.3');
   try {
-    await grow(tab.id, debuggee);
+    const { dpr } = await step(tab.id, 'viewport');
+    const grown = await grow(tab.id, debuggee);
     // The page's own animation loop runs in the page's world; tab.mjs runs in the extension's, so stop it here, after
     // the page has laid itself out at the new size.
     await chrome.scripting.executeScript({ target, world: 'MAIN', func: () => void (window.requestAnimationFrame = () => 0) });
-    const { masks, scale } = await step(tab.id, 'before');
+    const { masks } = await step(tab.id, 'before');
     for (let i = 0; i < masks; i++) {
       const shots = [];
       let at;
       for (const background of ['#fff', '#000']) {
         at = await step(tab.id, 'solo', [i, background]);
-        if (!at) break; // out of view, so not in the capture
-        shots.push(await shoot(debuggee));
+        if (!at) break; // no size, so nothing to show
+        shots.push(await shoot(debuggee, at, dpr));
       }
-      await step(tab.id, 'unmask', [i, at && (await matte(shots, at, scale))]);
+      await step(tab.id, 'unmask', [i, at && (await matte(shots, { left: 0, top: 0, width: at.width, height: at.height }, dpr))]);
     }
-    return await finish(tab, target);
+    return { ...(await finish(tab, target)), grown };
   } finally {
     await chrome.debugger.sendCommand(debuggee, 'Emulation.clearDeviceMetricsOverride').catch(() => {});
     await chrome.debugger.detach(debuggee).catch(() => {});
@@ -121,8 +134,8 @@ const show = (tabId, text, color, title) =>
 chrome.action.onClicked.addListener(async (tab) => {
   await show(tab.id, '…', '#777', 'Capturing…');
   try {
-    const { layers, missing, reverted } = await capture(tab);
-    const notes = [missing.length && `Icons left as words: ${missing.join(', ')}.`, reverted.length && `Left out, as copying them moved the layout: ${reverted.join(', ')}.`].filter(Boolean);
+    const { layers, missing, reverted, grown } = await capture(tab);
+    const notes = [grown, missing.length && `Icons left as words: ${missing.join(', ')}.`, reverted.length && `Left out, as copying them moved the layout: ${reverted.join(', ')}.`].filter(Boolean);
     await show(tab.id, '✓', '#0a7d4f', [`Copied ${layers} elements. Paste into Figma with Cmd+V.`, ...notes, 'Reload the tab before using it again: the capture rewrote it.'].join('\n'));
   } catch (err) {
     await show(tab.id, '!', '#c62828', `Couldn't capture this tab: ${err.message}`);

@@ -18,8 +18,14 @@ export const scrollToTop = (within) => {
 export const overflow = (within) => {
   const root = within ? document.querySelector(within) : document.documentElement;
   if (!root) return 0;
-  let most = within ? 0 : document.documentElement.scrollHeight - innerHeight;
+  return Math.max(within ? 0 : document.documentElement.scrollHeight - innerHeight, panelOverflow(root));
+};
+
+// The most any panel inside `root` scrolls, leaving out the page's own scroll.
+export const panelOverflow = (root = document.documentElement) => {
+  let most = 0;
   for (const el of [root, ...root.querySelectorAll('*')]) {
+    if (el === document.documentElement || el === document.scrollingElement) continue;
     const style = getComputedStyle(el);
     // A closed menu can be a 0px, hidden box that still reports its contents' scrollHeight.
     if (el.clientHeight && style.visibility !== 'hidden' && /auto|scroll/.test(style.overflowY)) most = Math.max(most, el.scrollHeight - el.clientHeight);

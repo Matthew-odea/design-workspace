@@ -85,6 +85,11 @@ export async function snapshot(title = document.title) {
   const page = { width: document.documentElement.scrollWidth, height: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) };
   const shows = (r) => (r.width > 0 || r.height > 0) && r.right >= 0 && r.bottom >= 0 && r.left <= page.width && r.top <= page.height;
 
+  // The top of a piece's first and last line, kept off the snapshot, for breaking lines where the browser did.
+  const lined = (node, boxes) => {
+    if (boxes.length) Object.defineProperty(node, 'lines', { value: [boxes[0].top, boxes.at(-1).top] });
+    return node;
+  };
   let floats;
   const hasFloat = () => (floats ??= [...document.querySelectorAll('body *')].some((e) => getComputedStyle(e).float !== 'none'));
 
@@ -93,14 +98,15 @@ export async function snapshot(title = document.title) {
     range.setStart(nodes[0], 0);
     range.setEnd(nodes.at(-1), nodes.at(-1).length);
     if (!shows(range.getBoundingClientRect())) return null;
-    const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top + r.height / 2)));
+    const boxes = [...range.getClientRects()].filter((r) => r.width > 0);
+    const lines = new Set(boxes.map((r) => Math.round(r.top + r.height / 2)));
     font(cs);
     let value = nodes.map((n) => n.data).join('');
     // Figma trims a text's edge spaces, which the page draws between inline pieces ("text-5xl text-white" lost its
     // gaps). A no-break space survives, and at the end of a line it draws nothing; centred text keeps its own.
     const keeps = /^pre|break-spaces/.test(cs.whiteSpace); // otherwise a run of spaces and newlines draws as one space
     if (/^(start|left|justify)$/.test(cs.textAlign)) value = value.replace(keeps ? /^ +| +$/g : /^\s+|\s+$/g, (m) => '\u00a0'.repeat(keeps ? m.length : 1));
-    return { nodeType: 3, id: id(), text: value, rect: rectOf(range.getBoundingClientRect()), lineCount: Math.max(1, lines.size) };
+    return lined({ nodeType: 3, id: id(), text: value, rect: rectOf(range.getBoundingClientRect()), lineCount: Math.max(1, lines.size) }, boxes);
   };
 
   const svg = (el) => {
@@ -176,33 +182,42 @@ export async function snapshot(title = document.title) {
       flush();
       if (child.nodeType === Node.ELEMENT_NODE && !SKIP.has(child.tagName.toUpperCase()) && child !== blank) {
         const c = element(child);
-        if (c) node.childNodes.push(c);
+        if (c) node.childNodes.push(lined(c, [...child.getClientRects()].filter((r) => r.width > 0)));
       }
     }
     flush();
     if (!node.childNodes.length && !shows(box) && el !== document.documentElement) return null;
-    // Figma can't flow text round a float, so a block whose lines all stop short of its edge (Wikipedia's paragraphs
-    // beside the infobox) takes the width its lines use, or its text runs under the float.
+    // Figma can't flow text round a float. On a page with floats, break each line of a paragraph where the browser did,
+    // so a line beside a float keeps its words (Wikipedia's text ran under its pictures, or a line's last word wrapped
+    // onto the next line's text). A paragraph wholly beside a float also takes the width its lines use, with a little
+    // room over, as Figma's text measures a hair wider.
     const runsOnly = [...el.children].every((c) => /^(inline|none|contents)/.test(getComputedStyle(c).display));
-    if (!/^inline/.test(cs.display) && runsOnly && /^(start|left|justify)$/.test(cs.textAlign) && [...el.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && c.data.trim())) {
+    if (!/^inline/.test(cs.display) && runsOnly && /^(start|left|justify)$/.test(cs.textAlign) && hasFloat() && [...el.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && c.data.trim())) {
       const range = document.createRange();
       range.selectNodeContents(el);
       const right = Math.max(...[...range.getClientRects()].map((r) => r.right));
       const inner = box.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
-      if (right > box.left && inner - right > 24 && hasFloat()) {
-        // A little room over: Figma's text measures a hair wider, and a line that filled the width wrapped its last
-        // word onto the next line's text.
+      if (right > box.left && inner - right > 24) {
         const width = Math.min(box.width, right - box.left + Math.max(8, (right - box.left) * 0.05) + parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth));
         styles.width = `${width}px`;
         node.rect.width = width;
-        // The room over would let a short word move up a line, so break each line where the browser did.
-        const lines = [];
-        let top = -Infinity;
-        for (const c of node.childNodes) {
-          if (c.rect.y > top + c.rect.height / 2 && top > -Infinity) lines.push(c);
-          top = Math.max(top, c.rect.y);
-        }
-        for (const c of lines) node.childNodes.splice(node.childNodes.indexOf(c), 0, { nodeType: 1, id: id(), tag: 'BR', attributes: {}, styles: {}, rect: { ...c.rect, width: 0 }, childNodes: [] });
+      }
+      // A piece starts a line when its first line is below the last line so far: a piece that wraps reports one tall box,
+      // which made the piece continuing its second line look like a new one.
+      const starts = [];
+      let last = null;
+      for (const c of node.childNodes) {
+        if (!c.lines) continue;
+        if (last !== null && c.lines[0] > last + 2) starts.push(c);
+        last = last === null ? c.lines[1] : Math.max(last, c.lines[1]);
+      }
+      // A line drops the space it starts with, which a no-break space (above) wouldn't, so take it off.
+      const lead = (n) => (n.nodeType === 3 ? n : n.childNodes?.find((k) => k.nodeType === 3 || k.childNodes?.length));
+      for (const c of starts) {
+        let t = c;
+        while (t && t.nodeType !== 3) t = lead(t);
+        if (t?.text.startsWith('\u00a0')) t.text = t.text.slice(1);
+        node.childNodes.splice(node.childNodes.indexOf(c), 0, { nodeType: 1, id: id(), tag: 'BR', attributes: {}, styles: {}, rect: { ...c.rect, width: 0 }, childNodes: [] });
       }
     }
     // A box that runs past the window's bottom (a page-length background, the body) stops at it, as Figma would grow
