@@ -8,7 +8,8 @@
     "scripting",
     "clipboardWrite",
     "debugger",
-    "system.memory"
+    "system.memory",
+    "storage"
   ],
   "background": {
     "service_worker": "worker.js"

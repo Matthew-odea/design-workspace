@@ -74,8 +74,12 @@ async function loadLazy() {
   })));
 }
 
-export async function before() {
+// A capture rewrites the page, so a second one would copy the rewritten page.
+export function fresh() {
   if (document.documentElement.dataset.captured !== undefined) throw new Error('This tab was captured already. Reload it to capture it again.');
+}
+
+export async function before() {
   document.documentElement.dataset.captured = '';
   await loadLazy();
   steps.scrollToTop();
@@ -88,7 +92,7 @@ export async function before() {
   missing = steps.placeIcons(iconGlyphs(wanted, iconFonts, files));
   steps.bakeDashes();
   await steps.bakeImageFilters();
-  return { masks: steps.markMasks(), scale: devicePixelRatio };
+  return { masks: steps.markMasks() };
 }
 
 // A picture of the window, laid over it while the capture scrolls down the page, grows it and rewrites it, so the view
@@ -119,10 +123,13 @@ export async function coverUp(jpeg) {
   cover = document.createElement('div');
   cover.style.cssText = `all: initial; position: fixed; inset: 0 auto auto 0; z-index: 2147483647; width: ${innerWidth}px; height: ${innerHeight}px; overflow: hidden; cursor: progress;`;
   cover.append(canvas, pill('Capturing this page for Figma…'));
+  cover.addEventListener('click', () => cover?.remove()); // a way out, should the worker never come back to lift it
   onTop(cover);
 }
 // Back where the reader was, once the worker has put the viewport back. The page stays rewritten under it.
 export function uncover() {
+  alone?.remove(); // a failure part way through the masked pictures leaves the page hidden
+  alone = null;
   if (!was) return;
   const [x, y, panels] = was;
   for (const [el, left, top] of panels) el.scrollTo({ left, top, behavior: 'instant' });
@@ -130,10 +137,12 @@ export function uncover() {
   cover?.remove();
   [cover, was] = [null, null];
 }
-// What happened, over the page for a few seconds: the toolbar badge is easy to miss.
+// What happened, over the page for a few seconds or until clicked: the toolbar badge is easy to miss.
 export function notice(text) {
   const el = onTop(pill(text));
-  setTimeout(() => el.remove(), 6000);
+  el.style.cursor = 'pointer';
+  el.addEventListener('click', () => el.remove());
+  setTimeout(() => el.remove(), 10000);
 }
 
 // For a masked picture's screenshots: show it alone, over white or black, and say where it is on the page. Null when it

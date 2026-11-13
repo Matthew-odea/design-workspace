@@ -2,20 +2,29 @@
 // for Cmd+V in Figma. The steps run in the tab (capture.js, built from tab.mjs); the worker takes the screenshots that
 // only it can, for pictures with masks.
 
-// One of tab.mjs's steps, in the tab. An error there comes back as this step's error.
-const step = (tabId, name, arg) =>
-  chrome.scripting
+// A call that takes longer than this fails, rather than leaving the page covered and the debugger attached: a tab sent
+// to the background draws no frames, so a screenshot of it can wait for ever.
+const TIMED_OUT = 'timed out';
+const limit = (promise, seconds) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error(TIMED_OUT)), seconds * 1000))]);
+
+// One of tab.mjs's steps, in the tab. An error there comes back as this step's error. No result at all means the
+// page it ran in is gone.
+const GONE = 'gone';
+const step = (tabId, name, arg, seconds = 180) =>
+  limit(chrome.scripting
     .executeScript({ target: { tabId }, args: [name, arg ?? null], func: async (name, arg) => {
       try {
         return { ok: await __capture[name](arg) };
       } catch (err) {
-        return { error: err.message };
+        return { error: String(err?.message ?? err) };
       }
     } })
-    .then(([{ result }]) => {
-      if (result?.error) throw new Error(result.error);
-      return result?.ok;
-    });
+    .then((frames) => {
+      const result = frames?.[0]?.result;
+      if (!result) throw new Error(GONE);
+      if ('error' in result) throw new Error(result.error);
+      return result.ok;
+    }), seconds);
 
 // Just the picture's box, wherever it is on the page, at the screen's own resolution: through the debugger, which
 // captureVisibleTab can't see past, and without drawing the rest of a tall page. The page needs a frame to show a change
@@ -23,7 +32,7 @@ const step = (tabId, name, arg) =>
 async function shoot(debuggee, { x, y, width, height }, scale) {
   await new Promise((r) => setTimeout(r, 150));
   const clip = { x, y, width, height, scale };
-  const { data } = await chrome.debugger.sendCommand(debuggee, 'Page.captureScreenshot', { format: 'png', clip, captureBeyondViewport: true });
+  const { data } = await limit(chrome.debugger.sendCommand(debuggee, 'Page.captureScreenshot', { format: 'png', clip, captureBeyondViewport: true }), 30);
   return `data:image/png;base64,${data}`;
 }
 
@@ -34,11 +43,10 @@ async function shoot(debuggee, { x, y, width, height }, scale) {
 // free now covers it, at 1x (a quarter of the cost; the same layout, though a page offering pictures at two resolutions
 // may switch to its 1x ones) if only that fits, and not at all if neither does, with a note saying where it stopped.
 const STEP = 4000;
-async function grow(tabId, debuggee) {
-  const { width, height, dpr } = await step(tabId, 'viewport');
+async function grow(tabId, debuggee, { width, height, dpr }) {
   const cost = (h, scale) => width * scale * h * scale * 4 * 2; // 4 bytes a pixel, drawn twice over
   let scale = 0; // the screen's own
-  const size = (h) => chrome.debugger.sendCommand(debuggee, 'Emulation.setDeviceMetricsOverride', { width, height: h, deviceScaleFactor: scale, mobile: false });
+  const size = (h) => limit(chrome.debugger.sendCommand(debuggee, 'Emulation.setDeviceMetricsOverride', { width, height: h, deviceScaleFactor: scale, mobile: false }), 30);
   let [shown, extra] = [height, await step(tabId, 'overflow')];
   while (extra > 0) {
     const next = shown + Math.min(extra, STEP);
@@ -86,21 +94,26 @@ async function matte([white, black], { left, top, width, height }, scale) {
 function copy(html) {
   const put = (e) => (e.clipboardData.setData('text/html', html), e.preventDefault());
   document.addEventListener('copy', put, { once: true, capture: true });
-  if (!document.execCommand('copy')) throw new Error("Chrome didn't let the capture onto the clipboard.");
+  if (document.execCommand('copy')) return;
+  document.removeEventListener('copy', put, { capture: true }); // or the reader's next Cmd+C would copy the capture
+  throw new Error("Chrome didn't let the capture onto the clipboard.");
 }
 
 async function capture(tab) {
   const target = { tabId: tab.id };
   const debuggee = { tabId: tab.id };
   await chrome.scripting.executeScript({ target, files: ['capture.js'] });
+  await step(tab.id, 'fresh'); // before anything shows or grows
   // Chrome shows "started debugging this browser" while it's attached, so only for the capture.
   await chrome.debugger.attach(debuggee, '1.3');
   try {
     // A picture of the window over it, so the reader doesn't watch the capture scroll down the page. Only for show.
-    const { data } = await chrome.debugger.sendCommand(debuggee, 'Page.captureScreenshot', { format: 'jpeg', quality: 85 });
-    const covered = await step(tab.id, 'coverUp', data).then(() => true, () => false);
-    const { dpr } = await step(tab.id, 'viewport');
-    const grown = await grow(tab.id, debuggee);
+    const covered = await limit(chrome.debugger.sendCommand(debuggee, 'Page.captureScreenshot', { format: 'jpeg', quality: 85 }), 30)
+      .then(({ data }) => step(tab.id, 'coverUp', data, 30))
+      .then(() => true, () => false);
+    const view = await step(tab.id, 'viewport');
+    const { dpr } = view;
+    const grown = await grow(tab.id, debuggee, view);
     // The page's own animation loop runs in the page's world; tab.mjs runs in the extension's, so stop it here, after
     // the page has laid itself out at the new size.
     await chrome.scripting.executeScript({ target, world: 'MAIN', func: () => void (window.requestAnimationFrame = () => 0) });
@@ -119,7 +132,7 @@ async function capture(tab) {
   } finally {
     await chrome.debugger.sendCommand(debuggee, 'Emulation.clearDeviceMetricsOverride').catch(() => {});
     await new Promise((r) => setTimeout(r, 100)); // the page back at its own size before it scrolls back
-    await step(tab.id, 'uncover').catch(() => {});
+    await step(tab.id, 'uncover', null, 30).catch(() => {});
     await chrome.debugger.detach(debuggee).catch(() => {});
   }
 }
@@ -136,15 +149,66 @@ self.capture = capture; // for check-native.mjs
 const show = (tabId, text, color, title) =>
   Promise.all([chrome.action.setBadgeText({ tabId, text }), chrome.action.setBadgeBackgroundColor({ tabId, color }), chrome.action.setTitle({ tabId, title })]);
 
-chrome.action.onClicked.addListener(async (tab) => {
+// A failure, or news the page couldn't show, opens the toolbar button's pop-up with it. The pop-up is set for this one
+// opening (status.js puts it back), since while a tab has one, a click opens it instead of capturing. Chrome opens it
+// only in the window in front; otherwise the badge's ! waits, and a click on it opens the pop-up.
+async function popUp(tabId, title, text) {
+  await chrome.action.setPopup({ tabId, popup: `status.html?${new URLSearchParams({ tab: tabId, title, text })}` }).catch(() => {});
+  const { windowId } = await chrome.tabs.get(tabId).catch(() => ({}));
+  if (windowId) await chrome.action.openPopup({ windowId }).catch(() => {});
+}
+
+// Chrome's own errors, in words that say what happened and what to do.
+const RELOAD = 'Reload the tab, then try again.';
+function plain(message) {
+  if (/cannot be scripted|Cannot access (a |contents of )|must request permission/i.test(message))
+    return "Chrome doesn't let extensions capture this page. Its own pages, the Chrome Web Store, PDFs and files on your computer can't be captured.";
+  if (/Another debugger is already attached/i.test(message)) return 'DevTools, or another tool, is already inspecting this tab. Close it, then try again.';
+  if (/not attached|Detached while/i.test(message)) return `The capture was cancelled from Chrome's "started debugging this browser" bar. ${RELOAD}`;
+  if (message === GONE || /No tab with id|was removed|No frame/i.test(message)) return 'The tab was closed, or went to another page, during the capture.';
+  if (message === TIMED_OUT) return `The capture stopped responding. Keep the tab in front while it captures. ${RELOAD}`;
+  if (message.includes('captured already')) return message;
+  return `${message || 'Something went wrong.'} ${RELOAD}`;
+}
+
+// Tabs being captured, so a second click waits for the first. Kept for the session too: Chrome can stop the worker
+// mid-capture, and the next one to start says so on that tab.
+const capturing = new Set();
+const stale = chrome.storage.session.get('capturing').then(async ({ capturing: left = [] }) => {
+  for (const tabId of left) {
+    await chrome.scripting.executeScript({ target: { tabId }, func: () => document.querySelectorAll('[data-capture-cover]').forEach((el) => el.remove()) }).catch(() => {});
+    await show(tabId, '!', '#c62828', 'The capture stopped part way.').catch(() => {});
+    await chrome.action.setPopup({ tabId, popup: `status.html?${new URLSearchParams({ tab: tabId, title: "Couldn't capture this page", text: `The capture stopped part way. ${RELOAD}` })}` }).catch(() => {});
+  }
+  await chrome.storage.session.set({ capturing: [] });
+});
+const remember = () => chrome.storage.session.set({ capturing: [...capturing] });
+
+async function run(tab) {
+  await stale;
+  if (capturing.has(tab.id)) return;
+  capturing.add(tab.id);
+  await remember();
   await show(tab.id, '…', '#777', 'Capturing…');
   try {
     const { layers, missing, reverted, grown } = await capture(tab);
-    const notes = [grown, missing.length && `Icons left as words: ${missing.join(', ')}.`, reverted.length && `Left out, as copying them moved the layout: ${reverted.join(', ')}.`].filter(Boolean);
-    await show(tab.id, '✓', '#0a7d4f', [`Copied ${layers} elements. Paste into Figma with Cmd+V.`, ...notes, 'Reload the tab before using it again: the capture rewrote it.'].join('\n'));
-    await step(tab.id, 'notice', ['Copied. Paste into Figma with Cmd+V.', ...notes].join('\n')).catch(() => {});
+    const notes = [
+      grown,
+      missing.length && `Some icons came out as their names, not pictures: ${missing.join(', ')}.`,
+      reverted.length && `A few decorations were left out, as copying them moved the layout: ${reverted.join(', ')}.`,
+    ].filter(Boolean);
+    const text = ['Paste into Figma with Cmd+V.', ...notes, 'The capture changed this tab: reload it before using it again.'].join('\n');
+    await show(tab.id, '✓', '#0a7d4f', `Copied ${layers} elements. ${text}`);
+    await step(tab.id, 'notice', `Copied. ${text}`, 10).catch(() => popUp(tab.id, 'Copied', text));
   } catch (err) {
-    await show(tab.id, '!', '#c62828', `Couldn't capture this tab: ${err.message}`);
-    await step(tab.id, 'notice', `Couldn't capture this page: ${err.message}`).catch(() => {});
+    const text = plain(String(err?.message ?? err));
+    await show(tab.id, '!', '#c62828', `Couldn't capture this page. ${text}`).catch(() => {});
+    await popUp(tab.id, "Couldn't capture this page", text);
+  } finally {
+    capturing.delete(tab.id);
+    await remember();
   }
-});
+}
+self.run = run; // for check-native.mjs
+
+chrome.action.onClicked.addListener(run);
