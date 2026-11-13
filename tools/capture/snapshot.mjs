@@ -106,7 +106,9 @@ export async function snapshot(title = document.title) {
     // gaps). A no-break space survives, and at the end of a line it draws nothing; centred text keeps its own.
     const keeps = /^pre|break-spaces/.test(cs.whiteSpace); // otherwise a run of spaces and newlines draws as one space
     if (/^(start|left|justify)$/.test(cs.textAlign)) value = value.replace(keeps ? /^ +| +$/g : /^\s+|\s+$/g, (m) => '\u00a0'.repeat(keeps ? m.length : 1));
-    return lined({ nodeType: 3, id: id(), text: value, rect: rectOf(range.getBoundingClientRect()), lineCount: Math.max(1, lines.size) }, boxes);
+    const node = lined({ nodeType: 3, id: id(), text: value, rect: rectOf(range.getBoundingClientRect()), lineCount: Math.max(1, lines.size) }, boxes);
+    Object.defineProperty(node, 'dom', { value: nodes }); // for splitting it into lines
+    return node;
   };
 
   const svg = (el) => {
@@ -202,6 +204,32 @@ export async function snapshot(title = document.title) {
         styles.width = `${width}px`;
         node.rect.width = width;
       }
+      // A run of text over several lines is one piece, so split it into a piece a line, where the browser broke it.
+      const perLine = (c) => {
+        if (c.nodeType !== 3 || c.lineCount < 2 || !c.dom) return [c];
+        const range = document.createRange();
+        const lines = [];
+        for (const t of c.dom) {
+          for (let i = 0; i < t.length; i++) {
+            range.setStart(t, i);
+            range.setEnd(t, i + 1);
+            const r = [...range.getClientRects()].find((b) => b.width > 0);
+            const line = lines.at(-1);
+            if (r && (!line || r.top > line.top + 2)) lines.push({ top: r.top, text: t.data[i], boxes: [r] });
+            else if (line) {
+              line.text += t.data[i];
+              if (r) line.boxes.push(r);
+            }
+          }
+        }
+        return lines.map(({ top, text, boxes }) => {
+          const [left, right] = [Math.min(...boxes.map((b) => b.left)), Math.max(...boxes.map((b) => b.right))];
+          const bottom = Math.max(...boxes.map((b) => b.bottom));
+          const piece = { nodeType: 3, id: id(), text: text.replace(/\s+$/, '').replace(/^\s+/, ''), rect: rectOf(new DOMRect(left, top, right - left, bottom - top)), lineCount: 1 };
+          return lined(piece, [{ top }]);
+        }).filter((p) => p.text);
+      };
+      node.childNodes = node.childNodes.flatMap(perLine);
       // A piece starts a line when its first line is below the last line so far: a piece that wraps reports one tall box,
       // which made the piece continuing its second line look like a new one.
       const starts = [];

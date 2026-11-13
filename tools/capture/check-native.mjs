@@ -5,7 +5,9 @@
 // gap, an inside list marker, symbols, a raised menu and a webcam under a dialog, a modal <dialog> and its backdrop
 // over a sticky bar, a border spinner, tabular digits, wrapped text, a ligature,
 // a Material Symbols icon and a picture with two masks. Then it does the same through the extension (extension/), in the
-// Chromium Playwright brings, with a strict CSP on the page.
+// Chromium Playwright brings, with a strict CSP on the page, and checks the page snapshot the extension copies (Figma's
+// own capture format, snapshot.mjs): the page's text, spaces between inline pieces, a paragraph beside a float, SVG
+// brightness, the icon, the masked picture, MUI names and the page's height.
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -40,6 +42,10 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
   <p style="font:16px 'Fira Code'">n <= 1 = 2</p>
   <span style="font:24px 'Material Symbols Outlined'">home</span>
   <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Crect width='8' height='4' fill='red'/%3E%3C/svg%3E" style="width:80px;height:40px;mask-image:linear-gradient(to right, transparent, #000), linear-gradient(#000, transparent);mask-composite:intersect">
+  <p id="inline">Inline <b>bold</b> <a href="#">link</a> 4.6<span>&nbsp;</span>billion end</p>
+  <div style="width:320px"><div style="float:right;width:120px;height:140px;background:#ccc"></div><p id="beside">Words that wrap beside the float, over a few short lines of text, then stop.</p></div>
+  <svg width="20" height="20"><rect id="bright" width="20" height="20" fill="rgb(0, 100, 200)" style="filter:brightness(150%)"/></svg>
+  <div class="MuiChip-root MuiChip-filled" style="display:inline-block">Chip</div>
 </main>
 <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='green'/%3E%3C/svg%3E" style="position:fixed;right:16px;bottom:16px;width:160px;height:120px;z-index:40">
 <div style="position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5)"><div style="margin:200px auto;width:300px;background:#fff">A dialog</div></div>
@@ -50,7 +56,7 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
 writeFileSync(`${dir}/native-check.mjs`, `export const baseUrl = 'file://${dir}/page.html';\nexport default [{ name: 'page', path: '' }];`);
 
 // The page through the extension: built, loaded with access to every site (a click on its button grants the tab alone,
-// and a test can't click), and run by its worker. Returns the payload it copied.
+// and a test can't click), and run by its worker. Returns our finished layers and the snapshot it copied.
 async function throughExtension() {
   execFileSync(process.execPath, [`${here}extension/build.mjs`]);
   cpSync(`${here}extension`, `${dir}/extension`, { recursive: true });
@@ -68,17 +74,20 @@ async function throughExtension() {
     await page.route('https://native-check.test/', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': "connect-src 'self'" }, body: readFileSync(`${dir}/page.html`, 'utf8') }));
     await page.goto('https://native-check.test/', { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
-    const { html } = await worker.evaluate(async () => {
+    const { html, snapshot } = await worker.evaluate(async () => {
       const [tab] = await chrome.tabs.query({ url: 'https://native-check.test/*' });
       return self.capture(tab);
     });
     writeFileSync(`${here}out/native-check/page.extension.html`, html); // beside capture.mjs's, to compare
+    writeFileSync(`${here}out/native-check/page.snapshot.html`, snapshot);
+    copied = snapshot;
     return html;
   } finally {
     await context.close();
   }
 }
 
+let copied; // the snapshot the extension put on the clipboard
 try {
   execFileSync(process.execPath, [`${here}capture.mjs`, '--profile', `${dir}/profile`, `${dir}/native-check.mjs`], { cwd: here, stdio: 'pipe' });
   for (const [how, html] of [['capture.mjs', readFileSync(`${here}out/native-check/page.html`, 'utf8')], ['the extension', await throughExtension()]]) {
@@ -146,6 +155,47 @@ try {
     if (!(new DataView(new Uint8Array(blobs[masked?.image.dataBlob]?.bytes ?? 24).buffer).getUint32(16) >= 80)) fail('the picture with two masks wasn\'t drawn through its masks');
     console.log(`ok (${how}): circles, half circles, select, radios, date, textarea, dashes, rings, marker, symbols, raised menu, webcam under the dialog, modal dialog, spinner, tabular digits, wrapping, blank lines, ligature, icon font and masked picture all drawn`);
   }
+  checkSnapshot(copied);
 } finally {
   rmSync(dir, { recursive: true, force: true });
+}
+
+// The snapshot the extension copies, as Figma's import will read it.
+function checkSnapshot(html) {
+  const fail = (what) => {
+    throw new Error(`the extension's snapshot: ${what}`);
+  };
+  const field = (name) => html.match(new RegExp(`\\(${name}\\)(.*?)\\(/${name}\\)`))?.[1];
+  const decode = (b64) => JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
+  if (decode(field('figmeta') ?? 'e30=').dataType !== 'h2d') fail('its metadata doesn\'t say h2d, so Figma won\'t read it as a page');
+  const doc = decode(field('figh2d') ?? fail('there\'s no snapshot in it'));
+  const all = [];
+  const walk = (n, up = []) => {
+    all.push([n, up]);
+    for (const c of n.childNodes ?? []) walk(c, [...up, n]);
+  };
+  walk(doc.root);
+  const plain = (t) => t.replace(/\u00a0/g, ' ');
+  const textOf = (n) => (n.nodeType === 3 ? n.text : (n.childNodes ?? []).map(textOf).join(''));
+  const byId = (attr) => all.find(([n]) => n.attributes?.id === attr)?.[0];
+  if (doc.version !== 2 || doc.root.tag !== 'HTML') fail('it isn\'t a version 2 snapshot of the page');
+  if (doc.root.rect.height !== doc.documentRect.height || doc.root.styles.height !== `${doc.documentRect.height}px`) fail('the page isn\'t its whole height, clipped');
+  if (all.some(([n]) => n.rect && n.rect.y + n.rect.height > doc.documentRect.height + 1)) fail('a box runs past the bottom of the page, so Figma would grow the frame');
+  const words = plain(all.filter(([n]) => n.nodeType === 3).map(([n]) => n.text).join(' '));
+  for (const t of ['Raised menu', 'Top bar', 'Inside', 'First para.', 'Second para.', '111', 'A dialog', 'A modal', 'Upper modal', 'Chip']) if (!words.includes(t)) fail(`"${t}" is missing`);
+  const inline = plain(textOf(byId('inline') ?? fail('the inline paragraph is missing')));
+  if (inline !== 'Inline bold link 4.6 billion end') fail(`the inline pieces came out "${inline}", without their spaces`);
+  const beside = byId('beside');
+  if (!beside || !(parseFloat(beside.styles.width) < 300)) fail(`the paragraph beside the float is ${beside?.styles.width} wide, so Figma runs it under the float`);
+  const breaks = beside.childNodes.filter((c) => c.tag === 'BR').length;
+  if (breaks < 2) fail(`the paragraph beside the float has ${breaks} line breaks, not one per line after the first`);
+  if (beside.childNodes.some((c, i) => beside.childNodes[i - 1]?.tag === 'BR' && c.nodeType === 3 && /^\u00a0/.test(c.text))) fail('a line beside the float starts with a space');
+  const bright = all.find(([n]) => n.content?.includes('id="bright"'))?.[0]?.content ?? '';
+  if (!/fill="rgba\(0, 150, 255, 1\)"/.test(bright) || /filter=/.test(bright)) fail('the SVG\'s brightness filter wasn\'t put into its fill');
+  if (!all.some(([n]) => n.owningReactComponent === 'Icon / home' && (n.content?.startsWith('<svg') || n.childNodes?.some((c) => c.content?.startsWith('<svg'))))) fail('the Material Symbols icon isn\'t an SVG named for it');
+  const baked = all.find(([n]) => n.tag === 'IMG' && Math.round(n.rect.width) === 80 && Math.round(n.rect.height) === 40)?.[0];
+  if (!baked?.attributes.currentSrc?.startsWith('data:image/png') || !doc.assets[baked.attributes.currentSrc]?.blob) fail('the picture with two masks isn\'t its baked screenshot, with the picture in the assets');
+  if (!all.some(([n]) => n.owningReactComponent === 'Chip / filled')) fail('the MUI chip isn\'t named "Chip / filled"');
+  if (!doc.fonts.inter?.usages.length) fail('Inter isn\'t among its fonts');
+  console.log('ok (the extension\'s snapshot): whole page, text, inline spaces, text beside a float, SVG brightness, icon, masked picture, MUI names and fonts');
 }
