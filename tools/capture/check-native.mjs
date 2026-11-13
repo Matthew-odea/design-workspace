@@ -87,7 +87,7 @@ async function throughExtension() {
     await page.evaluate(() => document.fonts.ready);
     const { html, snapshot, covered } = await worker.evaluate(async () => {
       const [tab] = await chrome.tabs.query({ url: 'http://127.0.0.1/*' });
-      return self.capture(tab);
+      return self.capture(tab, { layers: true });
     });
     if (!covered) throw new Error('the extension: no picture of the window covered the page while it captured');
     writeFileSync(`${here}out/native-check/page.extension.html`, html); // beside capture.mjs's, to compare

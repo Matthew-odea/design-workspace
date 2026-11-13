@@ -1,0 +1,70 @@
+# Chrome Web Store listing
+
+What to paste into the Web Store's developer dashboard for each field. The privacy policy is `privacy.md`, which needs
+to be hosted at a public URL first; the dashboard asks for the link.
+
+## Name
+
+Capture to Figma
+
+Figma is Figma, Inc.'s trademark. The Web Store allows a name that says what the extension works with, as long as the
+listing doesn't suggest it's Figma's own; the description's last line says so.
+
+## Short description (132 characters at most)
+
+Copies the whole page as editable Figma layers. Click the button, then paste into Figma with Cmd+V.
+
+## Description
+
+Capture to Figma copies the page you're on as editable layers: frames, text you can edit, pictures and icons, named
+after the page's own components where it can tell (MUI's buttons come out as "Button / contained").
+
+1. Open the page you want and click the Capture to Figma button.
+2. Wait for the tick on the button, or "Copied" on the page.
+3. Switch to Figma, in the browser or the desktop app, and press Cmd+V (Ctrl+V on Windows).
+
+It takes the whole page, not just the part on screen, including panels that scroll inside the page. Your view of the
+page stays where it was while it works.
+
+While it captures, Chrome shows "Capture to Figma started debugging this browser". The extension uses Chrome's
+debugger to take the screenshots and sizes it needs, and only while it captures.
+
+The page is changed to capture it, so reload the tab before you use it again.
+
+Nothing is sent anywhere: the copy goes to your clipboard and nowhere else.
+
+Not made by, or affiliated with, Figma, Inc.
+
+## Category
+
+Tools (or Developer Tools)
+
+## Single purpose
+
+Copy the current page to the clipboard as editable Figma layers.
+
+## Permission justifications
+
+- **activeTab:** reads the tab you clicked the button on, and only that tab, to capture it.
+- **scripting:** runs the capture's code in that tab, to read its layout, text, styles and pictures.
+- **debugger:** Chrome's debugger is the only way an extension can (1) enlarge the page's viewport so a panel that scrolls
+  inside the page shows in full, (2) screenshot a picture drawn with a mask, which can't be copied any other way,
+  (3) read a picture from another site that won't let the page read it, from the browser's own cache, and (4) take a
+  picture of the window to show over the page while it captures, so the view doesn't jump. It's attached only during
+  a capture and detached straight after.
+- **clipboardWrite:** puts the captured layers on the clipboard, for pasting into Figma.
+- **system.memory:** checks free memory before enlarging the viewport, so a long page can't run the computer out of
+  memory; it stops early and says so instead.
+- **storage:** remembers, for the browser session only, which tabs are mid-capture, so if Chrome stops the extension
+  part way it can say so on that tab.
+
+## Data use (the dashboard's privacy practices form)
+
+- Collects: website content, read from the tab you choose, to make the copy. It goes to your clipboard only.
+- Sold, transferred or used for anything else: no.
+- Remote code: none. Every script ships in the package.
+
+## Screenshots (1280x800)
+
+Still to take: the button on a page with "Copied. Paste into Figma with Cmd+V." showing, and the same page pasted in
+Figma with its layers panel open.

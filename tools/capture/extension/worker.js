@@ -99,7 +99,8 @@ function copy(html) {
   throw new Error("Chrome didn't let the capture onto the clipboard.");
 }
 
-async function capture(tab) {
+// layers: also our finished layers, which only check-native.mjs reads.
+async function capture(tab, { layers = false } = {}) {
   const target = { tabId: tab.id };
   const debuggee = { tabId: tab.id };
   await chrome.scripting.executeScript({ target, files: ['capture.js'] });
@@ -130,7 +131,7 @@ async function capture(tab) {
     }
     const others = await step(tab.id, 'otherSites');
     if (others.length) await step(tab.id, 'give', await cached(debuggee, others));
-    return { ...(await finish(tab, target)), grown, covered };
+    return { ...(await finish(tab, target, layers)), grown, covered };
   } finally {
     await chrome.debugger.sendCommand(debuggee, 'Emulation.clearDeviceMetricsOverride').catch(() => {});
     await new Promise((r) => setTimeout(r, 100)); // the page back at its own size before it scrolls back
@@ -167,8 +168,8 @@ async function cached(debuggee, urls) {
   return blobs;
 }
 
-async function finish(tab, target) {
-  const result = await step(tab.id, 'after', tab.title || new URL(tab.url).host);
+async function finish(tab, target, layers) {
+  const result = await step(tab.id, 'after', [tab.title || new URL(tab.url).host, layers]);
   // The clipboard gets the snapshot, which both Figma apps take from Chrome; result.html, our finished layers, is for
   // check-native.mjs, since Figma's desktop app drops those from a Chrome copy.
   await chrome.scripting.executeScript({ target, args: [result.snapshot], func: copy });
