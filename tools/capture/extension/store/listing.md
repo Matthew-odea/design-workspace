@@ -57,6 +57,9 @@ Copy the current page to the clipboard as editable Figma layers.
   memory; it stops early and says so instead.
 - **storage:** keeps the component list of a Figma library the reader chose in the options, and remembers, for the
   browser session only, which tabs are mid-capture, so if Chrome stops the extension part way it can say so on that tab.
+- **www.figma.com:** finds, in the reader's own signed-in Figma, the library whose components match the page's
+  (MUI, Ant Design, Bootstrap, Mantine, shadcn/ui, Chakra), so they paste as that library's components. It sends only
+  component names ("Button").
 - **api.figma.com (optional, asked for in the options):** reads the component names and properties of a Figma library
   the reader links to, with their own access token, so MUI components paste as that library's components.
 

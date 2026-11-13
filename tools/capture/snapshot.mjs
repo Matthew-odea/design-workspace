@@ -42,10 +42,33 @@ const base64 = (text) => {
 // table (extension/library.mjs): a value for each variant property where the element's classes or data attributes name
 // one ("outlined", "sizeSmall", "sm" for Small), its state, its text and which of its parts (a start icon) it has. Only
 // values the library offers, as Figma drops an instance whose variant doesn't exist. Null for anything else.
+// Only a component whose whole content the instance can carry swaps: one that holds no other component (icons and MUI's
+// ripple aside: a Stack or an AppBar would lose everything in it), no picture (an avatar's photo), at most one line of
+// text, and isn't inline (a link in a paragraph would break the paragraph's flow).
+const DECORATION = /Icon$|^Icon|^TouchRipple$|Ripple$/;
+const leaf = (el) => {
+  if (getComputedStyle(el).display === 'inline') return false;
+  if (el.querySelector('img, picture, video, canvas, iframe')) return false;
+  for (const inner of el.querySelectorAll('*')) {
+    const name = recognise(inner)?.name;
+    if (name && !DECORATION.test(name)) return false;
+  }
+  // Lines from the text alone: an icon sits a little above or below it.
+  const range = document.createRange();
+  const boxes = [];
+  for (const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); walk.nextNode(); ) {
+    if (!walk.currentNode.data.trim()) continue;
+    range.selectNodeContents(walk.currentNode);
+    boxes.push(...[...range.getClientRects()].filter((r) => r.width && r.height));
+  }
+  boxes.sort((a, b) => a.top - b.top);
+  return boxes.every((b, i) => !i || b.top - boxes[i - 1].top < boxes[i - 1].height / 2);
+};
+
 export function fromLibrary(el, library) {
   const found = recognise(el);
   const entry = found && library.components[found.name];
-  if (!entry) return null;
+  if (!entry || !leaf(el)) return null;
   const said = new Set(found.words.flatMap(alike));
   const plain = (o) => o.toLowerCase().replace(/\s+/g, '');
   const variantProps = {};
@@ -203,7 +226,10 @@ export async function snapshot(title = document.title, given = {}, library = nul
       node.figmaComponentMetadata = { assetKey, ...(variantProps && { variantProps }) };
       components++;
     } else if (library) {
-      const linked = fromLibrary(el, library);
+      let linked = null;
+      try {
+        linked = fromLibrary(el, library);
+      } catch {} // a library's property the page can't be asked about: the element stays plain layers
       if (linked) (node.figmaComponentMetadata = linked), components++;
     }
     if (tag === 'SVG') {

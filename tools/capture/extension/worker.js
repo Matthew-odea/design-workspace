@@ -2,6 +2,9 @@
 // for Cmd+V in Figma. The steps run in the tab (capture.js, built from tab.mjs); the worker takes the screenshots that
 // only it can, for pictures with masks.
 
+// figma.js (figma.mjs): finding the reader's Figma library. Firefox loads it as a background script before this one.
+if (typeof importScripts === 'function' && typeof __figma === 'undefined') importScripts('figma.js');
+
 // A call that takes longer than this fails, rather than leaving the page covered and the debugger attached: a tab sent
 // to the background draws no frames, so a screenshot of it can wait for ever.
 const TIMED_OUT = 'timed out';
@@ -104,18 +107,27 @@ function copy(html) {
 // is the tab's own screenshot.
 const DEBUGGER = !!chrome.debugger;
 
-// The Figma library the reader chose in the options (options.html), whose components the page's paste as: its table, read
-// from the library by library.mjs. Null for none.
+// The Figma library the page's components paste as: found by itself in the reader's signed-in Figma, among the libraries
+// they can use, as the one with most of the page's components (figma.mjs); failing that, the one linked in the options
+// (options.html, library.mjs). Null for none. What's read of each component set is kept, so a set is read once a version.
 const chosenLibrary = () => chrome.storage.local.get('library').then(({ library }) => library ?? null, () => null);
+async function findLibrary(tabId) {
+  const names = await step(tabId, 'componentNames').catch(() => []);
+  if (!names.length) return null;
+  const { figmaSets: cache = {} } = await chrome.storage.local.get('figmaSets').catch(() => ({}));
+  const found = await limit(__figma.findLibrary(names, { cache }), 60).catch(() => null);
+  await chrome.storage.local.set({ figmaSets: cache }).catch(() => {});
+  return found ?? (await chosenLibrary());
+}
 
 // layers: also our finished layers, which only check-native.mjs reads. library: a library's table, in place of the one
 // chosen in the options.
 async function capture(tab, { layers = false, library } = {}) {
-  library ??= await chosenLibrary();
   const target = { tabId: tab.id };
   const debuggee = { tabId: tab.id };
   await chrome.scripting.executeScript({ target, files: ['capture.js'] });
   await step(tab.id, 'fresh'); // before anything shows or grows
+  const linking = library ? Promise.resolve(library) : findLibrary(tab.id); // meanwhile
   // Chrome shows "started debugging this browser" while it's attached, so only for the capture.
   if (DEBUGGER) await chrome.debugger.attach(debuggee, '1.3');
   const notes = [];
@@ -146,6 +158,7 @@ async function capture(tab, { layers = false, library } = {}) {
     }
     const others = DEBUGGER ? await step(tab.id, 'otherSites') : [];
     if (others.length) await step(tab.id, 'give', await cached(debuggee, others));
+    library = await linking;
     return { ...(await finish(tab, target, layers, library)), notes: notes.filter(Boolean), covered, library: library?.name };
   } finally {
     if (DEBUGGER) {

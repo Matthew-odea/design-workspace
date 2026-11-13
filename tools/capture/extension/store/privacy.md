@@ -12,7 +12,13 @@ until you click.
 **Where it goes.** Only to your clipboard. The extension has no server and sends nothing to its developer or anyone else.
 It has no analytics and no tracking.
 
-**Your Figma library, if you choose one.** In the options you can give it a link to a Figma library file and a Figma
+**Your Figma libraries.** When the page has components from a UI library it recognises (MUI, Ant Design, Bootstrap,
+Mantine, shadcn/ui, Chakra), it asks figma.com, as you, signed in in this browser, which of your Figma libraries has
+components of those names ("Button", "Chip"), and reads those components' variants. It sends Figma those names and
+nothing else from the page, and keeps what it read of each component in the browser's local storage, so it reads it
+once.
+
+**A Figma library you link, if you choose one.** In the options you can give it a link to a Figma library file and a Figma
 access token. It uses the token once, to read that file's component names and properties from Figma's API
 (api.figma.com), and doesn't keep the token. It keeps the list of components in the browser's local storage until you
 choose "Stop using it".

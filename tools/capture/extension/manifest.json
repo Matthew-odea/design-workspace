@@ -33,5 +33,8 @@
   },
   "optional_host_permissions": [
     "https://api.figma.com/*"
+  ],
+  "host_permissions": [
+    "https://www.figma.com/*"
   ]
 }

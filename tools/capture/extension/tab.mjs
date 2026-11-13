@@ -4,6 +4,7 @@
 import { create } from 'fontkit';
 import * as steps from '../page.mjs';
 import { snapshot, snapshotHtml } from '../snapshot.mjs';
+import { recognise } from '../components.mjs';
 import { fontFamily, ICON_FONT, iconGlyphs } from '../fonts.mjs';
 
 // Each font file the page loaded, as capture.mjs reads them off the network: the family each names itself, by file name,
@@ -169,6 +170,9 @@ export async function after([frameName, withLayers, library]) {
   const html = withLayers ? await steps.convert([frameName, true]).then((r) => r.html, () => null) : null;
   return { html, snapshot: snapshotHtml(doc), unfetched: doc.unfetched, components: doc.components, layers: doc.count, missing, reverted: [...new Set(reverted)] };
 }
+
+// The UI-library components on the page ("Button", "Chip"), for the worker to find a Figma library that has them.
+export const componentNames = () => [...new Set([...document.querySelectorAll('*')].map((el) => recognise(el)?.name).filter(Boolean))];
 
 // Pictures from other sites, for the worker to read from the browser's cache and give back for the snapshot: some won't
 // let the page read them (no CORS header). Not tried first: a refused fetch drops the picture from the cache.

@@ -37,13 +37,13 @@ export function recognise(el) {
   if (mui) {
     const prefix = mui.slice(0, -5);
     const states = Object.fromEntries(Object.entries(STATE_CLASS).map(([k, c]) => [k, cls.contains(`Mui-${c}`)]));
-    return { library: 'MUI', name: prefix.slice(3), words: words(el, `${prefix}-`), states: either(states, aria(el)), part: (p) => !!el.querySelector(`.${prefix}-${p}`) };
+    return { library: 'MUI', name: prefix.slice(3), words: words(el, `${prefix}-`), states: either(states, aria(el)), part: (p) => !!el.querySelector(`.${CSS.escape(`${prefix}-${p}`)}`) };
   }
   // Mantine: mantine-Button-root, the variant and size as data-variant and data-size.
   const mantine = [...cls].find((c) => /^mantine-\w+-root$/.test(c));
   if (mantine) {
     const name = mantine.slice(8, -5);
-    return { library: 'Mantine', name, words: data(el), states: aria(el), part: (p) => !!el.querySelector(`.mantine-${name}-${p}, .mantine-${name}-section[data-position="${/start|left/i.test(p) ? 'left' : 'right'}"]`) };
+    return { library: 'Mantine', name, words: data(el), states: aria(el), part: (p) => !!el.querySelector(`.${CSS.escape(`mantine-${name}-${p}`)}, .mantine-${name}-section[data-position="${/start|left/i.test(p) ? 'left' : 'right'}"]`) };
   }
   // Ant Design: ant-btn ant-btn-primary ant-btn-sm (and, from v5, ant-btn-color-primary ant-btn-variant-solid).
   const ant = [...cls].find((c) => /^ant-[a-z]+(-wrapper|-selector|-affix-wrapper|-tab)?$/.test(c) && !/-(icon|text|inner|content|prefix|suffix|input)$/.test(c));

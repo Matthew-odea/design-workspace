@@ -8,12 +8,12 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 
 const here = new URL('.', import.meta.url).pathname;
-const FILES = ['worker.js', 'capture.js', 'status.html', 'status.js', 'options.html', 'options.js', 'library.mjs', 'icons'];
+const FILES = ['worker.js', 'figma.js', 'capture.js', 'status.html', 'status.js', 'options.html', 'options.js', 'library.mjs', 'icons'];
 execFileSync(process.execPath, [`${here}build.mjs`], { stdio: 'inherit' });
 const manifest = JSON.parse(readFileSync(`${here}manifest.json`, 'utf8'));
 const firefox = {
   ...manifest,
-  background: { scripts: ['worker.js'] },
+  background: { scripts: ['figma.js', 'worker.js'] },
   permissions: manifest.permissions.filter((p) => !['debugger', 'system.memory'].includes(p)),
   browser_specific_settings: { gecko: { id: 'capture-to-figma@design-workspace', strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } } },
 };

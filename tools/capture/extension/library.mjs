@@ -5,24 +5,36 @@
 // The file key in a Figma link (figma.com/design/<key>/..., /file/<key>/...).
 export const fileKey = (link) => /figma\.com\/(?:design|file)\/([A-Za-z0-9]+)/.exec(link)?.[1] ?? null;
 
-// From the library's component sets, each { key, name, props } with props its componentPropertyDefinitions: the ones
-// named after an MUI component, keyed by that name. A property's "#id" suffix is dropped, as Figma takes names alone.
-// Text: the set's first text property, which takes the element's text. Parts: boolean properties for an icon, avatar or
-// adornment, which MUI marks with a class of the same name (Start Icon: MuiButton-startIcon).
+// The UI-library name a component set's name gives: "<Button>" or "Button", not "Card / header". Null for none.
+export const componentName = (setName) => /^<?\s*([A-Z][A-Za-z0-9]*)\s*>?$/.exec(setName.trim())?.[1] ?? null;
+
+// One component set's entry, from its properties, each { name, type, options }: variant properties with their options;
+// the first text property, which takes the element's text; and boolean properties for an icon, avatar or adornment,
+// which the UI libraries mark with a class of the same name (Start Icon: MuiButton-startIcon). A property's "#id" suffix
+// is dropped, as Figma takes names alone.
+export function entryFrom(key, props) {
+  const entry = { key, variants: {}, parts: {} };
+  for (const { name: full, type, options } of props) {
+    const prop = full.replace(/#[^#]*$/, '');
+    if (type === 'VARIANT') entry.variants[prop] = options ?? [];
+    else if (type === 'TEXT') entry.text ??= prop;
+    else if (/^BOOL/.test(type) && /icon|avatar|adornment/i.test(prop)) entry.parts[prop] = (prop.match(/[A-Za-z0-9]+/g) ?? []).map((w, i) => (i ? w[0].toUpperCase() + w.slice(1) : w.toLowerCase())).join(''); // "Icon?": icon
+  }
+  return entry;
+}
+
+// Two sets with one name: the one with more variants, the fuller one.
+export const fuller = (a, b) => (!a || Object.keys(b.variants).length > Object.keys(a.variants).length ? b : a);
+
+// From the library's component sets as Figma's REST API gives them, each { key, name, props } with props its
+// componentPropertyDefinitions: the ones with a UI library's component name, keyed by that name.
 export function tableFrom(name, sets) {
   const components = {};
   for (const set of sets) {
-    const mui = /^<?\s*([A-Z][A-Za-z0-9]*)\s*>?$/.exec(set.name.trim())?.[1]; // "<Button>" or "Button", not "Card / header"
-    if (!mui) continue;
-    const entry = { key: set.key, variants: {}, parts: {} };
-    for (const [full, def] of Object.entries(set.props ?? {})) {
-      const prop = full.replace(/#[^#]*$/, '');
-      if (def.type === 'VARIANT') entry.variants[prop] = def.variantOptions ?? [];
-      else if (def.type === 'TEXT') entry.text ??= prop;
-      else if (def.type === 'BOOLEAN' && /icon|avatar|adornment/i.test(prop)) entry.parts[prop] = prop.trim().replace(/\s+(\w)/g, (_, c) => c.toUpperCase()).replace(/^\w/, (c) => c.toLowerCase());
-    }
-    // Two sets with one name: the one with more variants, the fuller one.
-    if (!components[mui] || Object.keys(entry.variants).length > Object.keys(components[mui].variants).length) components[mui] = entry;
+    const ui = componentName(set.name);
+    if (!ui) continue;
+    const props = Object.entries(set.props ?? {}).map(([n, d]) => ({ name: n, type: d.type, options: d.variantOptions }));
+    components[ui] = fuller(components[ui], entryFrom(set.key, props));
   }
   return { name, components };
 }

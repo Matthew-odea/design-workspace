@@ -32,12 +32,12 @@ const api = async (url) => ({
   ok: true,
   status: 200,
   json: async () => (url.includes('component_sets')
-    ? { meta: { component_sets: [{ key: '1d78fa5a60e798eef0263e92307d0a5d8c9463f7', name: '<Button>', node_id: '1:2' }, { key: 'x', name: 'Card / header', node_id: '1:3' }] } }
-    : { name: 'Test library', nodes: { '1:2': { document: { componentPropertyDefinitions: BUTTON } }, '1:3': { document: {} } } }),
+    ? { meta: { component_sets: [{ key: '1d78fa5a60e798eef0263e92307d0a5d8c9463f7', name: '<Button>', node_id: '1:2' }, { key: 'x', name: 'Card / header', node_id: '1:3' }, { key: 'stack', name: '<Stack>', node_id: '1:4' }, { key: 'link', name: 'Link', node_id: '1:5' }] } }
+    : { name: 'Test library', nodes: { '1:2': { document: { componentPropertyDefinitions: BUTTON } }, '1:3': { document: {} }, '1:4': { document: {} }, '1:5': { document: { componentPropertyDefinitions: { 'Text#1:1': { type: 'TEXT' } } } } } }),
 });
 const library = await loadLibrary('https://www.figma.com/design/AbC123/Test-library', 'token', api);
 const button = library.components.Button;
-if (Object.keys(library.components).join() !== 'Button' || button.text !== 'Label' || JSON.stringify(button.parts) !== '{"Start Icon":"startIcon","End Icon":"endIcon"}' || button.variants.Variant?.length !== 3)
+if (Object.keys(library.components).join() !== 'Button,Stack,Link' || button.text !== 'Label' || JSON.stringify(button.parts) !== '{"Start Icon":"startIcon","End Icon":"endIcon"}' || button.variants.Variant?.length !== 3)
   throw new Error(`the library table came out ${JSON.stringify(library)}`);
 
 const here = new URL('.', import.meta.url).pathname;
@@ -79,6 +79,8 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
   <button id="mantine-button" class="mantine-Button-root" data-variant="outline" data-size="lg">Next</button>
   <button id="shadcn-button" data-slot="button" data-variant="destructive" data-size="sm" disabled>Remove</button>
   <button id="chakra-button" class="chakra-button">Open</button>
+  <div id="mui-stack" class="MuiStack-root"><button id="in-stack" class="MuiButton-root MuiButton-text">Inside</button></div>
+  <p>A <a id="mui-link" class="MuiLink-root" href="#">link in a paragraph</a> stays text.</p>
   <button id="tagged" data-figma-asset-key="1d78fa5a60e798eef0263e92307d0a5d8c9463f7" data-figma-variant-props='{"Variant":"Outlined","Label":"Save"}'>Save</button>
   <p id="inline">Inline <b>bold</b> <a href="#">link</a> 4.6<span>&nbsp;</span>billion end</p>
   <p id="boxed" style="width:300px">An orrery (<span style="border-bottom:1px dotted">/ˈɒr.ə.ri/</span> <span style="display:inline-block;width:18px;height:14px;background:#36c"></span>) is a mechanical model of the Solar System that shows the planets.</p>
@@ -305,6 +307,10 @@ function checkSnapshot(html) {
     const { 'Start Icon': _, 'End Icon': __, ...props } = got?.variantProps ?? {};
     if (got?.assetKey !== '1d78fa5a60e798eef0263e92307d0a5d8c9463f7' || sorted(props) !== sorted(values)) fail(`#${id} came out as ${JSON.stringify(got)}, not the library's button with ${JSON.stringify(values)}`);
   }
+  // Only components the instance can carry swap: not a Stack holding a button (the button inside does), not a link in
+  // a paragraph.
+  if (byId('mui-stack')?.figmaComponentMetadata || byId('mui-link')?.figmaComponentMetadata) fail('a Stack holding a button, or a link in a paragraph, would be swapped for an instance and lose its content');
+  if (byId('in-stack')?.figmaComponentMetadata?.variantProps?.Variant !== 'Text') fail("the button inside the Stack isn't the library's button");
   // A page's design-system tags, which Figma swaps for library instances, only for Figma Make's source.
   const meta = byId('tagged')?.figmaComponentMetadata;
   if (meta?.assetKey !== '1d78fa5a60e798eef0263e92307d0a5d8c9463f7' || meta.variantProps?.Variant !== 'Outlined') fail(`the tagged button's component came out ${JSON.stringify(meta)}`);
