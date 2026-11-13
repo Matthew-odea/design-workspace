@@ -73,6 +73,12 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
   <span style="font:24px 'Material Symbols Outlined'">home</span>
   <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Crect width='8' height='4' fill='red'/%3E%3C/svg%3E" style="width:80px;height:40px;mask-image:linear-gradient(to right, transparent, #000), linear-gradient(#000, transparent);mask-composite:intersect">
   <button id="mui-button" class="MuiButton-root MuiButton-outlined MuiButton-sizeSmall MuiButton-colorSecondary"><span class="MuiButton-startIcon"><svg width="16" height="16"><rect width="16" height="16"/></svg></span>Save draft</button>
+  <style>:root { --bs-body-font-family: Inter }</style>
+  <button id="ant-button" class="ant-btn ant-btn-default ant-btn-sm ant-btn-dangerous">Delete</button>
+  <button id="bs-button" class="btn btn-outline-secondary btn-sm">Cancel</button>
+  <button id="mantine-button" class="mantine-Button-root" data-variant="outline" data-size="lg">Next</button>
+  <button id="shadcn-button" data-slot="button" data-variant="destructive" data-size="sm" disabled>Remove</button>
+  <button id="chakra-button" class="chakra-button">Open</button>
   <button id="tagged" data-figma-asset-key="1d78fa5a60e798eef0263e92307d0a5d8c9463f7" data-figma-variant-props='{"Variant":"Outlined","Label":"Save"}'>Save</button>
   <p id="inline">Inline <b>bold</b> <a href="#">link</a> 4.6<span>&nbsp;</span>billion end</p>
   <p id="boxed" style="width:300px">An orrery (<span style="border-bottom:1px dotted">/ˈɒr.ə.ri/</span> <span style="display:inline-block;width:18px;height:14px;background:#36c"></span>) is a mechanical model of the Solar System that shows the planets.</p>
@@ -285,6 +291,20 @@ function checkSnapshot(html) {
   const want = { Variant: 'Outlined', Size: 'Small', Color: 'Secondary', State: 'Enabled', Label: 'Save draft', 'Start Icon': true, 'End Icon': false };
   const sorted = (o) => JSON.stringify(Object.fromEntries(Object.entries(o ?? {}).sort()));
   if (linked?.assetKey !== '1d78fa5a60e798eef0263e92307d0a5d8c9463f7' || sorted(linked.variantProps) !== sorted(want)) fail(`the MUI button came out as ${JSON.stringify(linked)}, not the library's outlined small secondary button`);
+  // The same button from other UI libraries, from their classes and data attributes: Ant Design's sm and dangerous,
+  // Bootstrap's outline, Mantine's and shadcn/ui's data-variant and data-size, Chakra's state alone.
+  const others = {
+    'ant-button': { Size: 'Small', Color: 'Error', State: 'Enabled', Label: 'Delete' },
+    'bs-button': { Variant: 'Outlined', Color: 'Secondary', Size: 'Small', State: 'Enabled', Label: 'Cancel' },
+    'mantine-button': { Variant: 'Outlined', Size: 'Large', State: 'Enabled', Label: 'Next' },
+    'shadcn-button': { Color: 'Error', Size: 'Small', State: 'Disabled', Label: 'Remove' },
+    'chakra-button': { State: 'Enabled', Label: 'Open' },
+  };
+  for (const [id, values] of Object.entries(others)) {
+    const got = byId(id)?.figmaComponentMetadata;
+    const { 'Start Icon': _, 'End Icon': __, ...props } = got?.variantProps ?? {};
+    if (got?.assetKey !== '1d78fa5a60e798eef0263e92307d0a5d8c9463f7' || sorted(props) !== sorted(values)) fail(`#${id} came out as ${JSON.stringify(got)}, not the library's button with ${JSON.stringify(values)}`);
+  }
   // A page's design-system tags, which Figma swaps for library instances, only for Figma Make's source.
   const meta = byId('tagged')?.figmaComponentMetadata;
   if (meta?.assetKey !== '1d78fa5a60e798eef0263e92307d0a5d8c9463f7' || meta.variantProps?.Variant !== 'Outlined') fail(`the tagged button's component came out ${JSON.stringify(meta)}`);

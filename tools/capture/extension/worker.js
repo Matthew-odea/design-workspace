@@ -104,7 +104,7 @@ function copy(html) {
 // is the tab's own screenshot.
 const DEBUGGER = !!chrome.debugger;
 
-// The Figma library the reader chose in the options (options.html), whose components MUI's paste as: its table, read
+// The Figma library the reader chose in the options (options.html), whose components the page's paste as: its table, read
 // from the library by library.mjs. Null for none.
 const chosenLibrary = () => chrome.storage.local.get('library').then(({ library }) => library ?? null, () => null);
 

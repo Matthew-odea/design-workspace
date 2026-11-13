@@ -3,6 +3,7 @@
 // Each step's comment says why it's needed. Steps run in the order capture() calls them.
 import { createFigmaConverter, createFontsourceLoader } from '@figit/dom-to-figma';
 import { composeClipboardHtml, encodeFigmaData } from '@figit/fig-kiwi';
+import { recognise } from './components.mjs';
 import { create as fontkitCreate } from 'fontkit';
 
 // Steps can scroll the page to reach a button. The converter lays every panel out from its top, so show it from the
@@ -1072,7 +1073,11 @@ export const muiName = (el) => {
   if (el.dataset.layer) return el.dataset.layer; // the phone app's pages name each view after its component
   if (el.dataset.pseudo) return el.dataset.pseudo;
   const roots = [...el.classList].filter((c) => /^Mui\w+-root$/.test(c));
-  if (!roots.length) return null;
+  if (!roots.length) {
+    // Another UI library's component (components.mjs): "Button / outline / sm".
+    const found = recognise(el);
+    return found && [found.name, ...new Set(found.words)].slice(0, 4).join(' / ');
+  }
   const prefix = roots.at(-1).slice(0, -'-root'.length);
   const modifiers = [...el.classList]
     .filter((c) => c.startsWith(`${prefix}-`) && c !== `${prefix}-root`)

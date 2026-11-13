@@ -4,6 +4,7 @@
 // Run it after page.mjs's fixes (icons drawn as SVG, dashes, masks, lifted dialogs), so Figma's import gets them too.
 // Each element names its layer through owningReactComponent, which Figma's import uses before anything else.
 import { muiName } from './page.mjs';
+import { alike, recognise } from './components.mjs';
 
 // The styles Figma's own capture records (all it recorded on mui.com and Wikipedia), by their CSS names. Each element
 // keeps the ones that differ from a plain <div>, as Figma's does: measured against each tag's own defaults, a <b> lost
@@ -37,37 +38,34 @@ const base64 = (text) => {
   return btoa(s);
 };
 
-// An MUI component as the same component in a Figma library that mirrors MUI, from the library's table
-// (extension/libraries/): its variants from the element's classes (MuiButton-outlined, MuiButton-sizeSmall,
-// Mui-disabled), its text, and which of its parts (a start icon) it has. Only values the library offers, as Figma drops
-// an instance whose variant doesn't exist. Null for anything else.
-const STATES = { disabled: 'Mui-disabled', focused: 'Mui-focusVisible', checked: 'Mui-checked', selected: 'Mui-selected', error: 'Mui-error', expanded: 'Mui-expanded' };
+// A UI library's component (components.mjs) as the component of the same name in a Figma library, from the library's
+// table (extension/library.mjs): a value for each variant property where the element's classes or data attributes name
+// one ("outlined", "sizeSmall", "sm" for Small), its state, its text and which of its parts (a start icon) it has. Only
+// values the library offers, as Figma drops an instance whose variant doesn't exist. Null for anything else.
 export function fromLibrary(el, library) {
-  const root = [...el.classList].filter((c) => /^Mui\w+-root$/.test(c)).at(-1);
-  const entry = root && library.components[root.slice(3, -5)];
+  const found = recognise(el);
+  const entry = found && library.components[found.name];
   if (!entry) return null;
-  const prefix = root.slice(0, -5);
-  const mods = new Set([...el.classList].filter((c) => c.startsWith(`${prefix}-`)).map((c) => c.slice(prefix.length + 1).toLowerCase()));
-  const has = (state) => el.classList.contains(STATES[state]) || (state === 'disabled' && el.disabled === true);
+  const said = new Set(found.words.flatMap(alike));
+  const plain = (o) => o.toLowerCase().replace(/\s+/g, '');
   const variantProps = {};
   for (const [prop, options] of Object.entries(entry.variants ?? {})) {
-    const p = prop.toLowerCase().replace(/\s+/g, '');
-    const plain = (o) => o.toLowerCase().replace(/\s+/g, '');
-    let hit = options.find((o) => mods.has(plain(o)) || mods.has(p + plain(o)));
+    const p = plain(prop);
+    let hit = options.find((o) => alike(plain(o)).some((w) => said.has(w) || said.has(p + w)));
     if (!hit && p === 'state') {
-      const state = ['disabled', 'focused', 'selected'].find(has) ?? 'enabled';
-      hit = options.find((o) => plain(o) === state);
+      const state = ['disabled', 'focused', 'selected'].find((s) => found.states[s]) ?? 'enabled';
+      hit = options.find((o) => plain(o) === state) ?? (state === 'enabled' ? options.find((o) => /^(default|rest|normal)$/i.test(o)) : undefined);
     }
-    if (!hit && p in STATES) hit = options.find((o) => (has(p) ? /^(true|yes|on)$/i : /^(false|no|off)$/i).test(o));
+    if (!hit && p in found.states) hit = options.find((o) => (found.states[p] ? /^(true|yes|on)$/i : /^(false|no|off)$/i).test(o));
     if (hit) variantProps[prop] = hit;
   }
   if (entry.text) {
     const copy = el.cloneNode(true);
-    for (const icon of copy.querySelectorAll('svg, [data-icon], .material-icons, [class*="material-symbols"]')) icon.remove();
+    for (const icon of copy.querySelectorAll('svg, [data-icon], .material-icons, [class*="material-symbols"], .anticon')) icon.remove();
     const text = copy.textContent.trim();
     if (text) variantProps[entry.text] = text;
   }
-  for (const [prop, part] of Object.entries(entry.parts ?? {})) variantProps[prop] = !!el.querySelector(`.${prefix}-${part}`);
+  for (const [prop, part] of Object.entries(entry.parts ?? {})) variantProps[prop] = found.part(part);
   return { assetKey: entry.key, variantProps };
 }
 

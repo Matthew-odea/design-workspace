@@ -1,6 +1,6 @@
-// A Figma library's table, for pasting MUI components as its instances (snapshot.mjs's fromLibrary): built from the
-// library file itself through Figma's REST API, so it works with any library whose components are named after MUI's
-// ("<Button>", "Button" or "IconButton" for MuiButton, MuiIconButton). The options page (options.js) runs it.
+// A Figma library's table, for pasting a page's components as its instances (snapshot.mjs's fromLibrary): built from
+// the library file itself through Figma's REST API, so it works with any library whose components have the names the
+// page's UI library uses (components.mjs): "<Button>", "Button" or "IconButton". The options page (options.js) runs it.
 
 // The file key in a Figma link (figma.com/design/<key>/..., /file/<key>/...).
 export const fileKey = (link) => /figma\.com\/(?:design|file)\/([A-Za-z0-9]+)/.exec(link)?.[1] ?? null;
