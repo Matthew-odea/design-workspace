@@ -16,7 +16,7 @@ import { chromium } from 'playwright';
 import { tmpdir } from 'node:os';
 import { decodeFigmaData, parseClipboardHtml } from '@figit/fig-kiwi';
 import { loadLibrary } from './extension/library.mjs';
-import { findLibrary } from './extension/figma.mjs';
+import { findLibrary, linksComponents } from './extension/figma.mjs';
 import { encodeFigmaData } from '@figit/fig-kiwi';
 
 // A library as Figma's API describes it: one component set named after MUI's button, with its properties' ids.
@@ -61,6 +61,10 @@ if (Object.keys(library.components).join() !== 'Button,Stack,Link' || button.tex
   if (found?.key !== 'lk-B' || button?.key !== 'b' || button.text !== 'Label' || button.variants.Size?.join() !== 'Large,Small' || button.parts['Icon?'] !== 'icon' || Object.keys(cache).join() !== 'b@1,c@1')
     throw new Error(`finding the library by itself came out ${JSON.stringify(found)}`);
   if ((await findLibrary(['Button'], { get: async () => ({ ok: false, status: 401 }) })) !== null) throw new Error("signed out of Figma, finding the library by itself didn't give up");
+  // Figma's switch for linking components, as its pages carry it (JSON inside a string).
+  const page = (flag) => async () => ({ ok: true, text: async () => `{"feature_flags":"{\\"h2d_link_components\\":${flag}}"}` });
+  const links = [await linksComponents({ get: page('true') }), await linksComponents({ get: page('false') }), await linksComponents({ get: async () => ({ ok: false, status: 401 }) })];
+  if (links.join() !== 'true,false,false') throw new Error(`Figma's switch for linking components read as ${links}`);
 }
 
 const here = new URL('.', import.meta.url).pathname;

@@ -107,11 +107,12 @@ function copy(html) {
 // is the tab's own screenshot.
 const DEBUGGER = !!chrome.debugger;
 
-// The Figma library the page's components paste as: found by itself in the reader's signed-in Figma, among the libraries
+// The Figma library the page's components paste as, when Figma links components for this reader at all: found by itself in the reader's signed-in Figma, among the libraries
 // they can use, as the one with most of the page's components (figma.mjs); failing that, the one linked in the options
 // (options.html, library.mjs). Null for none. What's read of each component set is kept, so a set is read once a version.
 const chosenLibrary = () => chrome.storage.local.get('library').then(({ library }) => library ?? null, () => null);
 async function findLibrary(tabId) {
+  if (!(await limit(__figma.linksComponents(), 30).catch(() => false))) return null; // Figma would paste plain layers anyway
   const names = await step(tabId, 'componentNames').catch(() => []);
   if (!names.length) return null;
   const { figmaSets: cache = {} } = await chrome.storage.local.get('figmaSets').catch(() => ({}));

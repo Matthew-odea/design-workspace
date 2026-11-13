@@ -7,6 +7,7 @@ import { decodeFigmaData } from '@figit/fig-kiwi';
 import { componentName, entryFrom, fuller } from './library.mjs';
 
 const FIGMA = 'https://www.figma.com';
+const signedIn = (path) => fetch(`${FIGMA}${path}`, { credentials: 'include' });
 // Figma's file format version, which a canvas is asked for in. 100 worked on 14 Nov 2026; the next ones are tried after.
 const FORMATS = [100, 101, 102, 103, 104, 105, 99, 110, 120];
 
@@ -20,9 +21,17 @@ export function entryFromCanvas(key, bytes) {
   return entryFrom(key, [...variants, ...others]);
 }
 
+// Whether Figma swaps a paste's tagged components for library instances for this reader at all: its own switch,
+// h2d_link_components, among the flags its web app's pages carry. On for this account on 13 Nov 2026, off on 14 Nov.
+// False when signed out, or when Figma answers unexpectedly.
+export async function linksComponents({ get = signedIn } = {}) {
+  const r = await get('/files/recent');
+  return r.ok && /h2d_link_components\\?":true/.test(await r.text());
+}
+
 // names: the UI-library component names on the page. cache: entries already read, by key and version, which this adds
 // to. Null when the reader isn't signed in to Figma, no library has these components, or Figma answers unexpectedly.
-export async function findLibrary(names, { get = (path) => fetch(`${FIGMA}${path}`, { credentials: 'include' }), cache = {} } = {}) {
+export async function findLibrary(names, { get = signedIn, cache = {} } = {}) {
   const found = [];
   for (const name of names) {
     const r = await get(`/api/search/library_assets?query=${encodeURIComponent(name)}`);
