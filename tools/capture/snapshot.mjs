@@ -37,7 +37,7 @@ const base64 = (text) => {
   return btoa(s);
 };
 
-export async function snapshot(title = document.title) {
+export async function snapshot(title = document.title, given = {}) {
   // A plain <div> in a blank frame gives the defaults to leave out.
   const blank = document.body.appendChild(document.createElement('iframe'));
   blank.style.cssText = 'position: fixed; left: -10000px; width: 100px; height: 100px; visibility: hidden';
@@ -48,6 +48,7 @@ export async function snapshot(title = document.title) {
   let next = 0;
   const id = () => `h2d-node-${next++}`;
   const assets = {};
+  const unfetched = [];
   const fonts = {};
   const pending = [];
   const ctx = document.createElement('canvas').getContext('2d');
@@ -56,6 +57,7 @@ export async function snapshot(title = document.title) {
 
   const asset = (url) => {
     if (!url || assets[url]) return;
+    if (given[url]) return void (assets[url] = { url, blob: given[url] });
     assets[url] = { url, blob: null };
     pending.push(fetch(url).then((r) => r.blob()).then(async (blob) => {
       const data = await new Promise((done) => {
@@ -64,7 +66,11 @@ export async function snapshot(title = document.title) {
         reader.readAsDataURL(blob);
       });
       assets[url].blob = { type: blob.type, base64Blob: data.replace(/^data:[^;]*/, 'data:application/octet-stream') };
-    }).catch(() => delete assets[url])); // shortcut: another site's picture that won't share itself is left out; fetch it from the worker with host access if that matters
+    }).catch(() => {
+      // Another site's picture that won't share itself: the extension reads it from the browser's cache and gives it.
+      delete assets[url];
+      unfetched.push(url);
+    }));
   };
 
   const font = (cs) => {
@@ -268,6 +274,7 @@ export async function snapshot(title = document.title) {
     root.rect = { ...whole };
     const doc = { documentTitle: title, root, documentRect: whole, viewportRect: view, devicePixelRatio, version: 2, assets, fonts };
     Object.defineProperty(doc, 'count', { value: next }); // elements and text runs, for the extension's message
+    Object.defineProperty(doc, 'unfetched', { value: unfetched });
     return doc;
   } finally {
     blank.remove();

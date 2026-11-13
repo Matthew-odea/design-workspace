@@ -128,6 +128,8 @@ async function capture(tab) {
       }
       await step(tab.id, 'unmask', [i, at && (await matte(shots, { left: 0, top: 0, width: at.width, height: at.height }, dpr))]);
     }
+    const others = await step(tab.id, 'otherSites');
+    if (others.length) await step(tab.id, 'give', await cached(debuggee, others));
     return { ...(await finish(tab, target)), grown, covered };
   } finally {
     await chrome.debugger.sendCommand(debuggee, 'Emulation.clearDeviceMetricsOverride').catch(() => {});
@@ -135,6 +137,34 @@ async function capture(tab) {
     await step(tab.id, 'uncover', null, 30).catch(() => {});
     await chrome.debugger.detach(debuggee).catch(() => {});
   }
+}
+
+// Pictures from another site that won't let the page read them, from the browser's cache through the debugger: the page
+// has them already, so nothing is fetched again. Before after() rewrites the page, which lets the cache drop them.
+async function cached(debuggee, urls) {
+  await chrome.debugger.sendCommand(debuggee, 'Page.enable');
+  const { frameTree } = await chrome.debugger.sendCommand(debuggee, 'Page.getResourceTree');
+  const types = new Map(frameTree.resources.map((r) => [r.url, r.mimeType]));
+  const blobs = {};
+  const frameId = frameTree.frame.id;
+  const send = (method, params) => limit(chrome.debugger.sendCommand(debuggee, method, params), 30);
+  // Gone from the cache (a long page holds many), so fetched again as DevTools does, which no site's sharing rules stop.
+  const again = async (url) => {
+    const { resource } = await send('Network.loadNetworkResource', { frameId, url, options: { disableCache: false, includeCredentials: true } });
+    if (!resource.success) throw new Error(resource.netErrorName);
+    let [data, base64Encoded] = ['', false];
+    for (let eof = false; !eof; ) ({ data: data, base64Encoded, eof } = await send('IO.read', { handle: resource.stream }).then((c) => ({ ...c, data: data + c.data })));
+    await send('IO.close', { handle: resource.stream });
+    return { content: data, base64Encoded };
+  };
+  for (const url of urls) {
+    try {
+      const { content, base64Encoded } = await send('Page.getResourceContent', { frameId, url }).catch(() => again(url));
+      const data = base64Encoded ? content : btoa(unescape(encodeURIComponent(content))); // an SVG comes back as text
+      blobs[url] = { type: types.get(url) ?? '', base64Blob: `data:application/octet-stream;base64,${data}` };
+    } catch {} // left out
+  }
+  return blobs;
 }
 
 async function finish(tab, target) {
@@ -191,10 +221,11 @@ async function run(tab) {
   await remember();
   await show(tab.id, '…', '#777', 'Capturing…');
   try {
-    const { layers, missing, reverted, grown } = await capture(tab);
+    const { layers, missing, reverted, grown, unfetched } = await capture(tab);
     const notes = [
       grown,
       missing.length && `Some icons came out as their names, not pictures: ${missing.join(', ')}.`,
+      unfetched.length && `${unfetched.length} picture${unfetched.length > 1 ? 's' : ''} from other sites couldn't be read, so ${unfetched.length > 1 ? 'they were' : 'it was'} left out.`,
       reverted.length && `A few decorations were left out, as copying them moved the layout: ${reverted.join(', ')}.`,
     ].filter(Boolean);
     const text = ['Paste into Figma with Cmd+V.', ...notes, 'The capture changed this tab: reload it before using it again.'].join('\n');

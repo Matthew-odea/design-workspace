@@ -9,6 +9,7 @@
 // own capture format, snapshot.mjs): the page's text, spaces between inline pieces, a paragraph beside a float, SVG
 // brightness, the icon, the masked picture, MUI names and the page's height.
 import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { tmpdir } from 'node:os';
@@ -57,6 +58,7 @@ writeFileSync(`${dir}/native-check.mjs`, `export const baseUrl = 'file://${dir}/
 
 // The page through the extension: built, loaded with access to every site (a click on its button grants the tab alone,
 // and a test can't click), and run by its worker. Returns our finished layers and the snapshot it copied.
+let other; // the other site's server
 async function throughExtension() {
   execFileSync(process.execPath, [`${here}extension/build.mjs`]);
   cpSync(`${here}extension`, `${dir}/extension`, { recursive: true });
@@ -71,11 +73,19 @@ async function throughExtension() {
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
     const page = context.pages()[0] ?? (await context.newPage());
     // A page that may fetch only from itself: the extension's fetches, of fonts and Fontsource, mustn't fall under it.
-    await page.route('https://native-check.test/', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': "connect-src 'self'" }, body: readFileSync(`${dir}/page.html`, 'utf8') }));
-    await page.goto('https://native-check.test/', { waitUntil: 'networkidle' });
+    // And a picture from another site (localhost, to the page's 127.0.0.1) that doesn't let pages read it, which the
+    // extension reads from the browser's cache. Only here: capture.mjs's file:// page has no other site. From a real
+    // server: Playwright's routes let any page read what they serve, and keep it out of the cache.
+    other = createServer((req, res) => {
+      if (req.url !== '/') return res.writeHead(200, { 'content-type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" width="3" height="2"><rect width="3" height="2" fill="#c0c"/></svg>');
+      const foreign = `<img id="foreign" src="http://localhost:${other.address().port}/pic.svg" style="width:30px;height:20px">`;
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "connect-src 'self'" }).end(readFileSync(`${dir}/page.html`, 'utf8') + foreign);
+    });
+    await new Promise((r) => other.listen(0, '127.0.0.1', r));
+    await page.goto(`http://127.0.0.1:${other.address().port}/`, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
     const { html, snapshot, covered } = await worker.evaluate(async () => {
-      const [tab] = await chrome.tabs.query({ url: 'https://native-check.test/*' });
+      const [tab] = await chrome.tabs.query({ url: 'http://127.0.0.1/*' });
       return self.capture(tab);
     });
     if (!covered) throw new Error('the extension: no picture of the window covered the page while it captured');
@@ -100,6 +110,7 @@ async function throughExtension() {
     return html;
   } finally {
     await context.close();
+    other?.close();
   }
 }
 
@@ -213,6 +224,8 @@ function checkSnapshot(html) {
   if (!all.some(([n]) => n.owningReactComponent === 'Icon / home' && (n.content?.startsWith('<svg') || n.childNodes?.some((c) => c.content?.startsWith('<svg'))))) fail('the Material Symbols icon isn\'t an SVG named for it');
   const baked = all.find(([n]) => n.tag === 'IMG' && Math.round(n.rect.width) === 80 && Math.round(n.rect.height) === 40)?.[0];
   if (!baked?.attributes.currentSrc?.startsWith('data:image/png') || !doc.assets[baked.attributes.currentSrc]?.blob) fail('the picture with two masks isn\'t its baked screenshot, with the picture in the assets');
+  const foreign = byId('foreign');
+  if (!foreign || !doc.assets[foreign.attributes.currentSrc]?.blob?.base64Blob) fail("the picture from another site, which won't let the page read it, isn't in the assets");
   if (!(maskedEdge < 64)) fail(`the masked picture's left edge, faded out by its mask, came out ${maskedEdge}/255 opaque: something was drawn over it`);
   if (!all.some(([n]) => n.owningReactComponent === 'Chip / filled')) fail('the MUI chip isn\'t named "Chip / filled"');
   if (!doc.fonts.inter?.usages.length) fail('Inter isn\'t among its fonts');
