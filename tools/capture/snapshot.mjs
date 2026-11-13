@@ -69,6 +69,14 @@ export function fromLibrary(el, library) {
   const found = recognise(el);
   const entry = found && library.components[found.name];
   if (!entry || !leaf(el)) return null;
+  // Its text needs somewhere to go, and an icon alone is its content, which an instance shows as the library's own icon.
+  const text = (() => {
+    const copy = el.cloneNode(true);
+    for (const icon of copy.querySelectorAll('svg, [data-icon], .material-icons, [class*="material-symbols"], .anticon')) icon.remove();
+    return copy.textContent.trim();
+  })();
+  if (text && !entry.text) return null;
+  if (!text && el.querySelector('svg, [data-icon], .material-icons, [class*="material-symbols"], .anticon')) return null;
   const said = new Set(found.words.flatMap(alike));
   const plain = (o) => o.toLowerCase().replace(/\s+/g, '');
   const variantProps = {};
@@ -82,12 +90,7 @@ export function fromLibrary(el, library) {
     if (!hit && p in found.states) hit = options.find((o) => (found.states[p] ? /^(true|yes|on)$/i : /^(false|no|off)$/i).test(o));
     if (hit) variantProps[prop] = hit;
   }
-  if (entry.text) {
-    const copy = el.cloneNode(true);
-    for (const icon of copy.querySelectorAll('svg, [data-icon], .material-icons, [class*="material-symbols"], .anticon')) icon.remove();
-    const text = copy.textContent.trim();
-    if (text) variantProps[entry.text] = text;
-  }
+  if (entry.text && text) variantProps[entry.text] = text;
   for (const [prop, part] of Object.entries(entry.parts ?? {})) variantProps[prop] = found.part(part);
   return { assetKey: entry.key, variantProps };
 }
