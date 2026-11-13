@@ -28,6 +28,43 @@ How close `capture.mjs` comes to each page it was tested on, and what it can't g
 - **What it does differently.** Fonts come from the page's `@font-face` rules, fetched from the browser's cache, not off the network; a picture with masks is screenshotted over white and over black and its transparency worked out from the two, since Chrome's tab screenshot has no transparent background; there are no logins, since the browser is already signed in.
 - **What it can't do yet.** It can't cancel the page's timers or stop its MutationObservers, which `capture.mjs` catches with an init script before the page loads; and it leaves the tab rewritten, so the tab needs a reload before it's used again. No screenshot is kept to diff against.
 
+## What changed (13 Nov 2026)
+
+Fixes for the small differences left after the 11 Nov paste (`plan.md` step 1), in `page.mjs`, so `capture.mjs` and the extension both get them. Each has a case in `check-native.mjs` that fails without the fix. The two oral screens were captured again from the fixture-backed set, pasted into Figma in the browser, rendered 1:1 and diffed, and the test frames deleted.
+
+- **"10" read "1 0".** The Add students table's row numbers are `tabular-nums`, and Chrome draws a tabular "1" with its own wider glyph. Our glyphs went where Chrome drew each character, but with the proportional "1", so it sat at the left of its slot. Text is now shaped with the page's own font features (`font-variant-numeric` and `font-feature-settings`), and a glyph that shaping swaps is drawn. The same fix stops a code block with `'calt' 0` getting Fira Code's ligatures, which our ligature fix had drawn anyway.
+- **Bullets against the text.** Chrome draws an outside disc, circle or square as a shape, not the "•" character, starting two thirds of the font's ascent plus 8px before the line (Chromium's `ListMarker::InlineMarginsForOutside` and `RelativeSymbolMarkerRect`). The copy ended at the item's edge, against the text. It's now that shape, at that size and place: within a pixel of Chrome's on six fonts and sizes. Numbered markers still end at the edge, as in Chrome. This changes the page before the extension's snapshot too.
+- **The focused close button's ring.** Moving a modal dialog to the end of the body takes the focus out of it, and with it `:focus-visible`'s outline. So does hiding all but a masked picture to screenshot it. The focused element's outline and box-shadow are now copied inline after the screenshot, so they outlast the focus. Only the ring: a focus look in other properties (a background) still goes. This changes the page before the extension's snapshot too.
+- **A code block's fade as vertical bands.** The scroll cue is four background gradients, each sized (32px or 12px wide) and placed at one end, two of them `background-attachment: local`. The converter stretched them over the whole box and mixed them into one. A background of gradients that are sized or placed is now a layer per gradient, the size of its tile, cut to where backgrounds paint, under the box's children; a `local` one sits on the scrolled content, so the right-hand fade, past the box's edge, is left out. Not done (the converter's fill is kept): a picture layer, a tile that repeats into the box, lengths other than px and %, and round corners on a box that doesn't clip.
+- **Icons lifted over positioned boxes** (a regression from the 11 Nov change). Going by a box's lowest z-index made a box with nothing positioned inside (every icon's SVG counts as one) lowest at infinity, so it was moved above all its siblings. On mui.com's dashboard that moved about 500 boxes across its three screens; `check-native.mjs` now has an icon under a positioned box for it. Such a box stays where it is again, as before 11 Nov.
+
+The oral screens, mean difference from the page (11 Nov paste, now):
+- `Add students / CSV problems`: 1.7, 1.6. "10", both bullets and the close button's ring now match the page.
+- `Student questions / long code block`: 1.6, 0.9. The fade is one 12px shadow at the right edge, as on the page.
+
+The public regression sites, captured again with these fixes (and the 11 Nov ones), pasted and diffed (18 Oct, now):
+
+| Site | Screen | 18 Oct | 13 Nov |
+| --- | --- | --- | --- |
+| mui-dashboard | 1-dashboard | 1.25 | 1.1 |
+| mui-dashboard | 2-date-picker | 1.70 | 1.1 |
+| mui-dashboard | 3-dark | 1.34 | 1.2 |
+| google-icons | 1-symbols-outlined | 2.00 | 0.9 |
+| google-icons | 2-symbols-sharp-filled | 2.08 | 0.9 |
+| google-icons | 3-icons-filled | 2.81 | 1.1 |
+| google-icons | 4-icons-two-tone | 2.68 | 1.3 |
+| google-icons | 5-icon-detail | 2.17 | 1.0 |
+| tailwind | 1-home | 7.36 | 6.4 |
+| tailwind | 2-docs | 1.98 | 1.4 |
+| tailwind | 3-search-open | 3.61 | 1.4 |
+| wikipedia | 1-article (at 0.73x) | 8.43 | 6.3 |
+| wikipedia | 2-languages | 3.26 | 3.1 |
+| wikipedia | 3-page-preview | 3.76 | 3.3 |
+
+None got worse. Live pages change between captures, so read these as a rough guide. Tailwind's home has 200px bands over 12 at 4,200-4,400px and 6,800-7,000px. One is the gutter hatching and the untilted card (known limits). The other is the dark-mode demo: the light screenshot is cut to its left half with the old CSS `clip: rect()`, which the converter ignores, and it sits in a grid cell, where Figma's layout keeps the dark one on top. So the card is all dark where the page splits it. Wikipedia 1-article's bands over 12 are near its foot (navigation boxes and footer), as before.
+
+The older faults from 18-19 Oct, checked again: the rebuilt apps show none of the screens they were found on. Border spinners, the webcam under a dialog, a focused textarea's ring with its gap and 180° arcs each have a case in `check-native.mjs`, which passes. The only symbols left in the rebuilt apps are ⌘ (the search box's ⌘K, on 176 instructor screens) and ↵ (the command menu). Both sit where Chrome draws them, with the spacing right. ⌘ comes out a little smaller and higher (Noto Sans Symbols 2's shape, see Known limits), and ↵ smaller (Figma's own fallback).
+
 ## What changed (11 Nov 2026)
 
 Fixes for the faults the 10 Nov paste of the rebuilt apps showed (66 of 279 frames flagged). `check-native.mjs` gained a case for each.
@@ -39,7 +76,7 @@ Fixes for the faults the 10 Nov paste of the rebuilt apps showed (66 of 279 fram
 - **Two modals at once.** The extension dialog opens over the student sheet; both were given the same height, so the sheet painted over the dialog's backdrop. They now keep the browser's order, read by hit-testing each dialog's centre (a dialog under another is inert, so only the ones above it are met).
 - **Offline, again.** Listening for `online` after the page did was too late: the app still drew "Back online". The listener now goes in capture.mjs's init script, ahead of the page's own.
 - **Line breaks in text** (found on the re-diff; it was there on 10 Nov too, under the flag threshold). In text that keeps its breaks (`whitespace-pre-line` feedback, code blocks) the converter has fewer glyphs than characters but numbers them one per character, so the glyph re-placement put every glyph after the first break at another letter's place: scattered feedback paragraphs, a code block without its indents. Each glyph is now numbered by its outline, matched against the font's, and the stand-in for a break is dropped. Blank lines in such text also hold a no-break space, as in a textarea.
-- **A sheet's footer under its body** (found on the re-diff). A plain box that holds only positioned boxes is moved above the siblings that paint below it, at the highest z-index inside it. The Add students sheet's body holds a sticky table header at z-index 10, so the whole body went over the sheet's footer, which comes later at z 0, and Cancel and Add 38 students were hidden. It now goes by the lowest z-index inside it. Checked on that screen's payload; `check-native.mjs` has no case for it, as a small page didn't reach this rule. The public regression sites weren't re-run after this change.
+- **A sheet's footer under its body** (found on the re-diff). A plain box that holds only positioned boxes is moved above the siblings that paint below it, at the highest z-index inside it. The Add students sheet's body holds a sticky table header at z-index 10, so the whole body went over the sheet's footer, which comes later at z 0, and Cancel and Add 38 students were hidden. It now goes by the lowest z-index inside it. Checked on that screen's payload; `check-native.mjs` has no case for it, as a small page didn't reach this rule. The public regression sites were re-run on 13 Nov 2026 (above), which found one regression from it, now fixed.
 
 Both sets were then captured and pasted again (279 frames) and every frame rendered and diffed: all under 2, median 0.7 (it was 1.1 on 10 Nov, with 66 frames flagged), none with a 200px band over 12. What's still visibly different is in `plan.md`, step 4.
 
@@ -332,6 +369,7 @@ These can't be fixed in `capture.mjs`, or weren't this round.
   - slivers under a pixel wide, which Chrome antialiases into a visible edge (the 1px ends of progress bars).
 
   Animations are captured as one frozen frame.
+- **CSS `clip: rect()`** isn't read, so a picture cut by it shows whole (Tailwind's dark-mode demo, 13 Nov 2026).
 - **Native browser parts** such as the resize grip of a `resize`-able box have no layer.
 - **Vector holes.** The converter's vector network loses the hole in some paths (the Tailwind GitHub icon).
 - **FILL 1 Material Symbols.** fontkit ignores the substitution that swaps in the filled glyph shapes, so two icons on Google Fonts 2 have the outlined shape.
