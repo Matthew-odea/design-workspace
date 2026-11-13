@@ -3,7 +3,8 @@
 // It captures a made-up page with one of each case, decodes the layers and fails on the first one that comes out wrong:
 // Heroicons circles and half circles, native controls, a textarea with a blank line, a dashed border, rings with a
 // gap, an inside list marker, symbols, a raised menu and a webcam under a dialog, a modal <dialog> and its backdrop
-// over a sticky bar, a border spinner, tabular digits, wrapped text, a ligature,
+// over a sticky bar with a focused button in it, a border spinner, tabular digits, an outside bullet, a code block's
+// scroll cue (sized background gradients) with calt off, wrapped text, a ligature,
 // a Material Symbols icon and a picture with two masks. Then it does the same through the extension (extension/), in the
 // Chromium Playwright brings, with a strict CSP on the page, and checks the page snapshot the extension copies (Figma's
 // own capture format, snapshot.mjs): the page's text, spaces between inline pieces, a paragraph beside a float, SVG
@@ -39,6 +40,9 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
   <p style="white-space:pre-line;line-height:20px">First para.\n\nSecond para.</p>
   <div style="width:24px;height:24px;border-radius:50%;border:4px solid #ddd;border-top-color:#07a;transform:rotate(45deg)"></div>
   <p style="font-variant-numeric:tabular-nums">111</p>
+  <p>1 row</p>
+  <ul style="padding-left:40px"><li>Outside</li></ul>
+  <pre class="cue" style="width:200px;overflow:auto;padding:16px;margin:0;font:13px 'Fira Code';font-feature-settings:'calt' 0">a <= b and a very long line that runs past the box</pre>
   <p style="width:60px">alpha beta gamma</p>
   <p style="font:16px 'Fira Code'">n <= 1 = 2</p>
   <span style="font:24px 'Material Symbols Outlined'">home</span>
@@ -54,8 +58,10 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
 <div style="position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5)"><div style="margin:200px auto;width:300px;background:#fff">A dialog</div></div>
 <style>#modal::backdrop{background:rgb(0 102 0 / 0.3)}</style>
 <dialog id="modal" style="margin:0 0 0 auto;height:100vh;width:300px;border:0;padding:0">A modal</dialog>
-<dialog id="upper" style="width:200px;height:100px;border:0">Upper modal</dialog>
-<script>document.getElementById('modal').showModal(); document.getElementById('upper').showModal()</script>`);
+<style>.cue{background:linear-gradient(to right, #eee 30%, rgb(238 238 238 / 0)) left / 32px 100% no-repeat local, linear-gradient(to left, #eee 30%, rgb(238 238 238 / 0)) right / 32px 100% no-repeat local, radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / .2), transparent) left / 12px 100% no-repeat, radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / .2), transparent) right / 12px 100% no-repeat, #eee}
+#upper button:focus-visible{outline:2px solid #36c;outline-offset:2px}</style>
+<dialog id="upper" style="width:200px;height:100px;border:0">Upper modal <button>Close</button></dialog>
+<script>document.getElementById('modal').showModal(); document.getElementById('upper').showModal(); document.querySelector('#upper button').focus({ focusVisible: true })</script>`);
 writeFileSync(`${dir}/native-check.mjs`, `export const baseUrl = 'file://${dir}/page.html';\nexport default [{ name: 'page', path: '' }];`);
 
 // The page through the extension: built, loaded with access to every site (a click on its button grants the tab alone,
@@ -128,6 +134,8 @@ try {
     const key = (g) => `${g.sessionID}:${g.localID}`;
     const byGuid = new Map(nodes.map((n) => [key(n.guid), n]));
     const text = (re) => nodes.find((n) => re.test(n.textData?.characters ?? ''));
+    const parent = (n) => n && byGuid.get(key(n.parentIndex.guid));
+    const kidsOf = (p) => nodes.filter((n) => p && n.parentIndex && key(n.parentIndex.guid) === key(p.guid));
     const chain = (n) => {
       const keys = [];
       for (; n?.parentIndex; n = byGuid.get(key(n.parentIndex.guid))) keys.push(n.parentIndex.position);
@@ -168,6 +176,16 @@ try {
     if (vectors.filter((n) => n.strokePaints?.some((p) => p.color && Math.round(p.color.b * 255) === 0xaa)).length !== 1) fail('the border spinner isn\'t one coloured arc');
     const xs = text(/^111$/)?.derivedTextData.glyphs.map((g) => g.position.x) ?? [];
     if (xs.length !== 3 || Math.abs(xs[1] - xs[0] - (xs[2] - xs[1])) > 0.2 || xs[1] - xs[0] < 8) fail(`tabular digits are spaced ${xs}, not as Chrome draws them`);
+    const one = (n) => n && blobs[n.derivedTextData.glyphs.find((g) => g.firstCharacter === 0).commandsBlob].bytes.join();
+    if (one(text(/^111$/)) === one(text(/^1 row$/))) fail('the tabular "1" is drawn with the proportional "1", so "10" reads "1 0"');
+    const bullet = nodes.find((n) => n.name === '::marker' && n.type === 'FRAME' && byGuid.get(key(n.parentIndex.guid)) === parent(text(/^Outside$/)));
+    if (!bullet || !(bullet.transform.m02 + bullet.size.x <= text(/^Outside$/).transform.m02 - 8) || bullet.size.x > 8) fail(`the outside bullet is ${JSON.stringify(bullet?.size)} at ${bullet?.transform.m02}, not Chrome's dot 8px or more before the text`);
+    const cue = parent(text(/^a <= b/));
+    const cues = nodes.filter((n) => n.name === 'Background' && byGuid.get(key(n.parentIndex.guid)) === cue);
+    if (cue.fillPaints.some((p) => p.type !== 'SOLID') || cues.length !== 3 || !cues.some((n) => Math.round(n.size.x) === 12 && Math.round(n.transform.m02) === Math.round(cue.size.x) - 12)) fail('the code block\'s scroll cue isn\'t a 32px fade and two 12px shadows, so it draws as bands');
+    const lt = (n) => n && blobs[n.derivedTextData.glyphs.find((g) => g.firstCharacter === 2).commandsBlob].bytes.join();
+    if (lt(text(/^a <= b/)) === lt(text(/^n <= 1 = 2$/))) fail('a code block with calt off drew Fira Code\'s <= ligature');
+    if (!kidsOf(parent(text(/^Close$/))).some((n) => n.name === 'Outline')) fail('the focused button in a modal dialog lost its ring');
     if (new Set(text(/^alpha beta gamma$/)?.derivedTextData.glyphs.map((g) => g.position.y)).size < 2) fail('wrapped text came out on one line');
     const lig = text(/^n <= 1 = 2$/)?.derivedTextData.glyphs.filter((g) => g.firstCharacter === 3 || g.firstCharacter === 7).map((g) => g.commandsBlob);
     if (!lig || lig[0] === lig[1]) fail('Fira Code\'s <= isn\'t drawn as its ligature');
@@ -183,7 +201,7 @@ try {
     // Baked, it's a screenshot at least as wide as it shows (80px); unbaked, the 8px SVG drawn at 4x.
     const masked = nodes.find((n) => Math.round(n.size?.x) === 80 && Math.round(n.size?.y) === 40)?.fillPaints?.find((p) => p.type === 'IMAGE');
     if (!(new DataView(new Uint8Array(blobs[masked?.image.dataBlob]?.bytes ?? 24).buffer).getUint32(16) >= 80)) fail('the picture with two masks wasn\'t drawn through its masks');
-    console.log(`ok (${how}): circles, half circles, select, radios, date, textarea, dashes, rings, marker, symbols, raised menu, webcam under the dialog, modal dialog, spinner, tabular digits, wrapping, blank lines, ligature, icon font and masked picture all drawn`);
+    console.log(`ok (${how}): circles, half circles, select, radios, date, textarea, dashes, rings, marker, symbols, raised menu, webcam under the dialog, modal dialog and its focus ring, spinner, tabular digits, outside bullet, scroll cue, calt off, wrapping, blank lines, ligature, icon font and masked picture all drawn`);
   }
   checkSnapshot(copied);
 } finally {

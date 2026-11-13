@@ -829,10 +829,29 @@ export const prepare = async ([fontNames, locale]) => {
     const text = MARKERS[s.listStyleType] ?? `${/lower/.test(s.listStyleType) ? letter(97) : /upper/.test(s.listStyleType) ? letter(65) : n}. `;
     const copy = document.createElement('figma-pseudo');
     const inside = s.listStylePosition === 'inside';
-    copy.style.cssText = inside
-      ? `position:absolute;left:${parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth) + parseFloat(s.textIndent)}px;top:${parseFloat(s.paddingTop) + parseFloat(s.borderTopWidth)}px;white-space:pre`
-      : 'position:absolute;right:100%;top:0;white-space:pre';
-    copy.textContent = text;
+    // Chrome draws an outside bullet as a shape, not the character, starting two thirds of the font's ascent plus 8px
+    // before the line (ListMarker::InlineMarginsForOutside and RelativeSymbolMarkerRect), so ending at the item's edge
+    // it sat against the text (oral-instructor's "2 rows need fixing"). A number does end at the edge.
+    const bullet = !inside && MARKERS[s.listStyleType];
+    if (bullet) {
+      const g = document.createElement('canvas').getContext('2d');
+      g.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      const ascent = Math.round(g.measureText('x').fontBoundingBoxAscent);
+      const [third, top] = [Math.floor((ascent * 2) / 3), Math.floor((3 * (ascent - Math.floor((ascent * 2) / 3))) / 2)];
+      const size = Math.floor((third + 1) / 2);
+      // From the top of the first line's text, which sits an ascent above the baseline the marker shares.
+      const walk = document.createTreeWalker(li, NodeFilter.SHOW_TEXT, (t) => (/\S/.test(t.data) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP));
+      const range = document.createRange();
+      const first = walk.nextNode() && (range.selectNodeContents(walk.currentNode), range.getClientRects()[0]);
+      const line = first ? first.top - li.getBoundingClientRect().top - parseFloat(s.borderTopWidth) : parseFloat(s.paddingTop);
+      const shape = { disc: 'border-radius:50%;background:currentColor', circle: 'border-radius:50%;border:1px solid currentColor', square: 'background:currentColor' }[s.listStyleType];
+      copy.style.cssText = `position:absolute;box-sizing:border-box;left:${parseFloat(s.paddingLeft) + parseFloat(s.textIndent) - third - 7}px;top:${line + top}px;width:${size}px;height:${size}px;${shape}`;
+    } else {
+      copy.style.cssText = inside
+        ? `position:absolute;left:${parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth) + parseFloat(s.textIndent)}px;top:${parseFloat(s.paddingTop) + parseFloat(s.borderTopWidth)}px;white-space:pre`
+        : 'position:absolute;right:100%;top:0;white-space:pre';
+      copy.textContent = text;
+    }
     copy.dataset.pseudo = '::marker';
     if (s.position === 'static') li.style.position = 'relative';
     li.prepend(copy);
@@ -1018,6 +1037,14 @@ export const liftDialogs = () => {
     return met.includes(d) ? met.indexOf(d) : met.length;
   };
   const order = modals.map((d) => [d, above(d)]).sort((a, b) => b[1] - a[1]);
+  // Moving a dialog takes the focus out of it, as does hiding all but a masked picture to screenshot it (capture.mjs),
+  // and with the focus went the ring (the Add students sheet's close button). Keep the ring, inline, so it outlasts
+  // the focus. shortcut: only the ring; a focused look in other properties (a background) still goes with the focus.
+  const focused = document.activeElement;
+  if (focused && focused !== document.body) {
+    const s = getComputedStyle(focused);
+    for (const p of ['outline-color', 'outline-style', 'outline-width', 'outline-offset', 'box-shadow']) focused.style.setProperty(p, s.getPropertyValue(p));
+  }
   for (const [i, [d]] of order.entries()) {
     const { left, top, width, height } = d.getBoundingClientRect();
     const scrolled = [d, ...d.querySelectorAll('*')].filter((el) => el.scrollTop || el.scrollLeft).map((el) => [el, el.scrollTop, el.scrollLeft]);
@@ -1389,10 +1416,15 @@ export const convert = async ([frameName, windowOnly]) => {
       }
       // Chrome shapes text with the font's contextual alternates and ligatures, which the converter turns off, so Fira
       // Code's "<=" drew as "<" and "=" (oral-instructor 4-add-students). Where shaping swaps glyphs but keeps one per
-      // character, draw the swapped ones.
+      // character, draw the swapped ones. With the page's own features: tabular-nums gives a "1" its own wider glyph,
+      // so drawn proportional in a tabular slot "10" read "1 0" (oral-instructor's Add students rows), and a code
+      // block that turns calt off ("'calt' 0") keeps its "->" as two glyphs.
       const font = style.fontVariantLigatures === 'none' ? null : await shaper(node, style);
       const points = [...chars];
-      const run = font?.layout(chars);
+      const NUMERIC = { 'tabular-nums': 'tnum', 'proportional-nums': 'pnum', 'lining-nums': 'lnum', 'oldstyle-nums': 'onum', 'slashed-zero': 'zero', ordinal: 'ordn' };
+      const features = Object.fromEntries(style.fontVariantNumeric.split(' ').filter((v) => NUMERIC[v]).map((v) => [NUMERIC[v], true]));
+      for (const [, tag, v] of style.fontFeatureSettings.matchAll(/"(\w{4})"\s*(\w*)/g)) features[tag] = !/^(0|off)$/.test(v);
+      const run = font?.layout(chars, features);
       if (run?.glyphs.length === points.length) {
         const at = new Map(points.map((c, i) => [points.slice(0, i).join('').length, i])); // UTF-16 offset -> character
         for (const g of glyphs) {
@@ -1616,6 +1648,54 @@ export const convert = async ([frameName, windowOnly]) => {
       transform: { m00: 1, m01: 0, m02: 0, m10: 0, m11: 1, m12: 0 },
       ...props,
     });
+  // Background gradients sized or placed inside their box came out stretched over the whole box, mixed into one:
+  // a code block's scroll cue (a 32px fade at each end, kept still by background-attachment, over a 12px shadow) drew
+  // as vertical bands (oral-instructor's Student questions, long code block). A Figma fill covers its whole layer, so
+  // each gradient becomes a layer the size of its tile, cut to where backgrounds paint. Returns, top layer first, each
+  // one's paint and rectangle in the box (null for one wholly outside), or null where that can't be worked out: a
+  // picture, a tile that repeats into the box, a length that isn't px or %, round corners on a box that doesn't clip.
+  const backgroundTiles = (node, el, s, box, layers) => {
+    if (!layers.every((l) => l === 'none' || /^(linear|radial|conic)-gradient\(/.test(l)) || s.transform !== 'none') return null;
+    if (node.frameMaskDisabled !== false && ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].some((c) => parseFloat(s[`border${c}Radius`]))) return null;
+    const list = (p) => cssSplit(s[p]);
+    const [sizes, xs, ys, repeats, origins, clips, attached] = ['backgroundSize', 'backgroundPositionX', 'backgroundPositionY', 'backgroundRepeat', 'backgroundOrigin', 'backgroundClip', 'backgroundAttachment'].map(list);
+    const [bt, br, bb, bl, pt, pr, pb, pl] = ['borderTop', 'borderRight', 'borderBottom', 'borderLeft'].map((b) => parseFloat(s[`${b}Width`])).concat(['Top', 'Right', 'Bottom', 'Left'].map((p) => parseFloat(s[`padding${p}`])));
+    const areas = {
+      'border-box': { x: 0, y: 0, w: box.width, h: box.height },
+      'padding-box': { x: bl, y: bt, w: box.width - bl - br, h: box.height - bt - bb },
+      'content-box': { x: bl + pl, y: bt + pt, w: box.width - bl - br - pl - pr, h: box.height - bt - bb - pt - pb },
+    };
+    const len = (v, ref) => (/^-?[\d.]+px$/.test(v) ? parseFloat(v) : /^-?[\d.]+%$/.test(v) ? (parseFloat(v) / 100) * ref : NaN);
+    const place = (v, free) => {
+      const [, edge, rest] = /^(?:(left|right|top|bottom)\s+)?(.+)$/.exec(v);
+      return /right|bottom/.test(edge) ? free - len(rest, free) : len(rest, free);
+    };
+    const tiles = layers.map((css, i) => {
+      const at = (a) => a[i % a.length];
+      const origin = areas[at(origins)];
+      const clip = areas[at(clips)];
+      if (!origin || !clip) return undefined; // background-clip: text
+      const area = { local: { ...origin, x: origin.x - el.scrollLeft, y: origin.y - el.scrollTop, w: origin.w + el.scrollWidth - el.clientWidth, h: origin.h + el.scrollHeight - el.clientHeight }, fixed: { x: -box.left, y: -box.top, w: innerWidth, h: innerHeight } }[at(attached)] ?? origin;
+      const size = at(sizes);
+      const [sw, sh = 'auto'] = /^(cover|contain)$/.test(size) ? ['auto'] : size.split(' ');
+      const [w, h] = [sw === 'auto' ? area.w : len(sw, area.w), sh === 'auto' ? area.h : len(sh, area.h)];
+      const t = { x: area.x + place(at(xs), area.w - w), y: area.y + place(at(ys), area.h - h), w, h };
+      if (Object.values(t).some(Number.isNaN)) return undefined;
+      const repeat = { 'repeat-x': ['repeat', 'no-repeat'], 'repeat-y': ['no-repeat', 'repeat'] }[at(repeats)] ?? [...at(repeats).split(' '), at(repeats)].slice(0, 2);
+      if ((repeat[0] !== 'no-repeat' && (t.x > clip.x || t.x + t.w < clip.x + clip.w)) || (repeat[1] !== 'no-repeat' && (t.y > clip.y || t.y + t.h < clip.y + clip.h))) return undefined;
+      const r = { x: Math.max(t.x, clip.x), y: Math.max(t.y, clip.y) };
+      Object.assign(r, { w: Math.min(t.x + t.w, clip.x + clip.w) - r.x, h: Math.min(t.y + t.h, clip.y + clip.h) - r.y });
+      if (css === 'none' || r.w <= 0 || r.h <= 0) return null;
+      const paint = gradientPaint(css, { width: t.w, height: t.h }, true);
+      if (!paint) return undefined;
+      // The paint's transform maps the tile's 0-1 box; the layer's is the rectangle's, which sits inside the tile.
+      const [ax, ay, cx, cy] = [r.w / t.w, r.h / t.h, (r.x - t.x) / t.w, (r.y - t.y) / t.h];
+      const m = paint.transform;
+      paint.transform = { m00: m.m00 * ax, m01: m.m01 * ay, m02: m.m00 * cx + m.m01 * cy + m.m02, m10: m.m10 * ax, m11: m.m11 * ay, m12: m.m10 * cx + m.m11 * cy + m.m12 };
+      return { paint, r };
+    });
+    return tiles.includes(undefined) ? null : tiles;
+  };
   // The converter places an SVG shape at its box but measures the shape by the points of its path, and splits
   // each arc into equal pieces, so an arc across an axis lost its outermost point: the donut's 35% slice came
   // out 11px narrower and 11px left. These are the points it used (absolute commands only; d3 writes those).
@@ -1758,7 +1838,11 @@ export const convert = async ([frameName, windowOnly]) => {
     const layers = style.backgroundImage === 'none' ? [] : cssSplit(style.backgroundImage);
     const radial = node.fillPaints?.find((p) => p.type === 'GRADIENT_RADIAL');
     const angular = node.fillPaints?.find((p) => p.type === 'GRADIENT_ANGULAR');
-    if (layers.length > 1 && /^(auto(, |$))+$/.test(style.backgroundSize)) {
+    const sized = node.type === 'FRAME' && layers.length && !(/^(auto(, |$))+$/.test(style.backgroundSize) && /^(0% 0%(, |$))+$/.test(style.backgroundPosition)) && backgroundTiles(node, el, style, box, layers);
+    if (sized) {
+      node.fillPaints = (node.fillPaints ?? []).filter((p) => p.type === 'SOLID');
+      sized.forEach((t, i) => t && addLayer(node, `"${String(sized.length - i).padStart(3, '0')}`, { name: 'Background', fillPaints: [t.paint], size: { x: t.r.w, y: t.r.h }, transform: { m00: 1, m01: 0, m02: t.r.x, m10: 0, m11: 1, m12: t.r.y } }));
+    } else if (layers.length > 1 && /^(auto(, |$))+$/.test(style.backgroundSize)) {
       // The converter paints one layer of a layered background, and mixes up the rest. Figma stacks fills
       // too, but bottom first, where CSS lists the top layer first.
       const paints = layers.map((l) => gradientPaint(l, box, true));
