@@ -99,6 +99,11 @@ function copy(html) {
   throw new Error("Chrome didn't let the capture onto the clipboard.");
 }
 
+// Firefox gives extensions no debugger. There the page isn't grown, so a panel that scrolls inside it is cut off; masked
+// pictures and other sites' pictures that won't share themselves are left as they are; and the picture over the window
+// is the tab's own screenshot.
+const DEBUGGER = !!chrome.debugger;
+
 // layers: also our finished layers, which only check-native.mjs reads.
 async function capture(tab, { layers = false } = {}) {
   const target = { tabId: tab.id };
@@ -106,20 +111,24 @@ async function capture(tab, { layers = false } = {}) {
   await chrome.scripting.executeScript({ target, files: ['capture.js'] });
   await step(tab.id, 'fresh'); // before anything shows or grows
   // Chrome shows "started debugging this browser" while it's attached, so only for the capture.
-  await chrome.debugger.attach(debuggee, '1.3');
+  if (DEBUGGER) await chrome.debugger.attach(debuggee, '1.3');
+  const notes = [];
   try {
     // A picture of the window over it, so the reader doesn't watch the capture scroll down the page. Only for show.
-    const covered = await limit(chrome.debugger.sendCommand(debuggee, 'Page.captureScreenshot', { format: 'jpeg', quality: 85 }), 30)
-      .then(({ data }) => step(tab.id, 'coverUp', data, 30))
-      .then(() => true, () => false);
+    const picture = DEBUGGER
+      ? limit(chrome.debugger.sendCommand(debuggee, 'Page.captureScreenshot', { format: 'jpeg', quality: 85 }), 30).then(({ data }) => data)
+      : chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 85 }).then((url) => url.split(',')[1]);
+    const covered = await picture.then((data) => step(tab.id, 'coverUp', data, 30)).then(() => true, () => false);
     const view = await step(tab.id, 'viewport');
     const { dpr } = view;
-    const grown = await grow(tab.id, debuggee, view);
+    if (DEBUGGER) notes.push(await grow(tab.id, debuggee, view));
+    else if ((await step(tab.id, 'overflow')) > 0) notes.push("Firefox can't enlarge the page, so a panel that scrolls inside it is cut off where it ends on screen.");
     // The page's own animation loop runs in the page's world; tab.mjs runs in the extension's, so stop it here, after
     // the page has laid itself out at the new size.
     await chrome.scripting.executeScript({ target, world: 'MAIN', func: () => void (window.requestAnimationFrame = () => 0) });
     const { masks } = await step(tab.id, 'before');
-    for (let i = 0; i < masks; i++) {
+    if (!DEBUGGER && masks) notes.push(`${masks} picture${masks > 1 ? 's' : ''} drawn through a mask may come out unmasked: Firefox can't screenshot ${masks > 1 ? 'them' : 'it'} for an extension.`);
+    for (let i = 0; i < (DEBUGGER ? masks : 0); i++) {
       const shots = [];
       let at;
       for (const background of ['#fff', '#000']) {
@@ -129,14 +138,16 @@ async function capture(tab, { layers = false } = {}) {
       }
       await step(tab.id, 'unmask', [i, at && (await matte(shots, { left: 0, top: 0, width: at.width, height: at.height }, dpr))]);
     }
-    const others = await step(tab.id, 'otherSites');
+    const others = DEBUGGER ? await step(tab.id, 'otherSites') : [];
     if (others.length) await step(tab.id, 'give', await cached(debuggee, others));
-    return { ...(await finish(tab, target, layers)), grown, covered };
+    return { ...(await finish(tab, target, layers)), notes: notes.filter(Boolean), covered };
   } finally {
-    await chrome.debugger.sendCommand(debuggee, 'Emulation.clearDeviceMetricsOverride').catch(() => {});
-    await new Promise((r) => setTimeout(r, 100)); // the page back at its own size before it scrolls back
+    if (DEBUGGER) {
+      await chrome.debugger.sendCommand(debuggee, 'Emulation.clearDeviceMetricsOverride').catch(() => {});
+      await new Promise((r) => setTimeout(r, 100)); // the page back at its own size before it scrolls back
+    }
     await step(tab.id, 'uncover', null, 30).catch(() => {});
-    await chrome.debugger.detach(debuggee).catch(() => {});
+    if (DEBUGGER) await chrome.debugger.detach(debuggee).catch(() => {});
   }
 }
 
@@ -222,9 +233,9 @@ async function run(tab) {
   await remember();
   await show(tab.id, '…', '#777', 'Capturing…');
   try {
-    const { layers, missing, reverted, grown, unfetched } = await capture(tab);
+    const { layers, missing, reverted, notes: limits, unfetched } = await capture(tab);
     const notes = [
-      grown,
+      ...limits,
       missing.length && `Some icons came out as their names, not pictures: ${missing.join(', ')}.`,
       unfetched.length && `${unfetched.length} picture${unfetched.length > 1 ? 's' : ''} from other sites couldn't be read, so ${unfetched.length > 1 ? 'they were' : 'it was'} left out.`,
       reverted.length && `A few decorations were left out, as copying them moved the layout: ${reverted.join(', ')}.`,

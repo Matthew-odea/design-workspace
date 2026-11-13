@@ -68,3 +68,11 @@ Copy the current page to the clipboard as editable Figma layers.
 
 Still to take: the button on a page with "Copied. Paste into Figma with Cmd+V." showing, and the same page pasted in
 Figma with its layers panel open.
+
+## Firefox Add-ons
+
+The same listing text works, with one change: in Firefox, say that a panel that scrolls inside the page is cut off where
+it ends on screen, as Firefox doesn't let extensions enlarge the page. Upload `out/capture-to-figma-<version>-firefox.zip`
+(made by `node extension/pack.mjs`); it declares that it collects no data (`data_collection_permissions: none`), as
+nothing leaves the browser. Mozilla asks for the source of `capture.js`, which is bundled: give it this folder and
+`../page.mjs`, `../snapshot.mjs` and `../fonts.mjs`, built with `node extension/build.mjs`.

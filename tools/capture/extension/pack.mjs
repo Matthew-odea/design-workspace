@@ -1,14 +1,31 @@
-// Packs the extension for the Chrome Web Store: builds capture.js, then zips what Chrome loads into
-// out/capture-to-figma-<version>.zip (the source, these notes and the build script stay out).
+// Packs the extension for the Chrome Web Store and Firefox Add-ons: builds capture.js, then zips what the browser loads
+// into out/capture-to-figma-<version>-chrome.zip and -firefox.zip (the source, these notes and the build script stay
+// out). Firefox's copy runs its worker as a background script, and asks for neither the debugger nor memory, which
+// Firefox doesn't give extensions (worker.js manages without them).
 //   node extension/pack.mjs
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 
 const here = new URL('.', import.meta.url).pathname;
+const FILES = ['worker.js', 'capture.js', 'status.html', 'status.js', 'icons'];
 execFileSync(process.execPath, [`${here}build.mjs`], { stdio: 'inherit' });
-const { version } = JSON.parse(readFileSync(`${here}manifest.json`, 'utf8'));
-const zip = `${here}../out/capture-to-figma-${version}.zip`;
-mkdirSync(`${here}../out`, { recursive: true });
-rmSync(zip, { force: true });
-execFileSync('zip', ['-r', '-X', zip, 'manifest.json', 'worker.js', 'capture.js', 'status.html', 'status.js', 'icons'], { cwd: here, stdio: 'inherit' });
-console.log(`Packed ${zip}`);
+const manifest = JSON.parse(readFileSync(`${here}manifest.json`, 'utf8'));
+const firefox = {
+  ...manifest,
+  background: { scripts: ['worker.js'] },
+  permissions: manifest.permissions.filter((p) => !['debugger', 'system.memory'].includes(p)),
+  browser_specific_settings: { gecko: { id: 'capture-to-figma@design-workspace', strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } } },
+};
+const out = `${here}../out`;
+mkdirSync(out, { recursive: true });
+for (const [browser, m] of [['chrome', manifest], ['firefox', firefox]]) {
+  const dir = mkdtempSync(`${tmpdir()}/pack-`);
+  for (const f of FILES) cpSync(`${here}${f}`, `${dir}/${f}`, { recursive: true });
+  writeFileSync(`${dir}/manifest.json`, JSON.stringify(m, null, 2));
+  const zip = `${out}/capture-to-figma-${manifest.version}-${browser}.zip`;
+  rmSync(zip, { force: true });
+  execFileSync('zip', ['-r', '-X', '-q', zip, '.'], { cwd: dir });
+  rmSync(dir, { recursive: true, force: true });
+  console.log(`Packed ${zip}`);
+}
