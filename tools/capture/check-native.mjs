@@ -16,6 +16,8 @@ import { chromium } from 'playwright';
 import { tmpdir } from 'node:os';
 import { decodeFigmaData, parseClipboardHtml } from '@figit/fig-kiwi';
 import { loadLibrary } from './extension/library.mjs';
+import { findLibrary } from './extension/figma.mjs';
+import { encodeFigmaData } from '@figit/fig-kiwi';
 
 // A library as Figma's API describes it: one component set named after MUI's button, with its properties' ids.
 const BUTTON = {
@@ -39,6 +41,27 @@ const library = await loadLibrary('https://www.figma.com/design/AbC123/Test-libr
 const button = library.components.Button;
 if (Object.keys(library.components).join() !== 'Button,Stack,Link' || button.text !== 'Label' || JSON.stringify(button.parts) !== '{"Start Icon":"startIcon","End Icon":"endIcon"}' || button.variants.Variant?.length !== 3)
   throw new Error(`the library table came out ${JSON.stringify(library)}`);
+
+// Finding the library by itself, from a signed-in Figma with two libraries: the one with both of the page's components
+// wins, and each set's variants, text and icons come from its canvas.
+{
+  const canvas = (key) => encodeFigmaData({ type: 'NODE_CHANGES', sessionID: 0, ackID: 0, nodeChanges: [{ guid: { sessionID: 1, localID: 2 }, phase: 'CREATED', type: 'FRAME', name: '<Button>', isStateGroup: true, componentKey: key,
+    stateGroupPropertyValueOrders: [{ property: 'Size', values: ['Large', 'Small'] }],
+    componentPropDefs: [{ id: { sessionID: 3, localID: 4 }, name: 'Label', type: 'TEXT' }, { id: { sessionID: 3, localID: 5 }, name: 'Icon?', type: 'BOOL' }] }] }).figBytes;
+  const reply = (body) => ({ ok: true, status: 200, json: async () => body, arrayBuffer: async () => body });
+  const figma = async (path) => {
+    if (path.includes('query=Button')) return reply({ meta: { state_groups: [{ name: '<Button>', key: 'a', version: '1', library_key: 'lk-A' }, { name: 'Button', key: 'b', version: '1', library_key: 'lk-B' }] } });
+    if (path.includes('query=Chip')) return reply({ meta: { state_groups: [{ name: '<Chip>', key: 'c', version: '1', library_key: 'lk-B' }] } });
+    const set = /state_group\/(\w)\//.exec(path)?.[1];
+    return set ? reply(canvas(set).buffer) : { ok: false, status: 404 };
+  };
+  const cache = {};
+  const found = await findLibrary(['Button', 'Chip'], { get: figma, cache });
+  const button = found?.components.Button;
+  if (found?.key !== 'lk-B' || button?.key !== 'b' || button.text !== 'Label' || button.variants.Size?.join() !== 'Large,Small' || button.parts['Icon?'] !== 'icon' || Object.keys(cache).join() !== 'b@1,c@1')
+    throw new Error(`finding the library by itself came out ${JSON.stringify(found)}`);
+  if ((await findLibrary(['Button'], { get: async () => ({ ok: false, status: 401 }) })) !== null) throw new Error("signed out of Figma, finding the library by itself didn't give up");
+}
 
 const here = new URL('.', import.meta.url).pathname;
 const dir = mkdtempSync(`${tmpdir()}/native-`);
