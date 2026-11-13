@@ -1940,8 +1940,9 @@ export const convert = async ([frameName, windowOnly]) => {
     if (style.position !== 'static' || !el.children.length || (width && height && !positionedOnly(el))) continue;
     // Its lowest layer: a sheet's body holds a sticky table header at z-index 10, and lifted by that, the whole body
     // went over the sheet's footer, which comes later at z 0 (oral-instructor add-students-csv-problems).
+    // Nothing positioned inside (an icon's SVG, which counts as holding only positioned boxes) leaves it where it is.
     const z = Math.min(...layerZ(el));
-    if (!(z >= 0)) continue;
+    if (!(z >= 0 && z < Infinity)) continue;
     const siblings = kids.get(key(node.parentIndex.guid)) ?? [];
     const under = siblings.filter((n) => {
       const sibling = n !== node && elements.get(key(n.guid));

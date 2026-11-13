@@ -41,6 +41,7 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
   <div style="width:24px;height:24px;border-radius:50%;border:4px solid #ddd;border-top-color:#07a;transform:rotate(45deg)"></div>
   <p style="font-variant-numeric:tabular-nums">111</p>
   <p>1 row</p>
+  <div style="position:relative;width:24px;height:24px"><svg width="24" height="24"><rect width="24" height="24" fill="#f0f"/></svg><div style="position:absolute;inset:0;background:#fff">Cover</div></div>
   <ul style="padding-left:40px"><li>Outside</li></ul>
   <pre class="cue" style="width:200px;overflow:auto;padding:16px;margin:0;font:13px 'Fira Code';font-feature-settings:'calt' 0">a <= b and a very long line that runs past the box</pre>
   <p style="width:60px">alpha beta gamma</p>
@@ -183,6 +184,9 @@ try {
     const cue = parent(text(/^a <= b/));
     const cues = nodes.filter((n) => n.name === 'Background' && byGuid.get(key(n.parentIndex.guid)) === cue);
     if (cue.fillPaints.some((p) => p.type !== 'SOLID') || cues.length !== 3 || !cues.some((n) => Math.round(n.size.x) === 12 && Math.round(n.transform.m02) === Math.round(cue.size.x) - 12)) fail('the code block\'s scroll cue isn\'t a 32px fade and two 12px shadows, so it draws as bands');
+    const magenta = nodes.find((n) => n.fillPaints?.some((p) => p.color && p.color.r === 1 && !p.color.g && p.color.b === 1));
+    const covered = (n) => chain(n).reverse().join('/'); // its keys from the frame down, which sort in paint order
+    if (!magenta || !(covered(magenta) < covered(parent(text(/^Cover$/))))) fail('an icon with nothing positioned in it was lifted over the positioned box that covers it');
     const lt = (n) => n && blobs[n.derivedTextData.glyphs.find((g) => g.firstCharacter === 2).commandsBlob].bytes.join();
     if (lt(text(/^a <= b/)) === lt(text(/^n <= 1 = 2$/))) fail('a code block with calt off drew Fira Code\'s <= ligature');
     if (!kidsOf(parent(text(/^Close$/))).some((n) => n.name === 'Outline')) fail('the focused button in a modal dialog lost its ring');
@@ -201,7 +205,7 @@ try {
     // Baked, it's a screenshot at least as wide as it shows (80px); unbaked, the 8px SVG drawn at 4x.
     const masked = nodes.find((n) => Math.round(n.size?.x) === 80 && Math.round(n.size?.y) === 40)?.fillPaints?.find((p) => p.type === 'IMAGE');
     if (!(new DataView(new Uint8Array(blobs[masked?.image.dataBlob]?.bytes ?? 24).buffer).getUint32(16) >= 80)) fail('the picture with two masks wasn\'t drawn through its masks');
-    console.log(`ok (${how}): circles, half circles, select, radios, date, textarea, dashes, rings, marker, symbols, raised menu, webcam under the dialog, modal dialog and its focus ring, spinner, tabular digits, outside bullet, scroll cue, calt off, wrapping, blank lines, ligature, icon font and masked picture all drawn`);
+    console.log(`ok (${how}): circles, half circles, select, radios, date, textarea, dashes, rings, marker, symbols, raised menu, webcam under the dialog, modal dialog and its focus ring, spinner, tabular digits, outside bullet, scroll cue, calt off, an icon under a positioned box, wrapping, blank lines, ligature, icon font and masked picture all drawn`);
   }
   checkSnapshot(copied);
 } finally {
