@@ -1,4 +1,4 @@
-// Capture to Figma: a click on the toolbar button captures the top of the tab, one window high, as Figma layers and copies them,
+// Capture to Figma: a click on the toolbar button captures the whole page in the tab, as Figma layers, and copies them,
 // for Cmd+V in Figma. The steps run in the tab (capture.js, built from tab.mjs); the worker takes the screenshots that
 // only it can, for pictures with masks.
 
@@ -17,12 +17,33 @@ const step = (tabId, name, arg) =>
       return result?.ok;
     });
 
-// Chrome takes at most two screenshots a second, and the page needs a frame to show a change before one.
-let lastShot = 0;
-async function shoot(windowId) {
-  await new Promise((r) => setTimeout(r, Math.max(150, lastShot + 550 - Date.now())));
-  lastShot = Date.now();
-  return chrome.tabs.captureVisibleTab(windowId, { format: 'png' });
+// The grown viewport, through the debugger, which captureVisibleTab can't see past. The page needs a frame to show a
+// change before a screenshot.
+async function shoot(debuggee) {
+  await new Promise((r) => setTimeout(r, 150));
+  const { data } = await chrome.debugger.sendCommand(debuggee, 'Page.captureScreenshot', { format: 'png' });
+  return `data:image/png;base64,${data}`;
+}
+
+// Grow the viewport until no panel scrolls, as capture.mjs grows its window: an app that scrolls a panel, not the
+// page (MUI's dashboard), showed 842px of 1,745. Panels with a fixed height don't grow with it, so stop, and undo the
+// last step, as soon as growing stops helping.
+const MAX_HEIGHT = 65536;
+async function grow(tabId, debuggee) {
+  const { width, height } = await step(tabId, 'viewport');
+  const size = (h) => chrome.debugger.sendCommand(debuggee, 'Emulation.setDeviceMetricsOverride', { width, height: h, deviceScaleFactor: 0, mobile: false });
+  let [shown, extra] = [height, await step(tabId, 'overflow')];
+  while (extra > 0 && shown < MAX_HEIGHT) {
+    const next = Math.min(shown + extra, MAX_HEIGHT);
+    await size(next);
+    await new Promise((r) => setTimeout(r, 300));
+    const left = await step(tabId, 'overflow');
+    if (left >= extra) {
+      await size(shown);
+      break;
+    }
+    [shown, extra] = [next, left];
+  }
 }
 
 // A screenshot over white and one over black give the picture with its transparency: a pixel of colour c and opacity a
@@ -58,20 +79,34 @@ function copy(html) {
 
 async function capture(tab) {
   const target = { tabId: tab.id };
+  const debuggee = { tabId: tab.id };
   await chrome.scripting.executeScript({ target, files: ['capture.js'] });
-  // The page's own animation loop runs in the page's world; tab.mjs runs in the extension's, so stop it here.
-  await chrome.scripting.executeScript({ target, world: 'MAIN', func: () => void (window.requestAnimationFrame = () => 0) });
-  const { masks, scale } = await step(tab.id, 'before');
-  for (let i = 0; i < masks; i++) {
-    const shots = [];
-    let at;
-    for (const background of ['#fff', '#000']) {
-      at = await step(tab.id, 'solo', [i, background]);
-      if (!at) break; // out of view, so not in the capture
-      shots.push(await shoot(tab.windowId));
+  // Chrome shows "started debugging this browser" while it's attached, so only for the capture.
+  await chrome.debugger.attach(debuggee, '1.3');
+  try {
+    await grow(tab.id, debuggee);
+    // The page's own animation loop runs in the page's world; tab.mjs runs in the extension's, so stop it here, after
+    // the page has laid itself out at the new size.
+    await chrome.scripting.executeScript({ target, world: 'MAIN', func: () => void (window.requestAnimationFrame = () => 0) });
+    const { masks, scale } = await step(tab.id, 'before');
+    for (let i = 0; i < masks; i++) {
+      const shots = [];
+      let at;
+      for (const background of ['#fff', '#000']) {
+        at = await step(tab.id, 'solo', [i, background]);
+        if (!at) break; // out of view, so not in the capture
+        shots.push(await shoot(debuggee));
+      }
+      await step(tab.id, 'unmask', [i, at && (await matte(shots, at, scale))]);
     }
-    await step(tab.id, 'unmask', [i, at && (await matte(shots, at, scale))]);
+    return await finish(tab, target);
+  } finally {
+    await chrome.debugger.sendCommand(debuggee, 'Emulation.clearDeviceMetricsOverride').catch(() => {});
+    await chrome.debugger.detach(debuggee).catch(() => {});
   }
+}
+
+async function finish(tab, target) {
   const result = await step(tab.id, 'after', tab.title || new URL(tab.url).host);
   // The clipboard gets the snapshot, which both Figma apps take from Chrome; result.html, our finished layers, is for
   // check-native.mjs, since Figma's desktop app drops those from a Chrome copy.

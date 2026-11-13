@@ -14,6 +14,19 @@ export const scrollToTop = (within) => {
   for (const el of root ? [root, ...root.querySelectorAll('*')] : []) if (el.scrollTop || el.scrollLeft) el.scrollTo({ top: 0, left: 0, behavior: 'instant' }); // not glided there by scroll-behavior: smooth
 };
 
+// How much more the page, or the box `within` names, would need to show without scrolling: the most any panel scrolls.
+export const overflow = (within) => {
+  const root = within ? document.querySelector(within) : document.documentElement;
+  if (!root) return 0;
+  let most = within ? 0 : document.documentElement.scrollHeight - innerHeight;
+  for (const el of [root, ...root.querySelectorAll('*')]) {
+    const style = getComputedStyle(el);
+    // A closed menu can be a 0px, hidden box that still reports its contents' scrollHeight.
+    if (el.clientHeight && style.visibility !== 'hidden' && /auto|scroll/.test(style.overflowY)) most = Math.max(most, el.scrollHeight - el.clientHeight);
+  }
+  return most;
+};
+
 // Material icons are words ("add_circle") that the icon font draws as a picture. Figma doesn't have the font, so it would
 // show the word. Mark each icon with the glyph it needs, for iconGlyphs (fonts.mjs) to draw, and placeIcons to swap in.
 export const findIcons = (pattern) => {

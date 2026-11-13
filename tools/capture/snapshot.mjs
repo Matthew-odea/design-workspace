@@ -78,10 +78,12 @@ export async function snapshot(title = document.title) {
     fonts[key].usages.push({ ...usage, metrics: { fontBoundingBoxAscent: m.fontBoundingBoxAscent, fontBoundingBoxDescent: m.fontBoundingBoxDescent } });
   };
 
-  // The extension takes one window, so leave out what's wholly outside it: Wikipedia's article was 27,829 elements, too
-  // many to paste, and Figma doesn't clip the frame. An element outside stays when something inside it shows.
-  // A box with no size (display: contents, an empty span) reports the page's corner, so it doesn't count.
-  const shows = (r) => (r.width > 0 || r.height > 0) && r.right >= 0 && r.bottom >= 0 && r.left <= innerWidth && r.top <= innerHeight;
+  // The whole page, from the top (the extension scrolls there first), so boxes are where the page lays them out. Leave
+  // out what's wholly off it, and stop boxes at its bottom edge, or Figma grows the frame to them. An element off the
+  // page stays when something inside it shows. A box with no size (display: contents, an empty span) reports the
+  // page's corner, so it doesn't count.
+  const page = { width: document.documentElement.scrollWidth, height: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) };
+  const shows = (r) => (r.width > 0 || r.height > 0) && r.right >= 0 && r.bottom >= 0 && r.left <= page.width && r.top <= page.height;
 
   let floats;
   const hasFloat = () => (floats ??= [...document.querySelectorAll('body *')].some((e) => getComputedStyle(e).float !== 'none'));
@@ -205,11 +207,11 @@ export async function snapshot(title = document.title) {
     }
     // A box that runs past the window's bottom (a page-length background, the body) stops at it, as Figma would grow
     // the frame to it: Wikipedia's article came out 43,080px tall.
-    if (box.bottom > innerHeight) {
-      const height = Math.max(0, innerHeight - Math.max(box.top, 0));
+    if (box.bottom > page.height) {
+      const height = Math.max(0, page.height - Math.max(box.top, 0));
       node.rect.height = height;
       Object.assign(styles, { height: `${height}px`, minHeight: '0px', maxHeight: 'none' });
-      if (box.top < innerHeight) styles.overflow = 'hidden';
+      if (box.top < page.height) styles.overflow = 'hidden';
     }
     return node;
   };
@@ -218,9 +220,10 @@ export async function snapshot(title = document.title) {
     const root = element(document.documentElement);
     await Promise.all(pending);
     const view = { x: 0, y: 0, width: innerWidth, height: innerHeight };
-    Object.assign(root.styles, { height: `${innerHeight}px`, overflow: 'hidden' }); // the window, clipped
-    root.rect = { ...view };
-    const doc = { documentTitle: title, root, documentRect: view, viewportRect: view, devicePixelRatio, version: 2, assets, fonts };
+    const whole = { x: 0, y: 0, ...page };
+    Object.assign(root.styles, { height: `${page.height}px`, overflow: 'hidden' }); // the page, clipped
+    root.rect = { ...whole };
+    const doc = { documentTitle: title, root, documentRect: whole, viewportRect: view, devicePixelRatio, version: 2, assets, fonts };
     Object.defineProperty(doc, 'count', { value: next }); // elements and text runs, for the extension's message
     return doc;
   } finally {

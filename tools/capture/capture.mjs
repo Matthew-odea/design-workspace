@@ -233,18 +233,7 @@ async function inPage(step, arg) {
 }
 
 // How much taller the window needs to be for the page (or just the panel matching `within`) to stop scrolling.
-const overflow = (within) =>
-  page.evaluate((within) => {
-    const root = within ? document.querySelector(within) : document.documentElement;
-    if (!root) return 0;
-    let most = within ? 0 : document.documentElement.scrollHeight - innerHeight;
-    for (const el of [root, ...root.querySelectorAll('*')]) {
-      const style = getComputedStyle(el);
-      // A closed menu can be a 0px, hidden box that still reports its contents' scrollHeight.
-      if (el.clientHeight && style.visibility !== 'hidden' && /auto|scroll/.test(style.overflowY)) most = Math.max(most, el.scrollHeight - el.clientHeight);
-    }
-    return most;
-  }, within);
+const overflow = (within) => inPage('overflow', within);
 
 // Grow the window until nothing scrolls. Panels with a fixed height don't grow with the window,
 // so stop, and undo the last step, as soon as growing stops helping.

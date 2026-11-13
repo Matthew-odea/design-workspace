@@ -52,9 +52,31 @@ async function pageFonts() {
 let fontNames;
 let missing = [];
 
+// For the worker, which grows the tab's viewport until nothing scrolls, as capture.mjs grows its window.
+export const overflow = () => steps.overflow();
+export const viewport = () => ({ width: innerWidth, height: innerHeight });
+
+// Pictures below the fold load once scrolled to (loading="lazy", or a script watching), and the capture takes the whole
+// page, so pass down it once before anything is frozen, then wait for what started loading.
+async function loadLazy() {
+  for (const img of document.images) if (img.loading === 'lazy') img.loading = 'eager';
+  const step = innerHeight * 0.9;
+  for (let y = 0, i = 0; y < document.documentElement.scrollHeight && i < 60; y += step, i++) {
+    scrollTo({ top: y, behavior: 'instant' });
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  scrollTo({ top: 0, behavior: 'instant' });
+  await Promise.all([...document.images].filter((img) => !img.complete).map((img) => new Promise((r) => {
+    img.addEventListener('load', r, { once: true });
+    img.addEventListener('error', r, { once: true });
+    setTimeout(r, 3000);
+  })));
+}
+
 export async function before() {
   if (document.documentElement.dataset.captured !== undefined) throw new Error('This tab was captured already. Reload it to capture it again.');
   document.documentElement.dataset.captured = '';
+  await loadLazy();
   steps.scrollToTop();
   steps.freeze();
   steps.liftDialogs();
@@ -73,7 +95,9 @@ let alone;
 export function solo([i, background]) {
   alone ??= document.head.appendChild(document.createElement('style'));
   alone.textContent = `html { background: ${background} !important; } body { background: transparent !important; } body * { visibility: hidden !important; } img[data-solo="${i}"] { visibility: visible !important; }`;
-  const { left, top, width, height } = document.querySelector(`img[data-solo="${i}"]`).getBoundingClientRect();
+  const img = document.querySelector(`img[data-solo="${i}"]`);
+  img.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); // the screenshot only sees the window
+  const { left, top, width, height } = img.getBoundingClientRect();
   return left >= 0 && top >= 0 && left + width <= innerWidth && top + height <= innerHeight ? { left, top, width, height } : null;
 }
 export const unmask = async ([i, src]) => (alone?.remove(), (alone = null), src && (await steps.unmask([`img[data-solo="${i}"]`, src])));
@@ -81,6 +105,7 @@ export const unmask = async ([i, src]) => (alone?.remove(), (alone = null), src 
 export async function after(frameName) {
   alone?.remove();
   const reverted = await steps.prepare([fontNames, Intl.DateTimeFormat().resolvedOptions().locale]);
+  steps.scrollToTop(); // the masked pictures' screenshots scrolled the page
   const doc = await snapshot(frameName); // before convert(), which leaves marks on the page
   // Our finished layers, for check-native.mjs only, so a page they fail on still copies (Tailwind's home: a blend mode
   // the payload format has no name for).
