@@ -37,7 +37,41 @@ const base64 = (text) => {
   return btoa(s);
 };
 
-export async function snapshot(title = document.title, given = {}) {
+// An MUI component as the same component in a Figma library that mirrors MUI, from the library's table
+// (extension/libraries/): its variants from the element's classes (MuiButton-outlined, MuiButton-sizeSmall,
+// Mui-disabled), its text, and which of its parts (a start icon) it has. Only values the library offers, as Figma drops
+// an instance whose variant doesn't exist. Null for anything else.
+const STATES = { disabled: 'Mui-disabled', focused: 'Mui-focusVisible', checked: 'Mui-checked', selected: 'Mui-selected', error: 'Mui-error', expanded: 'Mui-expanded' };
+export function fromLibrary(el, library) {
+  const root = [...el.classList].filter((c) => /^Mui\w+-root$/.test(c)).at(-1);
+  const entry = root && library.components[root.slice(3, -5)];
+  if (!entry) return null;
+  const prefix = root.slice(0, -5);
+  const mods = new Set([...el.classList].filter((c) => c.startsWith(`${prefix}-`)).map((c) => c.slice(prefix.length + 1).toLowerCase()));
+  const has = (state) => el.classList.contains(STATES[state]) || (state === 'disabled' && el.disabled === true);
+  const variantProps = {};
+  for (const [prop, options] of Object.entries(entry.variants ?? {})) {
+    const p = prop.toLowerCase().replace(/\s+/g, '');
+    const plain = (o) => o.toLowerCase().replace(/\s+/g, '');
+    let hit = options.find((o) => mods.has(plain(o)) || mods.has(p + plain(o)));
+    if (!hit && p === 'state') {
+      const state = ['disabled', 'focused', 'selected'].find(has) ?? 'enabled';
+      hit = options.find((o) => plain(o) === state);
+    }
+    if (!hit && p in STATES) hit = options.find((o) => (has(p) ? /^(true|yes|on)$/i : /^(false|no|off)$/i).test(o));
+    if (hit) variantProps[prop] = hit;
+  }
+  if (entry.text) {
+    const copy = el.cloneNode(true);
+    for (const icon of copy.querySelectorAll('svg, [data-icon], .material-icons, [class*="material-symbols"]')) icon.remove();
+    const text = copy.textContent.trim();
+    if (text) variantProps[entry.text] = text;
+  }
+  for (const [prop, part] of Object.entries(entry.parts ?? {})) variantProps[prop] = !!el.querySelector(`.${prefix}-${part}`);
+  return { assetKey: entry.key, variantProps };
+}
+
+export async function snapshot(title = document.title, given = {}, library = null) {
   // A plain <div> in a blank frame gives the defaults to leave out.
   const blank = document.body.appendChild(document.createElement('iframe'));
   blank.style.cssText = 'position: fixed; left: -10000px; width: 100px; height: 100px; visibility: hidden';
@@ -170,6 +204,9 @@ export async function snapshot(title = document.title, given = {}) {
       } catch {}
       node.figmaComponentMetadata = { assetKey, ...(variantProps && { variantProps }) };
       components++;
+    } else if (library) {
+      const linked = fromLibrary(el, library);
+      if (linked) (node.figmaComponentMetadata = linked), components++;
     }
     if (tag === 'SVG') {
       if (!shows(box)) return null;

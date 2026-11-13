@@ -55,8 +55,10 @@ Copy the current page to the clipboard as editable Figma layers.
 - **clipboardWrite:** puts the captured layers on the clipboard, for pasting into Figma.
 - **system.memory:** checks free memory before enlarging the viewport, so a long page can't run the computer out of
   memory; it stops early and says so instead.
-- **storage:** remembers, for the browser session only, which tabs are mid-capture, so if Chrome stops the extension
-  part way it can say so on that tab.
+- **storage:** keeps the component list of a Figma library the reader chose in the options, and remembers, for the
+  browser session only, which tabs are mid-capture, so if Chrome stops the extension part way it can say so on that tab.
+- **api.figma.com (optional, asked for in the options):** reads the component names and properties of a Figma library
+  the reader links to, with their own access token, so MUI components paste as that library's components.
 
 ## Data use (the dashboard's privacy practices form)
 

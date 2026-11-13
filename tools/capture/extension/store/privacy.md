@@ -12,7 +12,12 @@ until you click.
 **Where it goes.** Only to your clipboard. The extension has no server and sends nothing to its developer or anyone else.
 It has no analytics and no tracking.
 
-**What it keeps.** While a capture is running, it notes the tab's number in the browser's session storage, so it can tell
+**Your Figma library, if you choose one.** In the options you can give it a link to a Figma library file and a Figma
+access token. It uses the token once, to read that file's component names and properties from Figma's API
+(api.figma.com), and doesn't keep the token. It keeps the list of components in the browser's local storage until you
+choose "Stop using it".
+
+**What it keeps.** Besides a chosen library's component list: while a capture is running, it notes the tab's number in the browser's session storage, so it can tell
 you if the capture stopped part way. That note is deleted when the capture ends, and the browser clears it when it
 closes. Nothing else is stored.
 

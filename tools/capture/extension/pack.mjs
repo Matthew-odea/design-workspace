@@ -8,7 +8,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 
 const here = new URL('.', import.meta.url).pathname;
-const FILES = ['worker.js', 'capture.js', 'status.html', 'status.js', 'icons'];
+const FILES = ['worker.js', 'capture.js', 'status.html', 'status.js', 'options.html', 'options.js', 'library.mjs', 'icons'];
 execFileSync(process.execPath, [`${here}build.mjs`], { stdio: 'inherit' });
 const manifest = JSON.parse(readFileSync(`${here}manifest.json`, 'utf8'));
 const firefox = {

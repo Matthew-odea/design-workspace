@@ -104,8 +104,14 @@ function copy(html) {
 // is the tab's own screenshot.
 const DEBUGGER = !!chrome.debugger;
 
-// layers: also our finished layers, which only check-native.mjs reads.
-async function capture(tab, { layers = false } = {}) {
+// The Figma library the reader chose in the options (options.html), whose components MUI's paste as: its table, read
+// from the library by library.mjs. Null for none.
+const chosenLibrary = () => chrome.storage.local.get('library').then(({ library }) => library ?? null, () => null);
+
+// layers: also our finished layers, which only check-native.mjs reads. library: a library's table, in place of the one
+// chosen in the options.
+async function capture(tab, { layers = false, library } = {}) {
+  library ??= await chosenLibrary();
   const target = { tabId: tab.id };
   const debuggee = { tabId: tab.id };
   await chrome.scripting.executeScript({ target, files: ['capture.js'] });
@@ -140,7 +146,7 @@ async function capture(tab, { layers = false } = {}) {
     }
     const others = DEBUGGER ? await step(tab.id, 'otherSites') : [];
     if (others.length) await step(tab.id, 'give', await cached(debuggee, others));
-    return { ...(await finish(tab, target, layers)), notes: notes.filter(Boolean), covered };
+    return { ...(await finish(tab, target, layers, library)), notes: notes.filter(Boolean), covered, library: library?.name };
   } finally {
     if (DEBUGGER) {
       await chrome.debugger.sendCommand(debuggee, 'Emulation.clearDeviceMetricsOverride').catch(() => {});
@@ -179,8 +185,8 @@ async function cached(debuggee, urls) {
   return blobs;
 }
 
-async function finish(tab, target, layers) {
-  const result = await step(tab.id, 'after', [tab.title || new URL(tab.url).host, layers]);
+async function finish(tab, target, layers, library) {
+  const result = await step(tab.id, 'after', [tab.title || new URL(tab.url).host, layers, library]);
   // The clipboard gets the snapshot, which both Figma apps take from Chrome; result.html, our finished layers, is for
   // check-native.mjs, since Figma's desktop app drops those from a Chrome copy.
   await chrome.scripting.executeScript({ target, args: [result.snapshot], func: copy });
@@ -233,9 +239,10 @@ async function run(tab) {
   await remember();
   await show(tab.id, '…', '#777', 'Capturing…');
   try {
-    const { layers, missing, reverted, notes: limits, unfetched } = await capture(tab);
+    const { layers, missing, reverted, notes: limits, unfetched, components, library } = await capture(tab);
     const notes = [
       ...limits,
+      components && `${components} component${components > 1 ? 's' : ''} will paste as ${library ?? 'library'} instances, if your Figma file has that library.`,
       missing.length && `Some icons came out as their names, not pictures: ${missing.join(', ')}.`,
       unfetched.length && `${unfetched.length} picture${unfetched.length > 1 ? 's' : ''} from other sites couldn't be read, so ${unfetched.length > 1 ? 'they were' : 'it was'} left out.`,
       reverted.length && `A few decorations were left out, as copying them moved the layout: ${reverted.join(', ')}.`,

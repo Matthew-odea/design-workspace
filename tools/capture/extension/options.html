@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Capture to Figma options</title>
+<style>
+  body { margin: 0; padding: 16px; width: 440px; font: 13px/1.5 system-ui, sans-serif; color: #1f1f1f; background: #fff; }
+  h1 { font-size: 14px; margin: 0 0 4px; }
+  p { margin: 0 0 10px; color: #555; }
+  label { display: block; font-weight: 600; margin: 10px 0 4px; }
+  input { box-sizing: border-box; width: 100%; font: inherit; padding: 5px 7px; }
+  button { font: inherit; margin-top: 12px; padding: 5px 12px; }
+  #status { margin-top: 12px; white-space: pre-line; color: #1f1f1f; }
+  @media (prefers-color-scheme: dark) { body { color: #eee; background: #2a2a2a; } p { color: #aaa; } #status { color: #eee; } }
+</style>
+<h1>Paste MUI components as your library's components</h1>
+<p>Buttons, chips and other MUI components can paste as instances of a Figma library whose components are named after MUI's, such as "&lt;Button&gt;", with their variants and text. The Figma file you paste into needs that library added.</p>
+<label for="link">Link to the library file</label>
+<input id="link" placeholder="https://www.figma.com/design/…">
+<label for="token">Figma access token</label>
+<input id="token" type="password" autocomplete="off" placeholder="From Figma's settings, under Security">
+<p>Used once, to read the library's components from Figma. It isn't kept.</p>
+<button id="load">Use this library</button> <button id="clear" hidden>Stop using it</button>
+<div id="status"></div>
+<script type="module" src="options.js"></script>

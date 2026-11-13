@@ -26,5 +26,12 @@
     "32": "icons/32.png",
     "48": "icons/48.png",
     "128": "icons/128.png"
-  }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": false
+  },
+  "optional_host_permissions": [
+    "https://api.figma.com/*"
+  ]
 }

@@ -159,15 +159,15 @@ export function solo([i, background]) {
 }
 export const unmask = async ([i, src]) => (alone?.remove(), (alone = null), src && (await steps.unmask([`img[data-solo="${i}"]`, src])));
 
-export async function after([frameName, withLayers]) {
+export async function after([frameName, withLayers, library]) {
   alone?.remove();
   const reverted = await steps.prepare([fontNames, Intl.DateTimeFormat().resolvedOptions().locale]);
   steps.scrollToTop(); // the masked pictures' screenshots scrolled the page
-  const doc = await snapshot(frameName, given); // before convert(), which leaves marks on the page
+  const doc = await snapshot(frameName, given, library); // before convert(), which leaves marks on the page
   // Our finished layers, for check-native.mjs only: Figma's desktop app drops them from a Chrome copy, and they fetch
   // fonts from Fontsource. A page they fail on still copies (Tailwind's home: a blend mode the payload has no name for).
   const html = withLayers ? await steps.convert([frameName, true]).then((r) => r.html, () => null) : null;
-  return { html, snapshot: snapshotHtml(doc), unfetched: doc.unfetched, layers: doc.count, missing, reverted: [...new Set(reverted)] };
+  return { html, snapshot: snapshotHtml(doc), unfetched: doc.unfetched, components: doc.components, layers: doc.count, missing, reverted: [...new Set(reverted)] };
 }
 
 // Pictures from other sites, for the worker to read from the browser's cache and give back for the snapshot: some won't

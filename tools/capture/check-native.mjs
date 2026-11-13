@@ -15,6 +15,30 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { chromium } from 'playwright';
 import { tmpdir } from 'node:os';
 import { decodeFigmaData, parseClipboardHtml } from '@figit/fig-kiwi';
+import { loadLibrary } from './extension/library.mjs';
+
+// A library as Figma's API describes it: one component set named after MUI's button, with its properties' ids.
+const BUTTON = {
+  Size: { type: 'VARIANT', variantOptions: ['Large', 'Medium', 'Small'] },
+  Color: { type: 'VARIANT', variantOptions: ['Primary', 'Secondary', 'Error'] },
+  State: { type: 'VARIANT', variantOptions: ['Enabled', 'Hovered', 'Focused', 'Pressed', 'Disabled'] },
+  Variant: { type: 'VARIANT', variantOptions: ['Contained', 'Outlined', 'Text'] },
+  'Label#11069:169': { type: 'TEXT' },
+  'Start Icon#9973:33': { type: 'BOOLEAN' },
+  'End Icon#9974:219': { type: 'BOOLEAN' },
+  '↳ Start Icon#9975:0': { type: 'INSTANCE_SWAP' },
+};
+const api = async (url) => ({
+  ok: true,
+  status: 200,
+  json: async () => (url.includes('component_sets')
+    ? { meta: { component_sets: [{ key: '1d78fa5a60e798eef0263e92307d0a5d8c9463f7', name: '<Button>', node_id: '1:2' }, { key: 'x', name: 'Card / header', node_id: '1:3' }] } }
+    : { name: 'Test library', nodes: { '1:2': { document: { componentPropertyDefinitions: BUTTON } }, '1:3': { document: {} } } }),
+});
+const library = await loadLibrary('https://www.figma.com/design/AbC123/Test-library', 'token', api);
+const button = library.components.Button;
+if (Object.keys(library.components).join() !== 'Button' || button.text !== 'Label' || JSON.stringify(button.parts) !== '{"Start Icon":"startIcon","End Icon":"endIcon"}' || button.variants.Variant?.length !== 3)
+  throw new Error(`the library table came out ${JSON.stringify(library)}`);
 
 const here = new URL('.', import.meta.url).pathname;
 const dir = mkdtempSync(`${tmpdir()}/native-`);
@@ -48,6 +72,7 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
   <p style="font:16px 'Fira Code'">n <= 1 = 2</p>
   <span style="font:24px 'Material Symbols Outlined'">home</span>
   <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Crect width='8' height='4' fill='red'/%3E%3C/svg%3E" style="width:80px;height:40px;mask-image:linear-gradient(to right, transparent, #000), linear-gradient(#000, transparent);mask-composite:intersect">
+  <button id="mui-button" class="MuiButton-root MuiButton-outlined MuiButton-sizeSmall MuiButton-colorSecondary"><span class="MuiButton-startIcon"><svg width="16" height="16"><rect width="16" height="16"/></svg></span>Save draft</button>
   <button id="tagged" data-figma-asset-key="1d78fa5a60e798eef0263e92307d0a5d8c9463f7" data-figma-variant-props='{"Variant":"Outlined","Label":"Save"}'>Save</button>
   <p id="inline">Inline <b>bold</b> <a href="#">link</a> 4.6<span>&nbsp;</span>billion end</p>
   <p id="boxed" style="width:300px">An orrery (<span style="border-bottom:1px dotted">/ˈɒr.ə.ri/</span> <span style="display:inline-block;width:18px;height:14px;background:#36c"></span>) is a mechanical model of the Solar System that shows the planets.</p>
@@ -93,10 +118,10 @@ async function throughExtension() {
     await new Promise((r) => other.listen(0, '127.0.0.1', r));
     await page.goto(`http://127.0.0.1:${other.address().port}/`, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
-    const { html, snapshot, covered } = await worker.evaluate(async () => {
+    const { html, snapshot, covered } = await worker.evaluate(async (library) => {
       const [tab] = await chrome.tabs.query({ url: 'http://127.0.0.1/*' });
-      return self.capture(tab, { layers: true });
-    });
+      return self.capture(tab, { layers: true, library });
+    }, library);
     if (!covered) throw new Error('the extension: no picture of the window covered the page while it captured');
     writeFileSync(`${here}out/native-check/page.extension.html`, html); // beside capture.mjs's, to compare
     writeFileSync(`${here}out/native-check/page.snapshot.html`, snapshot);
@@ -255,6 +280,11 @@ function checkSnapshot(html) {
   const after = boxed?.childNodes.find((c) => c.tag === 'SPAN' && c.styles.whiteSpace === 'nowrap' && /^\) is a/.test(plain(textOf(c))));
   const next = boxed?.childNodes[boxed.childNodes.indexOf(after) + 1];
   if (!after || !/^\) is a/.test(plain(textOf(after))) || !(after.rect.x > boxed.rect.x + 100) || ![next, boxed.childNodes[boxed.childNodes.indexOf(after) + 2]].some((n) => n?.nodeType === 3 && Math.abs(n.rect.x - boxed.rect.x) < 1)) fail('the text after a box in a paragraph isn\'t split into the rest of its line, where the browser put it, and the lines after');
+  // An MUI button, as the chosen library's button: its variants from its classes, its label and its start icon.
+  const linked = byId('mui-button')?.figmaComponentMetadata;
+  const want = { Variant: 'Outlined', Size: 'Small', Color: 'Secondary', State: 'Enabled', Label: 'Save draft', 'Start Icon': true, 'End Icon': false };
+  const sorted = (o) => JSON.stringify(Object.fromEntries(Object.entries(o ?? {}).sort()));
+  if (linked?.assetKey !== '1d78fa5a60e798eef0263e92307d0a5d8c9463f7' || sorted(linked.variantProps) !== sorted(want)) fail(`the MUI button came out as ${JSON.stringify(linked)}, not the library's outlined small secondary button`);
   // A page's design-system tags, which Figma swaps for library instances, only for Figma Make's source.
   const meta = byId('tagged')?.figmaComponentMetadata;
   if (meta?.assetKey !== '1d78fa5a60e798eef0263e92307d0a5d8c9463f7' || meta.variantProps?.Variant !== 'Outlined') fail(`the tagged button's component came out ${JSON.stringify(meta)}`);
