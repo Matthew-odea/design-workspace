@@ -91,13 +91,60 @@ export async function before() {
   return { masks: steps.markMasks(), scale: devicePixelRatio };
 }
 
+// A picture of the window, laid over it while the capture scrolls down the page, grows it and rewrites it, so the view
+// doesn't move. In the browser's top layer, above the page's own dialogs, and outside the body, which the masked
+// pictures' screenshots hide. snapshot.mjs leaves it out.
+let cover;
+let was;
+const pill = (text) => {
+  const el = document.createElement('div');
+  el.textContent = text;
+  el.style.cssText = 'all: initial; position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(480px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 8px; background: #1f1f1f; color: #fff; font: 13px/1.45 system-ui, sans-serif; white-space: pre-line; box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); z-index: 2147483647;';
+  return el;
+};
+const onTop = (el) => {
+  el.dataset.captureCover = '';
+  el.setAttribute('popover', 'manual');
+  document.documentElement.append(el);
+  el.showPopover?.();
+  return el;
+};
+export async function coverUp(jpeg) {
+  was = [scrollX, scrollY, [...document.querySelectorAll('*')].filter((el) => el.scrollTop || el.scrollLeft).map((el) => [el, el.scrollLeft, el.scrollTop])];
+  const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(jpeg), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }));
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [picture.width, picture.height];
+  canvas.getContext('2d').drawImage(picture, 0, 0);
+  canvas.style.cssText = `all: initial; display: block; width: ${innerWidth}px; height: ${innerHeight}px;`;
+  cover = document.createElement('div');
+  cover.style.cssText = `all: initial; position: fixed; inset: 0 auto auto 0; z-index: 2147483647; width: ${innerWidth}px; height: ${innerHeight}px; overflow: hidden; cursor: progress;`;
+  cover.append(canvas, pill('Capturing this page for Figma…'));
+  onTop(cover);
+}
+// Back where the reader was, once the worker has put the viewport back. The page stays rewritten under it.
+export function uncover() {
+  if (!was) return;
+  const [x, y, panels] = was;
+  for (const [el, left, top] of panels) el.scrollTo({ left, top, behavior: 'instant' });
+  scrollTo({ left: x, top: y, behavior: 'instant' });
+  cover?.remove();
+  [cover, was] = [null, null];
+}
+// What happened, over the page for a few seconds: the toolbar badge is easy to miss.
+export function notice(text) {
+  const el = onTop(pill(text));
+  setTimeout(() => el.remove(), 6000);
+}
+
 // For a masked picture's screenshots: show it alone, over white or black, and say where it is on the page. Null when it
 // has no size.
 let alone;
 export function solo([i, background]) {
   alone ??= document.head.appendChild(document.createElement('style'));
-  alone.textContent = `html { background: ${background} !important; } body { background: transparent !important; } body * { visibility: hidden !important; } img[data-solo="${i}"] { visibility: visible !important; }`;
   const { left, top, width, height } = document.querySelector(`img[data-solo="${i}"]`).getBoundingClientRect();
+  // The screenshot draws the cover too where the picture is under it, so hide it for that one.
+  const under = cover && top + scrollY < cover.offsetHeight;
+  alone.textContent = `html { background: ${background} !important; } body { background: transparent !important; } body * { visibility: hidden !important; } img[data-solo="${i}"] { visibility: visible !important; }${under ? ' [data-capture-cover], [data-capture-cover] * { visibility: hidden !important; }' : ''}`;
   // Where it is on the page: the worker screenshots just that box, wherever it is.
   return width && height ? { x: left + scrollX, y: top + scrollY, width, height } : null;
 }

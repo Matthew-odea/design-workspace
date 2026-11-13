@@ -139,7 +139,7 @@ export async function snapshot(title = document.title) {
 
   const element = (el) => {
     const cs = getComputedStyle(el);
-    if (cs.display === 'none') return null;
+    if (cs.display === 'none' || el.dataset?.captureCover !== undefined) return null; // the extension's picture over the window
     const tag = el.tagName.toUpperCase();
     const styles = {};
     for (const p of STYLES) {

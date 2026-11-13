@@ -96,6 +96,9 @@ async function capture(tab) {
   // Chrome shows "started debugging this browser" while it's attached, so only for the capture.
   await chrome.debugger.attach(debuggee, '1.3');
   try {
+    // A picture of the window over it, so the reader doesn't watch the capture scroll down the page. Only for show.
+    const { data } = await chrome.debugger.sendCommand(debuggee, 'Page.captureScreenshot', { format: 'jpeg', quality: 85 });
+    const covered = await step(tab.id, 'coverUp', data).then(() => true, () => false);
     const { dpr } = await step(tab.id, 'viewport');
     const grown = await grow(tab.id, debuggee);
     // The page's own animation loop runs in the page's world; tab.mjs runs in the extension's, so stop it here, after
@@ -112,9 +115,11 @@ async function capture(tab) {
       }
       await step(tab.id, 'unmask', [i, at && (await matte(shots, { left: 0, top: 0, width: at.width, height: at.height }, dpr))]);
     }
-    return { ...(await finish(tab, target)), grown };
+    return { ...(await finish(tab, target)), grown, covered };
   } finally {
     await chrome.debugger.sendCommand(debuggee, 'Emulation.clearDeviceMetricsOverride').catch(() => {});
+    await new Promise((r) => setTimeout(r, 100)); // the page back at its own size before it scrolls back
+    await step(tab.id, 'uncover').catch(() => {});
     await chrome.debugger.detach(debuggee).catch(() => {});
   }
 }
@@ -137,7 +142,9 @@ chrome.action.onClicked.addListener(async (tab) => {
     const { layers, missing, reverted, grown } = await capture(tab);
     const notes = [grown, missing.length && `Icons left as words: ${missing.join(', ')}.`, reverted.length && `Left out, as copying them moved the layout: ${reverted.join(', ')}.`].filter(Boolean);
     await show(tab.id, '✓', '#0a7d4f', [`Copied ${layers} elements. Paste into Figma with Cmd+V.`, ...notes, 'Reload the tab before using it again: the capture rewrote it.'].join('\n'));
+    await step(tab.id, 'notice', ['Copied. Paste into Figma with Cmd+V.', ...notes].join('\n')).catch(() => {});
   } catch (err) {
     await show(tab.id, '!', '#c62828', `Couldn't capture this tab: ${err.message}`);
+    await step(tab.id, 'notice', `Couldn't capture this page: ${err.message}`).catch(() => {});
   }
 });

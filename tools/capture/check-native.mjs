@@ -74,12 +74,28 @@ async function throughExtension() {
     await page.route('https://native-check.test/', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': "connect-src 'self'" }, body: readFileSync(`${dir}/page.html`, 'utf8') }));
     await page.goto('https://native-check.test/', { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
-    const { html, snapshot } = await worker.evaluate(async () => {
+    const { html, snapshot, covered } = await worker.evaluate(async () => {
       const [tab] = await chrome.tabs.query({ url: 'https://native-check.test/*' });
       return self.capture(tab);
     });
+    if (!covered) throw new Error('the extension: no picture of the window covered the page while it captured');
     writeFileSync(`${here}out/native-check/page.extension.html`, html); // beside capture.mjs's, to compare
     writeFileSync(`${here}out/native-check/page.snapshot.html`, snapshot);
+    // The masked picture's left edge, which its mask fades out: opaque there, the screenshot drew something over it.
+    const json = JSON.parse(Buffer.from(snapshot.match(/\(figh2d\)(.*?)\(\/figh2d\)/)[1], 'base64').toString('utf8'));
+    const pictures = [];
+    (function walk(n) {
+      if (n.tag === 'IMG' && Math.round(n.rect.width) === 80) pictures.push(n.attributes.currentSrc);
+      n.childNodes?.forEach(walk);
+    })(json.root);
+    maskedEdge = await page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const g = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+      g.drawImage(img, 0, 0);
+      return g.getImageData(0, 5, 1, 1).data[3];
+    }, pictures[0]);
     copied = snapshot;
     return html;
   } finally {
@@ -88,6 +104,7 @@ async function throughExtension() {
 }
 
 let copied; // the snapshot the extension put on the clipboard
+let maskedEdge; // the opacity at its masked picture's left edge
 try {
   execFileSync(process.execPath, [`${here}capture.mjs`, '--profile', `${dir}/profile`, `${dir}/native-check.mjs`], { cwd: here, stdio: 'pipe' });
   for (const [how, html] of [['capture.mjs', readFileSync(`${here}out/native-check/page.html`, 'utf8')], ['the extension', await throughExtension()]]) {
@@ -178,6 +195,7 @@ function checkSnapshot(html) {
   const plain = (t) => t.replace(/\u00a0/g, ' ');
   const textOf = (n) => (n.nodeType === 3 ? n.text : (n.childNodes ?? []).map(textOf).join(''));
   const byId = (attr) => all.find(([n]) => n.attributes?.id === attr)?.[0];
+  if (all.some(([n]) => n.tag === 'CANVAS' || n.text?.includes('Capturing this page'))) fail('the picture over the window is in it');
   if (doc.version !== 2 || doc.root.tag !== 'HTML') fail('it isn\'t a version 2 snapshot of the page');
   if (doc.root.rect.height !== doc.documentRect.height || doc.root.styles.height !== `${doc.documentRect.height}px`) fail('the page isn\'t its whole height, clipped');
   if (all.some(([n]) => n.rect && n.rect.y + n.rect.height > doc.documentRect.height + 1)) fail('a box runs past the bottom of the page, so Figma would grow the frame');
@@ -195,6 +213,7 @@ function checkSnapshot(html) {
   if (!all.some(([n]) => n.owningReactComponent === 'Icon / home' && (n.content?.startsWith('<svg') || n.childNodes?.some((c) => c.content?.startsWith('<svg'))))) fail('the Material Symbols icon isn\'t an SVG named for it');
   const baked = all.find(([n]) => n.tag === 'IMG' && Math.round(n.rect.width) === 80 && Math.round(n.rect.height) === 40)?.[0];
   if (!baked?.attributes.currentSrc?.startsWith('data:image/png') || !doc.assets[baked.attributes.currentSrc]?.blob) fail('the picture with two masks isn\'t its baked screenshot, with the picture in the assets');
+  if (!(maskedEdge < 64)) fail(`the masked picture's left edge, faded out by its mask, came out ${maskedEdge}/255 opaque: something was drawn over it`);
   if (!all.some(([n]) => n.owningReactComponent === 'Chip / filled')) fail('the MUI chip isn\'t named "Chip / filled"');
   if (!doc.fonts.inter?.usages.length) fail('Inter isn\'t among its fonts');
   console.log('ok (the extension\'s snapshot): whole page, text, inline spaces, text beside a float, SVG brightness, icon, masked picture, MUI names and fonts');
