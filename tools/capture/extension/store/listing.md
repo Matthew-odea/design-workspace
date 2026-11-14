@@ -75,8 +75,12 @@ Copy the current page to the clipboard as editable Figma layers.
 
 ## Screenshots (1280x800)
 
-Still to take: the button on a page with "Copied. Paste into Figma with Cmd+V." showing, and the same page pasted in
-Figma with its layers panel open.
+Drafts taken 14 Nov 2026, both of MUI's public dashboard template, for Matt to accept or retake:
+
+- `screenshot-1-copied.png`: the page with "Copied. Paste into Figma with Cmd+V." showing. It is the page only, so the
+  extension's toolbar button isn't in it.
+- `screenshot-2-pasted.png`: the same page pasted in Figma in the browser, in a scratch file ("Capture to Figma demo",
+  in Matt's Figma drafts), with the layers panel open on its named layers.
 
 ## Firefox Add-ons
 
