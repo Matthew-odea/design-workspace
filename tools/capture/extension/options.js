@@ -9,10 +9,8 @@ const show = ({ library }) => {
 };
 show(await chrome.storage.local.get('library'));
 
-// The helper (helper/install.sh): offered where Chrome can reach one, with its installer naming this extension. Not
-// offered for now: since its 12 Nov 2026 update, Figma's desktop app drops our own layers even without Chrome's label
-// (QA.md), so the helper would only empty desktop pastes.
-const OFFER_HELPER = false;
+// The helper (helper/install.sh): offered where Chrome can reach one, with its installer naming this extension.
+const OFFER_HELPER = true; // with USE_HELPER in worker.js
 if (OFFER_HELPER && chrome.runtime.sendNativeMessage && /Mac/.test(navigator.platform)) {
   $('helper').hidden = false;
   chrome.runtime.sendNativeMessage('com.design_workspace.capture_clipboard', { ping: true }, (r) => {

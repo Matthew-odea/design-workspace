@@ -110,9 +110,7 @@ const DEBUGGER = !!chrome.debugger;
 // The helper on the reader's Mac (helper/install.sh), which takes Chrome's label off a copy so Figma's desktop app takes
 // one carrying a library's components. Null when it isn't installed, or this browser can't reach one.
 const HELPER = 'com.design_workspace.capture_clipboard';
-// Off for now: since its 12 Nov 2026 update, Figma's desktop app drops our own layers even without the label (QA.md),
-// so with the helper a desktop paste would come in empty. options.js doesn't offer it either.
-const USE_HELPER = false; // turning it on also needs "nativeMessaging" in manifest.json and helper/ in pack.mjs
+const USE_HELPER = true; // with "nativeMessaging" in manifest.json, helper/ in pack.mjs and OFFER_HELPER in options.js
 const helper = (message) =>
   new Promise((resolve) => (chrome.runtime.sendNativeMessage ? chrome.runtime.sendNativeMessage(HELPER, message, (r) => resolve(chrome.runtime.lastError ? null : r)) : resolve(null)));
 

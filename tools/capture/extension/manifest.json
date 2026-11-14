@@ -9,7 +9,8 @@
     "clipboardWrite",
     "debugger",
     "system.memory",
-    "storage"
+    "storage",
+    "nativeMessaging"
   ],
   "background": {
     "service_worker": "worker.js"
