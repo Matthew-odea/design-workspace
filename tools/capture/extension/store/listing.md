@@ -8,7 +8,8 @@ to be hosted at a public URL first; the dashboard asks for the link.
 Capture to Figma
 
 Figma is Figma, Inc.'s trademark. The Web Store allows a name that says what the extension works with, as long as the
-listing doesn't suggest it's Figma's own; the description's last line says so.
+listing doesn't suggest it's Figma's own; the description's last line says so. But Figma's own trademark guidelines say
+not to put "Figma" in a product name (found 14 Nov 2026; `plan.md`, "Name, before publishing"), so the name is open.
 
 ## Short description (132 characters at most)
 
