@@ -131,10 +131,9 @@ h2.next { margin-top: 128px; }
 .chips a { padding: 8px 16px; background: #fff; color: #14161a; font-weight: 600; text-decoration: none; border: 2px solid #14161a; border-radius: 999px; box-shadow: 0 4px 0 #14161a; }
 @media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
 
-/* Home: why it exists. The curve is a lofted line held by three weights. */
+/* Home: why it exists. The drawing is a ship going from lines on paper, through bare ribs, to a built hull. */
+.ship { display: block; width: 100%; height: auto; }
 .why { margin-top: 96px; }
-.why svg { display: block; width: 100%; max-width: 640px; fill: none; stroke: var(--fg); stroke-width: 4; stroke-linecap: round; }
-.why svg g { fill: #ffc93c; stroke-width: 3; }
 .why h2 { margin-top: 28px; }
 .why .cols { display: grid; grid-template-columns: 5fr 6fr; gap: 48px; margin-top: 20px; align-items: start; }
 .why .big { margin: 0; font: 700 clamp(30px, 5vw, 44px)/1.1 "Bricolage Grotesque", sans-serif; letter-spacing: -0.02em; color: var(--fg); }
