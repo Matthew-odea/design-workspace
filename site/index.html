@@ -17,17 +17,23 @@
     <small>For Chrome and Firefox. Free, with no account.</small>
   </section>
 
+  <div class="stage">
+    <svg class="arrow" viewBox="0 0 120 50" aria-hidden="true"><path d="M8 40 C 36 6, 80 4, 110 34 M110 34 l-16 -3 M110 34 l-3 -16"/></svg>
   <div class="windows">
     <figure><figcaption>1. Click the button</figcaption><img src="copied.png" width="1280" height="800" alt="A dashboard page in the browser with the message: Copied. Paste into Figma with Cmd+V."></figure>
     <figure><figcaption>2. Paste into Figma</figcaption><img src="pasted.png" width="1280" height="800" alt="The same dashboard pasted in Figma, with its layers listed in the layers panel."></figure>
   </div>
+    <b class="toast">Copied. Paste into Figma with Cmd+V.</b>
+  </div>
 
   <h2>What lands in Figma</h2>
   <div class="three">
-    <div><h3>The whole page</h3><p>Everything down to the footer, including panels that scroll inside the page. You get frames, text you can edit, pictures and icons.</p></div>
-    <div><h3>Layers with real names</h3><p>A button built with MUI, Ant Design, Bootstrap, Mantine, shadcn/ui or Chakra arrives named "Button / contained".</p></div>
-    <div><h3>Your own components</h3><p>If your Figma library has components with the same names, they can paste as real instances of them, with their variants and text.</p></div>
+    <div><div class="pane mini yellow" aria-hidden="true"><img class="page" src="img/long.jpg" alt="" style="left:24px;top:22px;width:104px"><i class="ring" style="left:24px;top:22px;width:104px;height:65px"></i><b class="tag" style="left:142px;top:22px">On screen</b><b class="tag" style="left:142px;top:116px">Also copied</b></div><h3>The whole page</h3><p>Everything down to the footer, including panels that scroll inside the page. You get frames, text you can edit, pictures and icons.</p></div>
+    <div><div class="pane mini blue" aria-hidden="true"><ul class="callout layers" style="left:22px;top:26px;width:250px;transform:rotate(-2deg)"><li>Card</li><li class="in1">CardHeader</li><li class="in2 on">Badge / outline</li></ul></div><h3>Layers with real names</h3><p>A button built with MUI, Ant Design, Bootstrap, Mantine, shadcn/ui or Chakra arrives named "Button / contained".</p></div>
+    <div><div class="pane mini pink" aria-hidden="true"><div class="callout" style="left:10px;top:-64px;width:276px;transform:rotate(-2deg)"><img src="img/card.png" alt="" style="display:block;width:276px"><i class="instance" style="left:15px;top:123px;width:128px;height:40px"></i></div><b class="tag" style="left:176px;top:128px;background:#9747ff">Instance</b></div><h3>Your own components</h3><p>If your Figma library has components with the same names, they can paste as real instances of them, with their variants and text.</p></div>
   </div>
+
+  <p><a href="/features/">See each of these close up</a></p>
 
   <h2 id="compare">How it compares</h2>
   <p class="narrow">Other tools copy web pages into Figma, and Figma makes one itself. If one of them does what you need, use it.</p>
@@ -46,6 +52,7 @@
 
   <h2>We can't see your pages</h2>
   <p class="narrow">The copy goes to your clipboard and nowhere else. There is no server, no analytics and no tracking, so we couldn't keep your pages if we wanted to. Read the <a href="/privacy/">privacy policy</a>.</p>
+  <div class="flow" role="img" aria-label="The copy goes from the page to your clipboard to Figma. There is no server."><span>The page</span><i>&rarr;</i><span>Your clipboard</span><i>&rarr;</i><span>Figma</span><span class="none">Our server</span><small>There isn't one.</small></div>
 
   <h2>What's next</h2>
   <p class="narrow">Lofting Capture is the first tool from Lofting. The <a href="/features/">features page</a> shows three things that are coming soon.</p>
