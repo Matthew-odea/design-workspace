@@ -80,7 +80,7 @@ h2.next { margin-top: 128px; }
 .state { width: 200px; border-width: 2px; border-radius: 8px; box-shadow: 4px 4px 0 #14161a; background: #fff; } .state figcaption { border: 0; border-top: 2px solid #14161a; padding: 4px 8px; font-size: 13px; color: #14161a; order: 2; } .state figcaption::before { display: none; }
 @media (max-width: 760px) { .feature, .feature:nth-of-type(odd) { grid-template-columns: 1fr; gap: 24px; } .feature .pane { order: 0 !important; } }
 
-.scroll { overflow-x: auto; } .scroll table { min-width: 760px; font-size: 16px; table-layout: fixed; }
+.scroll { overflow-x: auto; }
 .note { font-size: 14px; }
 
 /* Home: the two screenshots on a coloured stage, small panes over the three features, and the route a copy takes. */
@@ -98,3 +98,35 @@ h2.next { margin-top: 128px; }
 .flow .none { margin-left: 24px; border-style: dashed; box-shadow: none; color: var(--soft); text-decoration: line-through; }
 .flow small { color: var(--soft); font-size: 15px; }
 @media (max-width: 760px) { .stage { padding: 56px 16px 72px; } .flow .none { margin-left: 0; } }
+
+/* Home, lower half: the comparison in a card with our column marked, then blocks of colour, so it isn't a run of headings and paragraphs. */
+.block { border: 2px solid var(--edge); border-radius: 14px; box-shadow: 0 6px 0 var(--edge); color: #14161a; }
+.block a { color: #1f5eff; }
+/* The comparison: our column is a raised yellow card, and each answer is a mark with a few words. */
+.scroll { padding: 28px 0 10px; }
+.scroll .compare { margin: 0; border-collapse: separate; border-spacing: 0; table-layout: fixed; min-width: 860px; font-size: 15px; }
+.compare th, .compare td { padding: 16px 14px; border-bottom: 2px dashed var(--faint); vertical-align: top; color: var(--soft); }
+.compare tr:first-child th { font: 700 20px/1.1 "Bricolage Grotesque", sans-serif; color: var(--fg); vertical-align: bottom; border-bottom: 0; }
+.compare th[scope] { width: 190px; padding-left: 0; font-size: 16px; color: var(--fg); }
+.compare tr:last-child > * { border-bottom: 0; }
+.compare .us { position: relative; background: #ffc93c; color: #14161a; font-weight: 600; border-left: 2px solid #14161a; border-right: 2px solid #14161a; border-bottom-color: rgba(20, 22, 26, .25); }
+.compare tr:first-child .us { padding-top: 30px; color: #14161a; border-top: 2px solid #14161a; border-radius: 14px 14px 0 0; }
+.compare .us.last { border-bottom: 2px solid #14161a; border-radius: 0 0 14px 14px; box-shadow: 0 6px 0 #14161a; }
+.sticker { position: absolute; top: -14px; left: 12px; font: 600 13px/1.6 "IBM Plex Sans", sans-serif; transform: rotate(-6deg); }
+.b { display: block; width: 30px; height: 30px; margin-bottom: 8px; border: 2px solid #14161a; border-radius: 50%; color: #14161a; font: 700 17px/26px "IBM Plex Sans", sans-serif; text-align: center; }
+.b.yes { background: #b4e3a0; } .b.yes::before { content: "\2713"; }
+.b.no { background: #ffb3c7; } .b.no::before { content: "\00d7"; font-size: 21px; }
+.b.half { background: #8fb0ff; } .b.half::before { content: "~"; }
+.b.ask { background: #fff; } .b.ask::before { content: "?"; }
+.us .b { background: #fff; } .us .b.no { background: #ffb3c7; }
+.note { color: var(--soft); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 72px; }
+.block { padding: 32px; } .block h2 { margin: 0 0 12px; font-size: 30px; } .block p, .block li { color: #14161a; margin: 0; }
+.block.pink { background: #ffb3c7; } .block.green { background: #b4e3a0; } .block.yellow { background: #ffc93c; }
+.wont { list-style: none; margin: 0; padding: 0; } .wont li { position: relative; padding-left: 30px; } .wont li + li { margin-top: 14px; }
+.wont li::before { content: "\00d7"; position: absolute; left: 2px; top: -5px; font-size: 26px; font-weight: 600; }
+.block .flow span { background: #fff; border-color: #14161a; box-shadow: 0 4px 0 #14161a; } .block .flow .none { margin-left: 0; background: none; box-shadow: none; color: #14161a; }
+.closing { margin-top: 24px; }
+.chips { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.chips a { padding: 8px 16px; background: #fff; color: #14161a; font-weight: 600; text-decoration: none; border: 2px solid #14161a; border-radius: 999px; box-shadow: 0 4px 0 #14161a; }
+@media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }

@@ -37,25 +37,37 @@
 
   <h2 id="compare">How it compares</h2>
   <p class="narrow">Other tools copy web pages into Figma, and Figma makes one itself. If one of them does what you need, use it.</p>
-  <div class="scroll"><table>
-    <tr><th></th><th>Lofting Capture</th><th>Figma's own</th><th>html.to.design</th><th>Builder.io</th></tr>
-    <tr><td>Browsers</td><td>Chrome and Firefox</td><td>Chrome</td><td>Chrome and browsers built on it</td><td>Chrome</td></tr>
-    <tr><td>Cost</td><td>Free, with no limit</td><td>Included in every Figma plan</td><td>10 imports free. Unlimited is paid</td><td>Importing is free</td></tr>
-    <tr><td>Needs a Figma plugin</td><td>No</td><td>No</td><td>Only to import from a link</td><td>Yes</td></tr>
-    <tr><td>Uses your library's components</td><td>Yes, when the names match</td><td>Its help page doesn't say</td><td>Its site doesn't say</td><td>Its guide doesn't say</td></tr>
-    <tr><td>Where it beats us</td><td></td><td>You can install it today</td><td>Imports from a link, at several screen widths, and can apply your local styles</td><td>Can take one section of a page</td></tr>
+  <div class="scroll"><table class="compare">
+    <tr><th></th><th class="us"><b class="tag sticker">Ours</b>Lofting Capture</th><th>Figma's own</th><th>html.to.design</th><th>Builder.io</th></tr>
+    <tr><th scope="row">Works in Firefox too</th><td class=us><span class="b yes"></span>Chrome and Firefox</td><td><span class="b no"></span>Chrome only</td><td><span class="b no"></span>Chrome and browsers built on it</td><td><span class="b no"></span>Chrome only</td></tr>
+    <tr><th scope="row">Free</th><td class=us><span class="b yes"></span>With no limit</td><td><span class="b yes"></span>In every Figma plan</td><td><span class="b half"></span>10 imports, then paid</td><td><span class="b yes"></span>Importing is free</td></tr>
+    <tr><th scope="row">Nothing to install in Figma</th><td class=us><span class="b yes"></span>It goes through your clipboard</td><td><span class="b yes"></span>Clipboard too</td><td><span class="b half"></span>A plugin, to import from a link</td><td><span class="b no"></span>Needs its plugin</td></tr>
+    <tr><th scope="row">Uses your library's components</th><td class=us><span class="b yes"></span>When the names match</td><td><span class="b ask"></span>Its help page doesn't say</td><td><span class="b ask"></span>Its site doesn't say</td><td><span class="b ask"></span>Its guide doesn't say</td></tr>
+    <tr><th scope="row">You can install it today</th><td class=us><span class="b no"></span>Soon</td><td><span class="b yes"></span>Yes</td><td><span class="b yes"></span>Yes</td><td><span class="b yes"></span>Yes</td></tr>
+    <tr><th scope="row">Does something we don't</th><td class="us last"></td><td></td><td>Imports from a link, at several screen widths, and can apply your local styles</td><td>Can take one section of a page</td></tr>
   </table></div>
   <p class="note">Read from each product's own pages on 14 November 2026. If we got one wrong, tell us: <a href="mailto:hello@lofting.dev">hello@lofting.dev</a>.</p>
 
-  <h2>What it won't do</h2>
-  <p class="narrow">It doesn't work in Safari. And to get your library's components in Figma's desktop app, you install a small helper, which is Mac only for now. In Figma in the browser there's nothing to install.</p>
+  <div class="pair">
+    <section class="block pink">
+      <h2>What it won't do</h2>
+      <ul class="wont">
+        <li>Work in Safari.</li>
+        <li>Paste your library's components into Figma's desktop app without a small helper, which is Mac only for now. In Figma in the browser there's nothing to install.</li>
+      </ul>
+    </section>
+    <section class="block green">
+      <h2>We can't see your pages</h2>
+      <p>The copy goes to your clipboard and nowhere else. There is no server, no analytics and no tracking. Read the <a href="/privacy/">privacy policy</a>.</p>
+      <div class="flow" role="img" aria-label="The copy goes from the page to your clipboard to Figma. There is no server."><span>The page</span><i>&rarr;</i><span>Your clipboard</span><i>&rarr;</i><span>Figma</span><span class="none">Our server</span></div>
+    </section>
+  </div>
 
-  <h2>We can't see your pages</h2>
-  <p class="narrow">The copy goes to your clipboard and nowhere else. There is no server, no analytics and no tracking, so we couldn't keep your pages if we wanted to. Read the <a href="/privacy/">privacy policy</a>.</p>
-  <div class="flow" role="img" aria-label="The copy goes from the page to your clipboard to Figma. There is no server."><span>The page</span><i>&rarr;</i><span>Your clipboard</span><i>&rarr;</i><span>Figma</span><span class="none">Our server</span><small>There isn't one.</small></div>
-
-  <h2>What's next</h2>
-  <p class="narrow">Lofting Capture is the first tool from Lofting. The <a href="/features/">features page</a> shows three things that are coming soon.</p>
+  <section class="block yellow closing">
+    <h2>Coming soon</h2>
+    <p>Lofting Capture is the first tool from Lofting. Three more things are on the way.</p>
+    <div class="chips"><a href="/features/">A report of where your product has drifted</a><a href="/features/">A Figma file that mirrors what shipped</a><a href="/features/">Your variables too</a></div>
+  </section>
 </main>
 <footer>Lofting Capture is not made by, or affiliated with, Figma, Inc. Figma is a trademark of Figma, Inc. · <a href="/privacy/">Privacy</a></footer>
 </body>
