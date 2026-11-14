@@ -57,6 +57,10 @@ Copy the current page to the clipboard as editable Figma layers.
   memory; it stops early and says so instead.
 - **storage:** keeps the component list of a Figma library the reader chose in the options, and remembers, for the
   browser session only, which tabs are mid-capture, so if Chrome stops the extension part way it can say so on that tab.
+- **nativeMessaging:** talks to an optional helper on the reader's Mac, which they install themselves from the options
+  page. After a capture it removes the mark Chrome puts on every copy saying which page it came from, because Figma's
+  desktop app ignores a copy with that mark when it holds a library's components. It changes nothing else, and only
+  a copy the extension just made. Without the helper the extension works as before.
 - **www.figma.com:** finds, in the reader's own signed-in Figma, the library whose components match the page's
   (MUI, Ant Design, Bootstrap, Mantine, shadcn/ui, Chakra), so they paste as that library's components. It sends only
   component names ("Button").
