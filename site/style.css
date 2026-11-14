@@ -79,3 +79,6 @@ h2.next { margin-top: 128px; }
 .report { font-size: 14px; margin: 0; border-collapse: separate; } .report td { padding: 10px 14px; color: #14161a; } .report td:first-child { font-weight: 600; white-space: nowrap; } .report tr:last-child td { border-bottom: 0; }
 .state { width: 200px; border-width: 2px; border-radius: 8px; box-shadow: 4px 4px 0 #14161a; background: #fff; } .state figcaption { border: 0; border-top: 2px solid #14161a; padding: 4px 8px; font-size: 13px; color: #14161a; order: 2; } .state figcaption::before { display: none; }
 @media (max-width: 760px) { .feature, .feature:nth-of-type(odd) { grid-template-columns: 1fr; gap: 24px; } .feature .pane { order: 0 !important; } }
+
+.scroll { overflow-x: auto; } .scroll table { min-width: 760px; font-size: 16px; table-layout: fixed; }
+.note { font-size: 14px; }

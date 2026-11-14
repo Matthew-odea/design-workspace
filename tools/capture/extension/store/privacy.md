@@ -2,7 +2,7 @@
 
 Last updated 14 November 2026.
 
-Lofting Capture is a Chrome extension that copies the page you're on to your clipboard as Figma layers.
+Lofting Capture is a browser extension, for Chrome and Firefox, that copies the page you're on to your clipboard as Figma layers.
 
 **What it reads.** When you click its button, it reads the page in that tab: its text, layout, styles, pictures and
 fonts. To do that it fetches the page's own stylesheets, fonts and pictures again, from the same addresses the page
