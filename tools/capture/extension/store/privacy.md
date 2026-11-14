@@ -1,6 +1,6 @@
 # Capture to Figma: privacy policy
 
-Last updated 13 November 2026.
+Last updated 14 November 2026.
 
 Capture to Figma is a Chrome extension that copies the page you're on to your clipboard as Figma layers.
 
@@ -28,5 +28,10 @@ you if the capture stopped part way. That note is deleted when the capture ends,
 closes. Nothing else is stored.
 
 **Your clipboard.** The copy replaces what was on your clipboard, as any copy does.
+
+**The helper for Mac, if you install it.** The options page offers a small helper program you can install yourself. After
+a capture it removes, from that copy on your clipboard, the note Chrome adds saying which page the copy came from, so
+Figma's desktop app accepts your library's components. It runs only when the extension asks it to, reads nothing else,
+keeps nothing and sends nothing anywhere. Run its installer with `--remove` to take it off.
 
 **Contact.** Questions: <the email address the Web Store listing gives>

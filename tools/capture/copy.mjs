@@ -4,6 +4,11 @@
 //                                                   tools/workspace.json) once you approve
 //                                                   it in a pop-up. This is how agents paste.
 //   node copy.mjs --paste --clipboard               paste what's already on the clipboard, such as the extension's copy
+//   node copy.mjs --paste --each a.html b.html ...  each file as a paste of its own, byte for byte, one after another
+//                                                   under one approval: for trying several copies in a row. Name each
+//                                                   copy's frame differently, and look for them at any depth
+//                                                   (page.findAll): a small paste lands inside the frame under the
+//                                                   middle of the view, which may be the paste before it.
 // Several captures paste as one, side by side, 200px apart, in the order given (a set folder in name order).
 // --paste asks first, in a pop-up: Approve, Deny, or Wait a minute (it asks again a minute later). Only on
 // Approve does it bring Figma to the front, for about 3 seconds (a few more for a big paste), paste from its Edit
@@ -25,15 +30,16 @@ const GAP = 200;
 const jxa = `ObjC.import('AppKit');
 const FILE = ${JSON.stringify(FILE)};
 function run([file, mode, prompt, target, reading]) {
-  const html = file && $.NSString.stringWithContentsOfFileEncodingError(file, $.NSUTF8StringEncoding, null);
-  if (file && html.isNil()) throw new Error('Could not read ' + file);
+  const files = file ? file.split('\\n') : [null]; // several with --each; null with --clipboard: paste it as it is
   const pasteboard = $.NSPasteboard.generalPasteboard;
-  const put = () => {
-    if (!file) return; // --clipboard: paste it as it is
+  const put = (f) => {
+    if (!f) return;
+    const html = $.NSString.stringWithContentsOfFileEncodingError(f, $.NSUTF8StringEncoding, null);
+    if (html.isNil()) throw new Error('Could not read ' + f);
     pasteboard.clearContents;
     if (!pasteboard.setStringForType(html, $.NSPasteboardTypeHTML)) throw new Error('Could not write to the clipboard');
   };
-  if (mode !== 'paste') return put();
+  if (mode !== 'paste') return put(files[0]);
 
   const events = Application('System Events');
   events.includeStandardAdditions = true;
@@ -62,9 +68,11 @@ function run([file, mode, prompt, target, reading]) {
       for (const type of item.types.js) copy.setDataForType(item.dataForType(type), type);
       return copy;
     });
-    put();
     try {
-      pasteInto(events);
+      for (const f of files) {
+        put(f);
+        pasteInto(events);
+      }
     } catch (e) {
       return 'failed: ' + e.message; // Figma wasn't there to paste into; the finally below still tidies up
     } finally {
@@ -162,17 +170,19 @@ if (paste && !(fileKey && FILE && pastePage)) {
   process.exit(1);
 }
 const asCopied = process.argv.includes('--clipboard');
-const targets = process.argv.slice(2).filter((a) => a !== '--paste' && a !== '--clipboard');
-if (asCopied ? !paste || targets.length : !targets.length) {
-  console.error('Usage: node copy.mjs [--paste] out/<name>.html | out/<set> ...  or  node copy.mjs --paste --clipboard');
+const each = process.argv.includes('--each');
+const targets = process.argv.slice(2).filter((a) => !['--paste', '--clipboard', '--each'].includes(a));
+if ((asCopied ? !paste || targets.length : !targets.length) || (each && (!paste || asCopied))) {
+  console.error('Usage: node copy.mjs [--paste [--each]] out/<name>.html | out/<set> ...  or  node copy.mjs --paste --clipboard');
   process.exit(1);
 }
 const files = targets.flatMap((t) =>
   statSync(t).isDirectory() ? readdirSync(t).filter((f) => f.endsWith('.html')).sort().map((f) => `${t}/${f}`) : [t],
 );
-const { html, names } = asCopied ? { html: '', names: ['what is on the clipboard'] } : merge(files);
-const file = asCopied ? '' : `${tmpdir()}/figma-capture-${process.pid}.html`;
-if (file) writeFileSync(file, html);
+const { html, names } = asCopied ? { html: '', names: ['what is on the clipboard'] } : each ? { html: '', names: files } : merge(files);
+const merged = asCopied || each ? '' : `${tmpdir()}/figma-capture-${process.pid}.html`; // ours to delete afterwards
+const file = each ? files.join('\n') : merged;
+if (merged) writeFileSync(merged, html);
 const osascript = (...args) =>
   execFileSync('osascript', ['-l', 'JavaScript', '-e', jxa, file, ...args], { encoding: 'utf8' }).trim();
 const list = names.length > 12 ? [...names.slice(0, 12), `and ${names.length - 12} more`] : names;
@@ -181,11 +191,12 @@ if (!paste) {
   osascript('copy');
   console.log(`Copied ${names.length} capture${names.length > 1 ? 's' : ''}. Paste into Figma with Cmd+V.`);
 } else {
-  const reading = asCopied ? 3 : Math.min(8, 1 + html.length / 5e6); // seconds: 1, and one more for every 5MB
-  const prompt = `Claude is ready to paste ${names.length} capture${names.length > 1 ? 's' : ''} into ${FILE}:\n${list.join('\n')}\n\nFigma will come to the front for about ${Math.round(reading + 3)} seconds, then you'll be back in {app}. Your clipboard is put back afterwards.\n\nIf you don't answer, it pastes in 30 seconds.`;
+  const size = each ? Math.max(...files.map((f) => statSync(f).size)) : html.length;
+  const reading = asCopied ? 3 : Math.min(8, 1 + size / 5e6); // seconds: 1, and one more for every 5MB
+  const prompt = `Claude is ready to paste ${names.length} capture${names.length > 1 ? 's' : ''} into ${FILE}${each ? ', one after another' : ''}:\n${list.join('\n')}\n\nFigma will come to the front for about ${Math.round((reading + 3) * (each ? files.length : 1))} seconds, then you'll be back in {app}. Your clipboard is put back afterwards.\n\nIf you don't answer, it pastes in 30 seconds.`;
   const result = osascript('paste', prompt, PASTE_PAGE, String(reading));
   console.log(`${result}: ${names.join(', ')}`);
   code = result === 'denied' ? 2 : result.startsWith('failed') ? 4 : 0;
 }
-if (file) rmSync(file, { force: true });
+if (merged) rmSync(merged, { force: true });
 process.exit(code);
