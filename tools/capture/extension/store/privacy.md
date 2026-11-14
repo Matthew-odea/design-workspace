@@ -34,4 +34,4 @@ a capture it removes, from that copy on your clipboard, the note Chrome adds say
 Figma's desktop app accepts your library's components. It runs only when the extension asks it to, reads nothing else,
 keeps nothing and sends nothing anywhere. Run its installer with `--remove` to take it off.
 
-**Contact.** Questions: <the email address the Web Store listing gives>
+**Contact.** Questions: hello@lofting.dev
