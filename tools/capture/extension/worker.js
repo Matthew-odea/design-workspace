@@ -107,12 +107,20 @@ function copy(html) {
 // is the tab's own screenshot.
 const DEBUGGER = !!chrome.debugger;
 
-// The Figma library the page's components paste as, when Figma links components for this reader at all: found by itself in the reader's signed-in Figma, among the libraries
+// The helper on the reader's Mac (helper/install.sh), which takes Chrome's label off a copy so Figma's desktop app takes
+// one carrying a library's components. Null when it isn't installed, or this browser can't reach one.
+const HELPER = 'com.design_workspace.capture_clipboard';
+// Off for now: since its 12 Nov 2026 update, Figma's desktop app drops our own layers even without the label (QA.md),
+// so with the helper a desktop paste would come in empty. options.js doesn't offer it either.
+const USE_HELPER = false; // turning it on also needs "nativeMessaging" in manifest.json and helper/ in pack.mjs
+const helper = (message) =>
+  new Promise((resolve) => (chrome.runtime.sendNativeMessage ? chrome.runtime.sendNativeMessage(HELPER, message, (r) => resolve(chrome.runtime.lastError ? null : r)) : resolve(null)));
+
+// The Figma library the page's components paste as: found by itself in the reader's signed-in Figma, among the libraries
 // they can use, as the one with most of the page's components (figma.mjs); failing that, the one linked in the options
 // (options.html, library.mjs). Null for none. What's read of each component set is kept, so a set is read once a version.
 const chosenLibrary = () => chrome.storage.local.get('library').then(({ library }) => library ?? null, () => null);
 async function findLibrary(tabId) {
-  if (!(await limit(__figma.linksComponents(), 30).catch(() => false))) return null; // Figma would paste plain layers anyway
   const names = await step(tabId, 'componentNames').catch(() => []);
   if (!names.length) return null;
   const { figmaSets: cache = {} } = await chrome.storage.local.get('figmaSets').catch(() => ({}));
@@ -122,13 +130,17 @@ async function findLibrary(tabId) {
 }
 
 // layers: also our finished layers, which only check-native.mjs reads. library: a library's table, in place of the one
-// chosen in the options.
+// found or chosen in the options.
 async function capture(tab, { layers = false, library } = {}) {
   const target = { tabId: tab.id };
   const debuggee = { tabId: tab.id };
   await chrome.scripting.executeScript({ target, files: ['capture.js'] });
   await step(tab.id, 'fresh'); // before anything shows or grows
-  const linking = library ? Promise.resolve(library) : findLibrary(tab.id); // meanwhile
+  // Meanwhile: whether components can paste as instances at all, through the helper (our own layers, without Chrome's
+  // label) or Figma's own switch (the snapshot's tags), and if so, the library.
+  const stripping = USE_HELPER ? helper({ ping: true }).then((r) => r?.ok === true) : Promise.resolve(false);
+  const switched = library ? Promise.resolve(true) : limit(__figma.linksComponents(), 30).catch(() => false);
+  const linking = library ? Promise.resolve(library) : Promise.all([stripping, switched]).then(([s, w]) => (s || w ? findLibrary(tab.id) : null));
   // Chrome shows "started debugging this browser" while it's attached, so only for the capture.
   if (DEBUGGER) await chrome.debugger.attach(debuggee, '1.3');
   const notes = [];
@@ -160,7 +172,8 @@ async function capture(tab, { layers = false, library } = {}) {
     const others = DEBUGGER ? await step(tab.id, 'otherSites') : [];
     if (others.length) await step(tab.id, 'give', await cached(debuggee, others));
     library = await linking;
-    return { ...(await finish(tab, target, layers, library)), notes: notes.filter(Boolean), covered, library: library?.name };
+    const how = { tag: await switched, strip: await stripping };
+    return { ...(await finish(tab, target, layers, library, how)), notes: notes.filter(Boolean), covered, library: library?.name };
   } finally {
     if (DEBUGGER) {
       await chrome.debugger.sendCommand(debuggee, 'Emulation.clearDeviceMetricsOverride').catch(() => {});
@@ -199,12 +212,22 @@ async function cached(debuggee, urls) {
   return blobs;
 }
 
-async function finish(tab, target, layers, library) {
-  const result = await step(tab.id, 'after', [tab.title || new URL(tab.url).host, layers, library]);
-  // The clipboard gets the snapshot, which both Figma apps take from Chrome; result.html, our finished layers, is for
-  // check-native.mjs, since Figma's desktop app drops those from a Chrome copy.
-  await chrome.scripting.executeScript({ target, args: [result.snapshot], func: copy });
-  return result;
+// The clipboard gets the snapshot, which both Figma apps take from Chrome. With the helper and a library found by
+// itself (whose sets can be read whole, figma.mjs), it gets our own layers with the library's instances in them instead,
+// and the helper takes Chrome's label off, since Figma's desktop app drops our layers while it's on.
+async function finish(tab, target, layers, library, { tag = true, strip = false } = {}) {
+  const instances = strip && !!library?.versions;
+  const result = await step(tab.id, 'after', [tab.title || new URL(tab.url).host, instances ? 'page' : layers, library, tag]);
+  let made = 0;
+  if (instances && result.html && result.instances.length) {
+    try {
+      const swapped = await limit(__figma.withInstances(result.html, result.instances, library), 120);
+      await chrome.scripting.executeScript({ target, args: [swapped.html], func: copy });
+      if ((await helper({ strip: true }))?.ok) made = swapped.made;
+    } catch {} // the snapshot, below
+  }
+  if (!made) await chrome.scripting.executeScript({ target, args: [result.snapshot], func: copy });
+  return { ...result, made };
 }
 self.capture = capture; // for check-native.mjs
 
@@ -253,10 +276,12 @@ async function run(tab) {
   await remember();
   await show(tab.id, '…', '#777', 'Capturing…');
   try {
-    const { layers, missing, reverted, notes: limits, unfetched, components, library } = await capture(tab);
+    const { layers, missing, reverted, notes: limits, unfetched, components, made, library } = await capture(tab);
     const notes = [
       ...limits,
-      components && `${components} component${components > 1 ? 's' : ''} will paste as ${library ?? 'library'} instances, if your Figma file has that library.`,
+      made
+        ? `${made} component${made > 1 ? 's' : ''} will paste as instances of ${library ?? 'your library'}'s components.`
+        : components && `${components} component${components > 1 ? 's' : ''} will paste as ${library ?? 'library'} instances, if your Figma file has that library.`,
       missing.length && `Some icons came out as their names, not pictures: ${missing.join(', ')}.`,
       unfetched.length && `${unfetched.length} picture${unfetched.length > 1 ? 's' : ''} from other sites couldn't be read, so ${unfetched.length > 1 ? 'they were' : 'it was'} left out.`,
       reverted.length && `A few decorations were left out, as copying them moved the layout: ${reverted.join(', ')}.`,

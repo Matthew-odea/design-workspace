@@ -71,6 +71,10 @@ export function recognise(el) {
   return null;
 }
 
+// Elements a Figma library has a component for, with what to make each an instance of (snapshot.mjs fills it, convert()
+// in page.mjs reads it): our own layers carry real instances when the helper strips Chrome's label off the copy.
+export const linked = new WeakMap();
+
 // Words that mean the same across libraries, for matching a library's variant names ("Small", "Outlined") to a page's.
 const SAME = [['small', 'sm'], ['medium', 'md'], ['large', 'lg'], ['extrasmall', 'xs'], ['extralarge', 'xl'], ['outlined', 'outline'], ['contained', 'solid', 'filled'], ['error', 'danger', 'dangerous', 'destructive']];
 export const alike = (word) => SAME.find((s) => s.includes(word)) ?? [word];

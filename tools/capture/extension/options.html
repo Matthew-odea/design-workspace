@@ -9,12 +9,19 @@
   input { box-sizing: border-box; width: 100%; font: inherit; padding: 5px 7px; }
   button { font: inherit; margin-top: 12px; padding: 5px 12px; }
   #status { margin-top: 12px; white-space: pre-line; color: #1f1f1f; }
+  #helper button { margin: 0 0 10px; }
+  code { font: 12px ui-monospace, monospace; user-select: all; }
   @media (prefers-color-scheme: dark) { body { color: #eee; background: #2a2a2a; } p { color: #aaa; } #status { color: #eee; } }
 </style>
 <h1>Paste components as your library's components</h1>
 <p>Buttons, chips and other components from MUI, Ant Design, Bootstrap, Mantine, shadcn/ui and Chakra can paste as instances of a Figma library whose components have the same names, such as "Button" or "&lt;Button&gt;", with their variants and text. The Figma file you paste into needs that library added.</p>
 <p>The extension finds the library by itself in the Figma you're signed in to, as the one with most of the page's components. Link one here for when it can't.</p>
-<p>Figma decides whether pastes become instances, and has turned this on and off. When it's off, components paste as ordinary layers named after them.</p>
+<section id="helper" hidden>
+  <p>On a Mac, install the helper to get your library's components in both Figma apps. Without it they paste as your library's components only when Figma allows it, which it has turned on and off; otherwise they paste as layers named after them.</p>
+  <button id="download">Download the helper's installer</button>
+  <p>Then run it in Terminal: <code>zsh ~/Downloads/install-capture-helper.sh</code></p>
+  <p id="installed"></p>
+</section>
 <label for="link">Link to the library file</label>
 <input id="link" placeholder="https://www.figma.com/design/…">
 <label for="token">Figma access token</label>

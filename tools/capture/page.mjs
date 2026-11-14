@@ -3,7 +3,7 @@
 // Each step's comment says why it's needed. Steps run in the order capture() calls them.
 import { createFigmaConverter, createFontsourceLoader } from '@figit/dom-to-figma';
 import { composeClipboardHtml, encodeFigmaData } from '@figit/fig-kiwi';
-import { recognise } from './components.mjs';
+import { recognise, linked } from './components.mjs';
 import { create as fontkitCreate } from 'fontkit';
 
 // Steps can scroll the page to reach a button. The converter lays every panel out from its top, so show it from the
@@ -1167,7 +1167,9 @@ export const convert = async ([frameName, windowOnly]) => {
       }
     },
   });
-  const res = await converter.convert({ element: root, width: innerWidth, height: innerHeight, name: frameName });
+  // The whole page when it isn't window-only: the extension doesn't grow the window to the page (capture.mjs does).
+  const height = windowOnly ? innerHeight : Math.max(innerHeight, document.documentElement.scrollHeight);
+  const res = await converter.convert({ element: root, width: innerWidth, height, name: frameName });
 
   // The converter paints every radial gradient as if centred and sized to the corners. Work out the ellipse
   // CSS actually draws, as a Figma gradient transform: box coordinates (0-1) to a unit circle at (0.5, 0.5).
@@ -1773,9 +1775,11 @@ export const convert = async ([frameName, windowOnly]) => {
   };
 
   let renamed = 0;
+  const instances = []; // layers to swap for a library's components: the snapshot's matches (components.mjs)
   for (const node of res.document.nodeChanges) {
     const el = node.guid && elements.get(key(node.guid));
     if (!el) continue;
+    if (linked.has(el)) instances.push({ guid: key(node.guid), ...linked.get(el) });
     const n = muiName(el);
     if (n) {
       node.name = n;
@@ -2071,5 +2075,6 @@ export const convert = async ([frameName, windowOnly]) => {
     html: composeClipboardHtml(encodeFigmaData(res.document).base64),
     layers: res.document.nodeChanges.length,
     renamed,
+    instances,
   };
 };

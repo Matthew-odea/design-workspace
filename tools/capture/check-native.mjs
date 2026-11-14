@@ -14,9 +14,9 @@ import { createServer } from 'node:http';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { tmpdir } from 'node:os';
-import { decodeFigmaData, parseClipboardHtml } from '@figit/fig-kiwi';
+import { composeClipboardHtml, decodeFigmaData, parseClipboardHtml } from '@figit/fig-kiwi';
 import { loadLibrary } from './extension/library.mjs';
-import { findLibrary, linksComponents } from './extension/figma.mjs';
+import { findLibrary, linksComponents, withInstances } from './extension/figma.mjs';
 import { encodeFigmaData } from '@figit/fig-kiwi';
 
 // A library as Figma's API describes it: one component set named after MUI's button, with its properties' ids.
@@ -45,9 +45,23 @@ if (Object.keys(library.components).join() !== 'Button,Stack,Link' || button.tex
 // Finding the library by itself, from a signed-in Figma with two libraries: the one with both of the page's components
 // wins, and each set's variants, text and icons come from its canvas.
 {
-  const canvas = (key) => encodeFigmaData({ type: 'NODE_CHANGES', sessionID: 0, ackID: 0, nodeChanges: [{ guid: { sessionID: 1, localID: 2 }, phase: 'CREATED', type: 'FRAME', name: '<Button>', isStateGroup: true, componentKey: key,
-    stateGroupPropertyValueOrders: [{ property: 'Size', values: ['Large', 'Small'] }],
-    componentPropDefs: [{ id: { sessionID: 3, localID: 4 }, name: 'Label', type: 'TEXT' }, { id: { sessionID: 3, localID: 5 }, name: 'Icon?', type: 'BOOL' }] }] }).figBytes;
+  // A set's canvas as Figma serves it: the set, its two variants, and in each a label and an icon its properties drive
+  // (the variant's own property ids, which point at the set's), the icon drawn from the canvas's one blob.
+  const g = (sessionID, localID) => ({ sessionID, localID });
+  const at = (guid, parent, rest) => ({ guid, phase: 'CREATED', parentIndex: { guid: parent, position: '!' }, ...rest });
+  const variant = (n, size) => [
+    at(g(1, n), g(1, 2), { type: 'SYMBOL', name: `Size=${size}`, componentKey: `${size}-key`, componentPropDefs: [{ id: g(5, n), parentPropDefId: g(3, 4) }, { id: g(6, n), parentPropDefId: g(3, 5) }] }),
+    at(g(1, n + 1), g(1, n), { type: 'TEXT', name: 'Label', componentPropRefs: [{ defID: g(5, n), componentPropNodeField: 'TEXT_DATA' }] }),
+    at(g(1, n + 2), g(1, n), { type: 'VECTOR', name: 'Icon', visible: false, componentPropRefs: [{ defID: g(6, n), componentPropNodeField: 'VISIBLE' }], vectorData: { vectorNetworkBlob: 0 } }),
+  ];
+  const canvas = (key) => encodeFigmaData({ type: 'NODE_CHANGES', sessionID: 0, ackID: 0, blobs: [{ bytes: new Uint8Array([7]) }], nodeChanges: [
+    { guid: g(0, 0), phase: 'CREATED', type: 'DOCUMENT', name: 'Document', sourceLibraryKey: 'lk-B' },
+    at(g(20000000, 2), g(0, 0), { type: 'CANVAS', name: 'Internal Only Canvas', internalOnly: true }),
+    at(g(1, 2), g(20000000, 2), { type: 'FRAME', name: '<Button>', isStateGroup: true, componentKey: key,
+      stateGroupPropertyValueOrders: [{ property: 'Size', values: ['Large', 'Small'] }],
+      componentPropDefs: [{ id: g(3, 4), name: 'Label', type: 'TEXT' }, { id: g(3, 5), name: 'Icon?', type: 'BOOL' }] }),
+    ...variant(10, 'Large'), ...variant(20, 'Small'),
+  ] }).figBytes;
   const reply = (body) => ({ ok: true, status: 200, json: async () => body, arrayBuffer: async () => body });
   const figma = async (path) => {
     if (path.includes('query=Button')) return reply({ meta: { state_groups: [{ name: '<Button>', key: 'a', version: '1', library_key: 'lk-A' }, { name: 'Button', key: 'b', version: '1', library_key: 'lk-B' }] } });
@@ -65,6 +79,26 @@ if (Object.keys(library.components).join() !== 'Button,Stack,Link' || button.tex
   const page = (flag) => async () => ({ ok: true, text: async () => `{"feature_flags":"{\\"h2d_link_components\\":${flag}}"}` });
   const links = [await linksComponents({ get: page('true') }), await linksComponents({ get: page('false') }), await linksComponents({ get: async () => ({ ok: false, status: 401 }) })];
   if (links.join() !== 'true,false,false') throw new Error(`Figma's switch for linking components read as ${links}`);
+
+  // Our layers with a button swapped for an instance of the set's Small variant, its label and icon set: the frame's own
+  // layers go, the set comes along with its blob after ours, and nothing is left without a parent.
+  const ours = { type: 'NODE_CHANGES', sessionID: 0, ackID: 0, blobs: [{ bytes: new Uint8Array([1]) }], nodeChanges: [
+    { guid: g(0, 0), phase: 'CREATED', type: 'DOCUMENT', name: 'Document' },
+    at(g(0, 1), g(0, 0), { type: 'CANVAS', name: 'Page 1' }),
+    at(g(0, 2), g(0, 1), { type: 'FRAME', name: 'Button / outlined', size: { x: 80, y: 30 }, transform: { m00: 1, m01: 0, m02: 5, m10: 0, m11: 1, m12: 6 }, fillPaints: [] }),
+    at(g(0, 3), g(0, 2), { type: 'TEXT', name: 'Save' }),
+  ] };
+  const swapped = await withInstances(composeClipboardHtml(encodeFigmaData(ours).base64), [{ guid: '0:2', assetKey: 'b', variantProps: { Size: 'Small', Label: 'Save', 'Icon?': true } }], found, { get: figma });
+  const out = decodeFigmaData(parseClipboardHtml(swapped.html).fig).message;
+  const node = (s, l) => out.nodeChanges.find((n) => n.guid.sessionID === s && n.guid.localID === l);
+  const inst = node(0, 2);
+  const ids = new Set(out.nodeChanges.map((n) => `${n.guid.sessionID}:${n.guid.localID}`));
+  const overrides = (inst?.symbolData?.symbolOverrides ?? []).map((o) => `${o.guidPath.guids[0].localID}:${o.textData?.characters ?? o.visible}`).join();
+  if (swapped.made !== 1 || inst?.type !== 'INSTANCE' || inst.symbolData.symbolID.localID !== 20 || inst.size.x !== 80 || inst.transform.m02 !== 5 || 'fillPaints' in inst
+    || overrides !== '21:Save,22:true'
+    || node(0, 3) || node(1, 22)?.vectorData.vectorNetworkBlob !== 1 || out.blobs.length !== 2 || out.nodeChanges.filter((n) => n.type === 'DOCUMENT').length !== 1
+    || out.nodeChanges.some((n) => n.parentIndex && !ids.has(`${n.parentIndex.guid.sessionID}:${n.parentIndex.guid.localID}`)))
+    throw new Error(`swapping a layer for a library instance came out ${JSON.stringify({ made: swapped.made, inst, nodes: out.nodeChanges.length, blobs: out.blobs.length })}`);
 }
 
 const here = new URL('.', import.meta.url).pathname;

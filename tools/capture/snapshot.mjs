@@ -4,7 +4,7 @@
 // Run it after page.mjs's fixes (icons drawn as SVG, dashes, masks, lifted dialogs), so Figma's import gets them too.
 // Each element names its layer through owningReactComponent, which Figma's import uses before anything else.
 import { muiName } from './page.mjs';
-import { alike, recognise } from './components.mjs';
+import { alike, linked as linkedTo, recognise } from './components.mjs';
 
 // The styles Figma's own capture records (all it recorded on mui.com and Wikipedia), by their CSS names. Each element
 // keeps the ones that differ from a plain <div>, as Figma's does: measured against each tag's own defaults, a <b> lost
@@ -95,7 +95,9 @@ export function fromLibrary(el, library) {
   return { assetKey: entry.key, variantProps };
 }
 
-export async function snapshot(title = document.title, given = {}, library = null) {
+// mark: mark the library's components in the snapshot for Figma to swap, which it does only while its switch is on
+// (worker.js checks); either way they're noted for our own layers.
+export async function snapshot(title = document.title, given = {}, library = null, mark = true) {
   // A plain <div> in a blank frame gives the defaults to leave out.
   const blank = document.body.appendChild(document.createElement('iframe'));
   blank.style.cssText = 'position: fixed; left: -10000px; width: 100px; height: 100px; visibility: hidden';
@@ -233,7 +235,8 @@ export async function snapshot(title = document.title, given = {}, library = nul
       try {
         linked = fromLibrary(el, library);
       } catch {} // a library's property the page can't be asked about: the element stays plain layers
-      if (linked) (node.figmaComponentMetadata = linked), components++;
+      if (linked) linkedTo.set(el, linked);
+      if (linked && mark) (node.figmaComponentMetadata = linked), components++;
     }
     if (tag === 'SVG') {
       if (!shows(box)) return null;

@@ -160,15 +160,18 @@ export function solo([i, background]) {
 }
 export const unmask = async ([i, src]) => (alone?.remove(), (alone = null), src && (await steps.unmask([`img[data-solo="${i}"]`, src])));
 
-export async function after([frameName, withLayers, library]) {
+// layers: also our finished layers, of the window (true, for check-native.mjs) or of the whole page ('page', to carry a
+// library's instances). tag: mark the library's components in the snapshot for Figma's own swap.
+export async function after([frameName, layers, library, tag = true]) {
   alone?.remove();
   const reverted = await steps.prepare([fontNames, Intl.DateTimeFormat().resolvedOptions().locale]);
   steps.scrollToTop(); // the masked pictures' screenshots scrolled the page
-  const doc = await snapshot(frameName, given, library); // before convert(), which leaves marks on the page
-  // Our finished layers, for check-native.mjs only: Figma's desktop app drops them from a Chrome copy, and they fetch
-  // fonts from Fontsource. A page they fail on still copies (Tailwind's home: a blend mode the payload has no name for).
-  const html = withLayers ? await steps.convert([frameName, true]).then((r) => r.html, () => null) : null;
-  return { html, snapshot: snapshotHtml(doc), unfetched: doc.unfetched, components: doc.components, layers: doc.count, missing, reverted: [...new Set(reverted)] };
+  const doc = await snapshot(frameName, given, library, tag); // before convert(), which leaves marks on the page
+  // Our finished layers: for check-native.mjs, and to carry a library's instances, which only they can (Figma's desktop
+  // app takes them only once the helper strips Chrome's label). They fetch fonts from Fontsource. A page they fail on
+  // still copies the snapshot (Tailwind's home: a blend mode the payload has no name for).
+  const ours = layers ? await steps.convert([frameName, layers !== 'page']).catch(() => null) : null;
+  return { html: ours?.html ?? null, instances: ours?.instances ?? [], snapshot: snapshotHtml(doc), unfetched: doc.unfetched, components: doc.components, layers: doc.count, missing, reverted: [...new Set(reverted)] };
 }
 
 // The UI-library components on the page ("Button", "Chip"), for the worker to find a Figma library that has them.
