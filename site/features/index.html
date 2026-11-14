@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lofting Capture: features</title>
+<meta name="description" content="What Lofting Capture copies into Figma: the whole page, layers named after their components, and your own library's components.">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../style.css">
+<body class="home">
+<header><img src="../icon.png" alt=""><a href="/">Lofting</a><nav><a href="/features/">Features</a><a href="/#figma">Figma makes one too</a><a href="/privacy/">Privacy</a></nav></header>
+<main>
+  <section class="hero">
+    <h1>What it copies</h1>
+    <p>The pictures are cut from a real capture of MUI's dashboard template, and the layer names are the ones that capture produced.</p>
+  </section>
+
+  <section class="feature">
+    <div>
+      <h2>The whole page, not just the screen</h2>
+      <p>One click copies everything down to the footer. Panels that scroll inside the page are opened out, so the twentieth row of a table comes along with the first.</p>
+    </div>
+    <div class="pane yellow" role="img" aria-label="A tall dashboard page. The top half is marked as on screen, and a table row from far below it is shown enlarged.">
+      <img class="page" src="../img/dash.jpg" alt="" style="left:36px;top:46px;width:260px">
+      <i class="ring" style="left:36px;top:46px;width:260px;height:163px"></i><b class="tag" style="left:36px;top:18px">On screen</b>
+      <b class="tag" style="left:36px;top:382px">All of this is copied</b>
+      <i class="ring fill" style="left:82px;top:233px;width:84px;height:27px"></i>
+      <img class="callout" src="../img/rows.png" alt="" style="left:196px;top:226px;width:300px;transform:rotate(2deg)">
+    </div>
+  </section>
+
+  <section class="feature">
+    <div>
+      <h2>Layers named after what they are</h2>
+      <p>If the page is built with MUI, Ant Design, Bootstrap, Mantine, shadcn/ui or Chakra, each layer gets its component's name and variant. You can find the button without opening forty frames called Frame.</p>
+    </div>
+    <div class="pane blue" role="img" aria-label="A card on the dashboard, and the list of layers it becomes: Card, CardContent, and a button named Button / contained / sizeSmall / colorPrimary.">
+      <div class="crop" style="left:30px;top:30px;width:460px;height:200px"><img src="../img/dash.jpg" alt="" style="width:460px"></div>
+      <i class="ring fill" style="left:394px;top:81px;width:90px;height:58px"></i>
+      <ul class="callout layers" style="left:120px;top:170px;width:372px;transform:rotate(-1.5deg)">
+        <li>Card</li>
+        <li class="in1">CardContent</li>
+        <li class="in2">SvgIcon / fontSizeSmall</li>
+        <li class="in2 text">Explore your data</li>
+        <li class="in2 on">Button / contained / sizeSmall / colorPrimary</li>
+        <li class="in1">Chip / filled / sizeSmall / colorSuccess</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="feature">
+    <div>
+      <h2>Your design system's own components</h2>
+      <p>If your Figma library has a component with the same name, the paste uses it: a real instance, with its variant and its text, linked to your library. In our test, 98 buttons on MUI's button page pasted as instances of a team's library.</p>
+    </div>
+    <div class="pane pink" role="img" aria-label="A card from the dashboard, enlarged, with its button outlined as an instance of a library component. A panel beside it lists the component's properties.">
+      <div class="callout" style="left:36px;top:70px;width:276px;transform:rotate(-2deg)"><img src="../img/card.png" alt="" style="display:block;width:276px"><i class="instance" style="left:15px;top:123px;width:128px;height:40px"></i></div>
+      <dl class="callout props" style="left:272px;top:206px;width:226px;transform:rotate(1.5deg)">
+        <dt>Button</dt>
+        <div><dt>Variant</dt><dd>contained</dd></div>
+        <div><dt>Size</dt><dd>small</dd></div>
+        <div><dt>Color</dt><dd>primary</dd></div>
+        <dd class="from">From your library</dd>
+      </dl>
+    </div>
+  </section>
+
+  <h2 class="next">Not built yet</h2>
+  <p class="narrow">Three things we're thinking about building next. If you'd use one, tell us: <a href="mailto:hello@lofting.dev">hello@lofting.dev</a>.</p>
+
+  <section class="feature">
+    <div>
+      <h3>A report of where the product has drifted</h3>
+      <p>Compare the live product with your Figma library on a schedule, and list where they disagree: a hard-coded colour, a button that isn't the library's, a text size nobody chose.</p>
+    </div>
+    <div class="pane green small" role="img" aria-label="A sketch of a drift report with three example rows.">
+      <table class="callout report" style="left:30px;top:56px;width:calc(100% - 60px);transform:rotate(-1deg)">
+        <tr><td>Checkout, Pay button</td><td>Colour is #1565c0. The library says #1976d2.</td></tr>
+        <tr><td>Settings, Save button</td><td>Text is 14px. The library says 15px.</td></tr>
+        <tr><td>Orders, status chip</td><td>Not from the library.</td></tr>
+      </table>
+      <b class="tag" style="left:30px;top:16px">A sketch, with made-up rows</b>
+    </div>
+  </section>
+
+  <section class="feature">
+    <div>
+      <h3>A Figma file that mirrors what shipped</h3>
+      <p>Every night, capture each screen of the real app in each of its states and at each width, into one Figma file. Designers start from what's live, not from last year's mockup.</p>
+    </div>
+    <div class="pane yellow small" role="img" aria-label="The same dashboard captured in three states: default, dark theme, and with a date picker open.">
+      <figure class="state" style="left:24px;top:60px;transform:rotate(-3deg)"><img src="../img/light.jpg" alt=""><figcaption>Default</figcaption></figure>
+      <figure class="state" style="left:150px;top:36px;transform:rotate(1deg)"><img src="../img/dark.jpg" alt=""><figcaption>Dark theme</figcaption></figure>
+      <figure class="state" style="left:276px;top:66px;transform:rotate(3deg)"><img src="../img/picker.jpg" alt=""><figcaption>Date picker open</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="feature">
+    <div>
+      <h3>Your variables, not just your components</h3>
+      <p>Today a capture can use your library's components. Next is using your colour, spacing and type variables as well, so a pasted page is bound to your system and not to loose values.</p>
+    </div>
+  </section>
+</main>
+<footer>Lofting Capture is not made by, or affiliated with, Figma, Inc. Figma is a trademark of Figma, Inc. The dashboard pictured is MUI's free template. · <a href="/privacy/">Privacy</a></footer>
+</body>
+</html>
