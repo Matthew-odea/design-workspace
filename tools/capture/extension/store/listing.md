@@ -5,11 +5,12 @@ to be hosted at a public URL first; the dashboard asks for the link.
 
 ## Name
 
-Capture to Figma
+Lofting Capture
 
-Figma is Figma, Inc.'s trademark. The Web Store allows a name that says what the extension works with, as long as the
-listing doesn't suggest it's Figma's own; the description's last line says so. But Figma's own trademark guidelines say
-not to put "Figma" in a product name (found 14 Nov 2026; `plan.md`, "Name, before publishing"), so the name is open.
+Lofting is the product's name (Matt, 14 Nov 2026), chosen so it can grow past capture; the site will be lofting.dev.
+Figma's trademark guidelines say not to put "Figma" in a product name or domain, and allow saying a product is "for
+Figma" (https://www.figma.com/using-the-figma-brand/), so the name leaves it out and the description says what it
+works with. "Lofting Capture" for the extension is a suggestion; the description's last line says it isn't Figma's.
 
 ## Short description (132 characters at most)
 
@@ -17,17 +18,17 @@ Copies the whole page as editable Figma layers. Click the button, then paste int
 
 ## Description
 
-Capture to Figma copies the page you're on as editable layers: frames, text you can edit, pictures and icons, named
+Lofting Capture copies the page you're on as editable layers: frames, text you can edit, pictures and icons, named
 after the page's own components where it can tell (MUI's buttons come out as "Button / contained").
 
-1. Open the page you want and click the Capture to Figma button.
+1. Open the page you want and click the Lofting Capture button.
 2. Wait for the tick on the button, or "Copied" on the page.
 3. Switch to Figma, in the browser or the desktop app, and press Cmd+V (Ctrl+V on Windows).
 
 It takes the whole page, not just the part on screen, including panels that scroll inside the page. Your view of the
 page stays where it was while it works.
 
-While it captures, Chrome shows "Capture to Figma started debugging this browser". The extension uses Chrome's
+While it captures, Chrome shows "Lofting Capture started debugging this browser". The extension uses Chrome's
 debugger to take the screenshots and sizes it needs, and only while it captures.
 
 The page is changed to capture it, so reload the tab before you use it again.
@@ -80,13 +81,13 @@ Drafts taken 14 Nov 2026, both of MUI's public dashboard template, for Matt to a
 
 - `screenshot-1-copied.png`: the page with "Copied. Paste into Figma with Cmd+V." showing. It is the page only, so the
   extension's toolbar button isn't in it.
-- `screenshot-2-pasted.png`: the same page pasted in Figma in the browser, in a scratch file ("Capture to Figma demo",
+- `screenshot-2-pasted.png`: the same page pasted in Figma in the browser, in a scratch file ("Lofting demo",
   in Matt's Figma drafts), with the layers panel open on its named layers.
 
 ## Firefox Add-ons
 
 The same listing text works, with one change: in Firefox, say that a panel that scrolls inside the page is cut off where
-it ends on screen, as Firefox doesn't let extensions enlarge the page. Upload `out/capture-to-figma-<version>-firefox.zip`
+it ends on screen, as Firefox doesn't let extensions enlarge the page. Upload `out/lofting-capture-<version>-firefox.zip`
 (made by `node extension/pack.mjs`); it declares that it collects no data (`data_collection_permissions: none`), as
 nothing leaves the browser. Mozilla asks for the source of `capture.js`, which is bundled: give it this folder and
 `../page.mjs`, `../snapshot.mjs` and `../fonts.mjs`, built with `node extension/build.mjs`.

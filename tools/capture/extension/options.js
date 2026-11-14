@@ -14,7 +14,7 @@ const OFFER_HELPER = true; // with USE_HELPER in worker.js
 if (OFFER_HELPER && chrome.runtime.sendNativeMessage && /Mac/.test(navigator.platform)) {
   $('helper').hidden = false;
   const check = () =>
-    chrome.runtime.sendNativeMessage('com.design_workspace.capture_clipboard', { ping: true }, (r) => {
+    chrome.runtime.sendNativeMessage('dev.lofting.capture_clipboard', { ping: true }, (r) => {
       $('installed').textContent = !chrome.runtime.lastError && r?.ok ? 'The helper is installed.' : "The helper isn't installed.";
     });
   check();

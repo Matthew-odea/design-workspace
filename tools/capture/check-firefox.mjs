@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 const here = new URL('.', import.meta.url).pathname;
 execFileSync(process.execPath, [`${here}extension/pack.mjs`]);
 const { version } = JSON.parse(readFileSync(`${here}extension/manifest.json`, 'utf8'));
-const zip = `${here}out/capture-to-figma-${version}-firefox.zip`;
+const zip = `${here}out/lofting-capture-${version}-firefox.zip`;
 const ext = mkdtempSync(`${tmpdir()}/ffext-`);
 execFileSync('unzip', ['-q', zip, '-d', ext]);
 const m = JSON.parse(readFileSync(`${ext}/manifest.json`, 'utf8'));

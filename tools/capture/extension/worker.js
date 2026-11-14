@@ -1,4 +1,4 @@
-// Capture to Figma: a click on the toolbar button captures the whole page in the tab, as Figma layers, and copies them,
+// Lofting Capture: a click on the toolbar button captures the whole page in the tab, as Figma layers, and copies them,
 // for Cmd+V in Figma. The steps run in the tab (capture.js, built from tab.mjs); the worker takes the screenshots that
 // only it can, for pictures with masks.
 
@@ -109,7 +109,7 @@ const DEBUGGER = !!chrome.debugger;
 
 // The helper on the reader's Mac (helper/install.sh), which takes Chrome's label off a copy so Figma's desktop app takes
 // one carrying a library's components. Null when it isn't installed, or this browser can't reach one.
-const HELPER = 'com.design_workspace.capture_clipboard';
+const HELPER = 'dev.lofting.capture_clipboard';
 const USE_HELPER = true; // with "nativeMessaging" in manifest.json, helper/ in pack.mjs and OFFER_HELPER in options.js
 const helper = (message) =>
   new Promise((resolve) => (chrome.runtime.sendNativeMessage ? chrome.runtime.sendNativeMessage(HELPER, message, (r) => resolve(chrome.runtime.lastError ? null : r)) : resolve(null)));

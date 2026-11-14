@@ -5,8 +5,8 @@
 #                                         names, or, run from the repo, the id Chrome gives the unpacked extension folder
 #   zsh install.sh --remove
 set -e
-NAME=com.design_workspace.capture_clipboard
-HOME_DIR="$HOME/Library/Application Support/Capture to Figma"
+NAME=dev.lofting.capture_clipboard
+HOME_DIR="$HOME/Library/Application Support/Lofting Capture"
 here=${0:A:h}
 # Chrome, Chrome Beta and Chromium, and the debug profile cdp.py drives.
 hosts=("$HOME/Library/Application Support/Google/Chrome" "$HOME/Library/Application Support/Google/Chrome Beta" "$HOME/Library/Application Support/Chromium" "$HOME/.chrome-debug-profile")
@@ -73,7 +73,7 @@ for h in $hosts; do
   cat > "$h/NativeMessagingHosts/$NAME.json" <<EOF
 {
   "name": "$NAME",
-  "description": "Capture to Figma: lets Figma's desktop app take captures with your library's components",
+  "description": "Lofting Capture: lets Figma's desktop app take captures with your library's components",
   "path": "$HOME_DIR/capture-clipboard",
   "type": "stdio",
   "allowed_origins": [${origins%,}]
