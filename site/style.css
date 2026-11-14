@@ -132,7 +132,7 @@ h2.next { margin-top: 128px; }
 @media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
 
 /* Home: why it exists. The drawing is a ship going from lines on paper, through bare ribs, to a built hull. */
-.ship { display: block; width: 100%; height: auto; }
+.ship { position: relative; } .ship img { display: block; width: 100%; height: auto; } .ship .tag { position: absolute; }
 .why { margin-top: 96px; }
 .why h2 { margin-top: 28px; }
 .why .cols { display: grid; grid-template-columns: 5fr 6fr; gap: 48px; margin-top: 20px; align-items: start; }
