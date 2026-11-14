@@ -140,3 +140,7 @@ h2.next { margin-top: 128px; }
 .why .cols div p { margin: 0 0 16px; }
 .why + .closing { margin-top: 72px; }
 @media (max-width: 760px) { .why .cols { grid-template-columns: 1fr; gap: 20px; } }
+a.button { text-decoration: none; transition: transform .12s, box-shadow .12s; } a.button:hover { transform: translateY(2px); box-shadow: 0 2px 0 var(--button-fg); }
+a.button span { display: inline-block; margin-left: 6px; transition: transform .12s; } a.button:hover span { transform: translateX(4px); }
+.more { margin: 12px 0 0; text-align: center; }
+.why .cols { margin-top: 36px; }
