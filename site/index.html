@@ -6,28 +6,48 @@
 <meta name="description" content="A browser extension that copies the whole page you're on as editable layers for Figma. Click the button, then paste.">
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
-<header><img src="icon.png" alt=""><a href="/">Lofting</a></header>
+<body class="home">
+<header><img src="icon.png" alt=""><a href="/">Lofting</a><nav><a href="#figma">Figma makes one too</a><a href="/privacy/">Privacy</a></nav></header>
 <main>
-  <h1>Copy a web page into Figma as editable layers</h1>
-  <p class="lead">Lofting Capture is a browser extension. Click its button on any page, then paste into Figma. You get frames, text you can edit, pictures and icons, not a screenshot.</p>
-  <p><strong>Coming soon</strong> to the Chrome Web Store and Firefox Add-ons.</p>
+  <section class="hero">
+    <img src="icon.png" alt="">
+    <h1>Lofting Capture</h1>
+    <p>Copy any web page into Figma as layers you can edit. Click the button, then paste.</p>
+    <span class="button">Not in the stores yet. Soon.</span>
+    <small>For Chrome and Firefox. Free, with no account.</small>
+  </section>
 
-  <figure><img src="copied.png" width="1280" height="800" alt="A dashboard page in the browser with the message: Copied. Paste into Figma with Cmd+V."><figcaption>1. Click the button on the page you want.</figcaption></figure>
-  <figure><img src="pasted.png" width="1280" height="800" alt="The same dashboard pasted in Figma, with its layers listed in the layers panel."><figcaption>2. Paste into Figma, in the browser or the desktop app.</figcaption></figure>
+  <div class="windows">
+    <figure><figcaption>1. Click the button</figcaption><img src="copied.png" width="1280" height="800" alt="A dashboard page in the browser with the message: Copied. Paste into Figma with Cmd+V."></figure>
+    <figure><figcaption>2. Paste into Figma</figcaption><img src="pasted.png" width="1280" height="800" alt="The same dashboard pasted in Figma, with its layers listed in the layers panel."></figure>
+  </div>
 
-  <h2>What you get</h2>
-  <ul>
-    <li><strong>The whole page.</strong> Not just the part on screen, and including panels that scroll inside the page.</li>
-    <li><strong>Layers named after the page's components.</strong> A button from MUI, Ant Design, Bootstrap, Mantine, shadcn/ui or Chakra comes out named as one, such as "Button / contained".</li>
-    <li><strong>Your own library's components.</strong> If your Figma library has components with the same names, they can paste as real instances of them, with their variants and text.</li>
-    <li><strong>Nothing to set up in Figma.</strong> No plugin. It goes through your clipboard.</li>
-  </ul>
+  <h2>What lands in Figma</h2>
+  <div class="three">
+    <div><h3>The whole page</h3><p>Not just the part on screen. Panels that scroll inside the page come along too. It's frames, text you can edit, pictures and icons, not a screenshot.</p></div>
+    <div><h3>Layers with real names</h3><p>A button built with MUI, Ant Design, Bootstrap, Mantine, shadcn/ui or Chakra arrives named "Button / contained", not "Frame 4127".</p></div>
+    <div><h3>Your own components</h3><p>If your Figma library has components with the same names, they can paste as real instances of them, with their variants and text.</p></div>
+  </div>
 
-  <h2>Private by design</h2>
-  <p>The copy goes to your clipboard and nowhere else. The extension has no server, no analytics and no tracking. Read the <a href="/privacy/">privacy policy</a>.</p>
+  <h2 id="figma">Figma makes one too</h2>
+  <p class="narrow">Figma has its own capture extension for Chrome, and it's on every plan. If it does what you need, use it. Here is where ours differs.</p>
+  <table>
+    <tr><th></th><th>Lofting Capture</th><th>Figma's own</th></tr>
+    <tr><td>Browsers</td><td>Chrome and Firefox</td><td>Chrome</td></tr>
+    <tr><td>Your library's components</td><td>Pastes real instances when the names match</td><td>Its help page doesn't say</td></tr>
+    <tr><td>Made by Figma</td><td>No</td><td>Yes</td></tr>
+    <tr><td>You can install it today</td><td>No, soon</td><td>Yes</td></tr>
+  </table>
+
+  <h2>What it won't do</h2>
+  <p class="narrow">It doesn't work in Safari. And to get your library's components in Figma's desktop app, you install a small helper, which is Mac only for now. In Figma in the browser there's nothing to install.</p>
+
+  <h2>We can't see your pages</h2>
+  <p class="narrow">The copy goes to your clipboard and nowhere else. There is no server, no analytics and no tracking, so we couldn't keep your pages even if we wanted to. The <a href="/privacy/">privacy policy</a> is short enough to read.</p>
 
   <h2>What Lofting is</h2>
-  <p>Lofting Capture is the first tool from Lofting. More design tools are on the way.</p>
+  <p class="narrow">Lofting Capture is the first tool from Lofting. More design tools are on the way.</p>
 </main>
 <footer>Lofting Capture is not made by, or affiliated with, Figma, Inc. Figma is a trademark of Figma, Inc. · <a href="/privacy/">Privacy</a></footer>
+</body>
 </html>
