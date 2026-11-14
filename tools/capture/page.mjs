@@ -1170,6 +1170,36 @@ export const convert = async ([frameName, windowOnly]) => {
   // The whole page when it isn't window-only: the extension doesn't grow the window to the page (capture.mjs does).
   const height = windowOnly ? innerHeight : Math.max(innerHeight, document.documentElement.scrollHeight);
   const res = await converter.convert({ element: root, width: innerWidth, height, name: frameName });
+  for (const node of res.document.nodeChanges) {
+    // When a line is so full that the space it breaks at doesn't fit, the converter leaves that space out but
+    // numbers the glyphs as if nothing were missing, so every glyph after it stood for the character before its
+    // own and Figma drew the words squeezed ("system'so wn omp onent s"). A left-out space is one that would
+    // start the next line: count it back in.
+    const chars = node.textData?.characters;
+    const glyphs = node.derivedTextData?.glyphs;
+    const lines = node.derivedTextData?.baselines;
+    if (glyphs && lines?.length > 1 && glyphs.length < chars.length) {
+      const shift = [];
+      const offsets = [...(node.derivedTextData.logicalIndexToCharacterOffsetMap ?? [])];
+      const fixed = lines.map((l) => ({ ...l }));
+      let skip = 0;
+      for (const line of fixed) {
+        for (let i = line.firstCharacter; i < line.endCharacter; i++) shift[i] = skip;
+        line.firstCharacter += skip;
+        line.endCharacter += skip;
+        if (line !== fixed.at(-1) && chars[line.endCharacter] === ' ' && chars[line.endCharacter - 1] !== ' ') {
+          offsets.splice(line.endCharacter, 0, line.width);
+          line.endCharacter++;
+          skip++;
+        }
+      }
+      if (skip === chars.length - glyphs.length) {
+        for (const g of glyphs) g.firstCharacter += shift[g.firstCharacter] ?? skip;
+        node.derivedTextData.baselines = fixed;
+        if (node.derivedTextData.logicalIndexToCharacterOffsetMap) node.derivedTextData.logicalIndexToCharacterOffsetMap = offsets;
+      }
+    }
+  }
 
   // The converter paints every radial gradient as if centred and sized to the corners. Work out the ellipse
   // CSS actually draws, as a Figma gradient transform: box coordinates (0-1) to a unit circle at (0.5, 0.5).
