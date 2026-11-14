@@ -13,9 +13,12 @@ show(await chrome.storage.local.get('library'));
 const OFFER_HELPER = true; // with USE_HELPER in worker.js
 if (OFFER_HELPER && chrome.runtime.sendNativeMessage && /Mac/.test(navigator.platform)) {
   $('helper').hidden = false;
-  chrome.runtime.sendNativeMessage('com.design_workspace.capture_clipboard', { ping: true }, (r) => {
-    $('installed').textContent = !chrome.runtime.lastError && r?.ok ? 'The helper is installed.' : "The helper isn't installed.";
-  });
+  const check = () =>
+    chrome.runtime.sendNativeMessage('com.design_workspace.capture_clipboard', { ping: true }, (r) => {
+      $('installed').textContent = !chrome.runtime.lastError && r?.ok ? 'The helper is installed.' : "The helper isn't installed.";
+    });
+  check();
+  window.addEventListener('focus', check); // back from running the installer in Terminal
   $('download').addEventListener('click', async () => {
     const script = (await (await fetch('helper/install.sh')).text()).replace('EXTENSION_IDS=()', `EXTENSION_IDS=(${chrome.runtime.id})`);
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([script], { type: 'text/x-sh' })), download: 'install-capture-helper.sh' });
