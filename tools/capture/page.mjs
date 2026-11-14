@@ -767,12 +767,14 @@ export const prepare = async ([fontNames, locale]) => {
   }
 
   // Figma has no SVG filters (blur, noise) or masks, and the converter drew their shapes bare: a marketing site's soft
-  // wave washes came out hard and solid. Draw each such SVG as a picture, as Chrome renders it. One that lets its
+  // wave washes came out hard and solid. Draw each such SVG as a picture, as Chrome renders it. The same goes for a
+  // clip inside a clip, which the converter ignores: a drawing built from clipped fills (a ship, half drawn and half
+  // built) came out as bare rectangles of colour. A single clip is left alone: the chart and flag fixes above cover those. One that lets its
   // blur spill past its box (overflow: visible) is drawn with a margin, if it's positioned, so the margin moves nothing.
   const PAINT = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'opacity', 'stop-color', 'stop-opacity', 'flood-color', 'flood-opacity', 'mix-blend-mode', 'visibility', 'display', 'color'];
   for (const svg of document.body.querySelectorAll('svg')) {
     const box = svg.getBoundingClientRect();
-    if (!svg.querySelector('filter, mask') || svg.parentElement.closest('svg') || !box.width || !box.height) continue;
+    if (!svg.querySelector('filter, mask, [clip-path] [clip-path]') || svg.parentElement.closest('svg') || !box.width || !box.height) continue;
     const style = getComputedStyle(svg);
     const spill = style.overflow === 'visible' && /absolute|fixed/.test(style.position);
     const [mx, my] = spill ? [box.width / 2, box.height / 2] : [0, 0];
