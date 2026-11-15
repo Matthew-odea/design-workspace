@@ -83,6 +83,11 @@ Drafts taken 14 Nov 2026, both of MUI's public dashboard template, for Matt to a
 - `screenshot-2-pasted.png`: the same page pasted in Figma in the browser, in a scratch file ("Lofting demo",
   in Matt's Figma drafts), with the layers panel open on its named layers.
 
+## Small promo tile (440x280)
+
+`promo-tile.png`, rendered from `promo-tile.html` (the command is at its top): the icon, the name and one line on the
+site's yellow. The store requires it.
+
 ## Firefox Add-ons
 
 The same listing text works, with one change: in Firefox, say that a panel that scrolls inside the page is cut off where
