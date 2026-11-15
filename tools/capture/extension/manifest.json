@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Lofting Capture",
+  "name": "Lofting",
   "version": "0.1.0",
   "description": "Copies the whole page as editable Figma layers. Paste into Figma with Cmd+V.",
   "permissions": [
@@ -16,7 +16,7 @@
     "service_worker": "worker.js"
   },
   "action": {
-    "default_title": "Lofting Capture",
+    "default_title": "Lofting",
     "default_icon": {
       "16": "icons/16.png",
       "32": "icons/32.png"

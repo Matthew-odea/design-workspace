@@ -1,4 +1,4 @@
-// Lofting Capture: a click on the toolbar button captures the whole page in the tab, as Figma layers, and copies them,
+// Lofting, the extension: a click on the toolbar button captures the whole page in the tab, as Figma layers, and copies them,
 // for Cmd+V in Figma. The steps run in the tab (capture.js, built from tab.mjs); the worker takes the screenshots that
 // only it can, for pictures with masks.
 

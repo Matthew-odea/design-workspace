@@ -5,12 +5,13 @@ to be hosted at a public URL first; the dashboard asks for the link.
 
 ## Name
 
-Lofting Capture
+Lofting
 
 Lofting is the product's name (Matt, 14 Nov 2026), chosen so it can grow past capture; the site will be lofting.dev.
 Figma's trademark guidelines say not to put "Figma" in a product name or domain, and allow saying a product is "for
 Figma" (https://www.figma.com/using-the-figma-brand/), so the name leaves it out and the description says what it
-works with. "Lofting Capture" for the extension is a suggestion; the description's last line says it isn't Figma's.
+works with. The extension is called plain "Lofting" for now (Matt, 15 Nov 2026); that may change if more products
+are added. The description's last line says it isn't Figma's.
 
 ## Short description (132 characters at most)
 
@@ -18,17 +19,17 @@ Copies the whole page as editable Figma layers. Click the button, then paste int
 
 ## Description
 
-Lofting Capture copies the page you're on as editable layers: frames, text you can edit, pictures and icons, named
+Lofting copies the page you're on as editable layers: frames, text you can edit, pictures and icons, named
 after the page's own components where it can tell (MUI's buttons come out as "Button / contained").
 
-1. Open the page you want and click the Lofting Capture button.
+1. Open the page you want and click the Lofting button.
 2. Wait for the tick on the button, or "Copied" on the page.
 3. Switch to Figma, in the browser or the desktop app, and press Cmd+V (Ctrl+V on Windows).
 
 It takes the whole page, not just the part on screen, including panels that scroll inside the page. Your view of the
 page stays where it was while it works.
 
-While it captures, Chrome shows "Lofting Capture started debugging this browser". The extension uses Chrome's
+While it captures, Chrome shows "Lofting started debugging this browser". The extension uses Chrome's
 debugger to take the screenshots and sizes it needs, and only while it captures.
 
 The page is changed to capture it, so reload the tab before you use it again.

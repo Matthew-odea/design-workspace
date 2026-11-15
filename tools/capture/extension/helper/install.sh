@@ -73,7 +73,7 @@ for h in $hosts; do
   cat > "$h/NativeMessagingHosts/$NAME.json" <<EOF
 {
   "name": "$NAME",
-  "description": "Lofting Capture: lets Figma's desktop app take captures with your library's components",
+  "description": "Lofting: lets Figma's desktop app take captures with your library's components",
   "path": "$HOME_DIR/capture-clipboard",
   "type": "stdio",
   "allowed_origins": [${origins%,}]
