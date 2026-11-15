@@ -47,7 +47,7 @@ th { font-weight: 600; }
 td { color: var(--soft); }
 td:first-child { color: var(--fg); }
 
-@media (max-width: 760px) { .windows, .three { grid-template-columns: 1fr; } header nav { display: none; } }
+@media (max-width: 760px) { .windows, .three { grid-template-columns: 1fr; }  header nav { gap: 16px; font-size: 15px; } }
 
 /* Features page: each feature has a coloured pane with a real capture and a part of it shown bigger. */
 .feature { display: grid; grid-template-columns: 1fr 520px; gap: 56px; align-items: center; margin-top: 96px; }
@@ -144,3 +144,14 @@ a.button { text-decoration: none; transition: transform .12s, box-shadow .12s; }
 a.button span { display: inline-block; margin-left: 6px; transition: transform .12s; } a.button:hover span { transform: translateX(4px); }
 .more { margin: 12px 0 0; text-align: center; }
 .why .cols { margin-top: 36px; }
+
+/* Phone width. The feature panes are laid out in fixed pixels for a 520px box, so below that they are shrunk whole. */
+@media (max-width: 760px) {
+  .feature .pane { width: 520px; max-width: none; margin: 0 auto; }
+  .scroll::before { content: "Swipe sideways to see the other tools \2192"; display: block; position: sticky; left: 0; margin-bottom: 24px; font-size: 14px; color: var(--soft); }
+  .flow { flex-direction: column; align-items: flex-start; gap: 6px; } .flow i { margin-left: 20px; transform: rotate(90deg); } .flow .none { margin-top: 10px; }
+}
+@media (max-width: 560px) { .feature .pane { zoom: .8; } }
+@media (max-width: 456px) { .feature .pane { zoom: .67; } }
+@media (max-width: 388px) { .feature .pane { zoom: .58; } }
+@media (max-width: 342px) { .feature .pane { zoom: .5; } }
