@@ -1052,11 +1052,16 @@ export const liftDialogs = () => {
     const s = getComputedStyle(focused);
     for (const p of ['outline-color', 'outline-style', 'outline-width', 'outline-offset', 'box-shadow']) focused.style.setProperty(p, s.getPropertyValue(p));
   }
+  // Measure them all before moving any: moving a dialog takes a modal one inside it (a confirm opened from a side
+  // sheet) out of the top layer too, and it then drew at the sheet's foot, with no backdrop.
+  const seen = order.map(([d]) => ({
+    rect: d.getBoundingClientRect(),
+    scrolled: [d, ...d.querySelectorAll('*')].filter((el) => el.scrollTop || el.scrollLeft).map((el) => [el, el.scrollTop, el.scrollLeft]),
+    paused: document.getAnimations().filter((a) => d.contains(a.effect?.target)).map((a) => [a.effect.target, a.animationName, a.currentTime]),
+    backdrop: getComputedStyle(d, '::backdrop'),
+  })).map(({ backdrop: { backgroundColor, backgroundImage }, ...rest }) => ({ ...rest, backgroundColor, backgroundImage }));
   for (const [i, [d]] of order.entries()) {
-    const { left, top, width, height } = d.getBoundingClientRect();
-    const scrolled = [d, ...d.querySelectorAll('*')].filter((el) => el.scrollTop || el.scrollLeft).map((el) => [el, el.scrollTop, el.scrollLeft]);
-    const paused = document.getAnimations().filter((a) => d.contains(a.effect?.target)).map((a) => [a.effect.target, a.animationName, a.currentTime]);
-    const { backgroundColor, backgroundImage } = getComputedStyle(d, '::backdrop');
+    const { rect: { left, top, width, height }, scrolled, paused, backgroundColor, backgroundImage } = seen[i];
     const backdrop = document.createElement('div');
     Object.assign(backdrop.style, { position: 'fixed', inset: '0', zIndex: String(2147483000 + 2 * i), backgroundColor, backgroundImage });
     document.body.append(backdrop, d);

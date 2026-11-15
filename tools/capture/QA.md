@@ -403,3 +403,7 @@ lofting.dev's home page, in its Figma copy:
 - "Our server" lost its line. The converter knows underline only (`cssToFigmaTextDecorationMap`). `page.mjs` now sets `STRIKETHROUGH` and draws the line itself, one rect a line.
 
 Left as they are: dashed borders paste solid (the converter's own choice, see `parseUniformDashPattern`), and apostrophes in Bricolage Grotesque headings sit tight.
+
+### A confirm opened from a side sheet drew at the sheet's foot (15 Nov 2026, fixed)
+
+The oral instructor app's "Start their attempt over?" dialog, opened from the student panel (state `student-panel-reset-confirm`), pasted at 1000, 648, the panel's lower corner, with no dim behind it; the page has it centred (diff.py mean 20.4). Both are modal `<dialog>`s, the confirm inside the panel. `liftDialogs` moved the panel to the body first, which took the confirm out of the browser's top layer, and only then measured the confirm. It now measures every dialog, and reads its `::backdrop`, before moving any. Recaptured, the frame's mean is 0.6. The extension picks the fix up at its next build.
