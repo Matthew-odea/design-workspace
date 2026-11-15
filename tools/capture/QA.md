@@ -393,3 +393,13 @@ These can't be fixed in `capture.mjs`, or weren't this round.
 - **Text without derived glyph data** makes Figma silently reject the whole paste. No payload this round had any.
 - **Renders taller than 32,768px** come back scaled down. `get_screenshot` rendered Wikipedia 1-article at 1051x32768, not 1440x44928, so it was compared at 0.73x.
 - **Pastes can take over 2 minutes to appear.** A 13MB paste of 32 frames took that long this round. Poll for at least 3 minutes before you decide a paste failed. When you look for new frames, compare by exact name or against the list of ids that were already there. New ids share the old ones' prefix, and that's how pastes this round were wrongly counted as failed. One paste really was lost: it came straight after a `use_figma` call. In the second pass, the first paste of each new site was lost too, and the second landed within a minute. The final batch of 14 frames, pasted 20 seconds after the last `use_figma` call, landed within 2 minutes.
+
+### Boxed arrows, a tick drawn as "v", and a lost strike-through (15 Nov 2026, fixed)
+
+lofting.dev's home page, in its Figma copy:
+
+- Each "→" in the page-to-clipboard diagram sat in a white box, and the "See all three close up →" button was wider. The symbol pass wrapped each arrow in a `<span>`, which the page's own `.flow span` and `a.button span` rules then styled. The wrapper is now a `figma-symbol` element, which no page rule matches.
+- The table's ticks drew as "v". They are `::before` content, which the symbol pass (text nodes only) never saw. A pseudo-element made only of symbols now gets the symbol family as well.
+- "Our server" lost its line. The converter knows underline only (`cssToFigmaTextDecorationMap`). `page.mjs` now sets `STRIKETHROUGH` and draws the line itself, one rect a line.
+
+Left as they are: dashed borders paste solid (the converter's own choice, see `parseUniformDashPattern`), and apostrophes in Bricolage Grotesque headings sit tight.

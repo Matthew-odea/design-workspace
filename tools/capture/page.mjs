@@ -311,7 +311,8 @@ export const prepare = async ([fontNames, locale]) => {
       }
       return runs.map(({ family, text }) => {
         if (!family) return text;
-        const span = document.createElement('span');
+        // Not a <span>: a page rule such as ".flow span" then boxed each arrow (lofting.dev, 15 Nov 2026).
+        const span = document.createElement('figma-symbol');
         span.style.fontFamily = `"${family}", ${fontFamily}`;
         span.textContent = text;
         return span;
@@ -872,6 +873,9 @@ export const prepare = async ([fontNames, locale]) => {
       const copy = document.createElement('figma-pseudo');
       for (const prop of style) copy.style.setProperty(prop, style.getPropertyValue(prop));
       copy.textContent = /^"(.*)"$/.exec(style.content)?.[1] ?? '';
+      // The symbol pass above only sees text nodes: a tick in a ::before drew as "v" (lofting.dev's table).
+      const symbolFamily = [IN_SYMBOLS, IN_SYMBOLS_2].findIndex((set) => copy.textContent && [...copy.textContent].every((c) => set.test(c)));
+      if (symbolFamily >= 0) copy.style.fontFamily = `"Noto Sans Symbols${symbolFamily ? ' 2' : ''}", ${style.fontFamily}`;
       copy.dataset.pseudo = `::${which}`;
       if (ring(style)) copy.dataset.ring = ring(style);
       if (fade(style)) copy.dataset.mask = fade(style);
@@ -1247,6 +1251,17 @@ export const convert = async ([frameName, windowOnly]) => {
     }
   }
   const byGuid = new Map(res.document.nodeChanges.map((n) => [key(n.guid), n]));
+  // The converter knows underline only, so struck-through text lost its line. Draw it through the middle of the
+  // lowercase letters, one rect a line, the way the converter draws underlines.
+  for (const [guid, [text]] of texts) {
+    const node = byGuid.get(guid);
+    let el = text.parentElement;
+    while (el && !getComputedStyle(el).textDecorationLine.includes('line-through')) el = el.parentElement;
+    if (!el || !node?.derivedTextData?.baselines || node.textDecoration) continue;
+    node.textDecoration = 'STRIKETHROUGH';
+    const size = node.fontSize;
+    node.derivedTextData.decorations = [{ styleID: 0, rects: node.derivedTextData.baselines.map((l) => ({ x: l.position.x, y: l.position.y - size * 0.3, w: l.width, h: Math.max(1, size / 14) })) }];
+  }
   // The converter names weight 600 "SemiBold" for every family, but Figma spells Inter's "Semi Bold" (and "Extra
   // Bold", "Extra Light"), so it drew Inter in a stand-in: wider, and its "→" came out as "U".
   for (const n of res.document.nodeChanges) {
