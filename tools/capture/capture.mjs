@@ -169,6 +169,9 @@ page.on('response', async (response) => {
     const font = fontkit.create(bytes);
     const { familyName } = font;
     fontNames[new URL(response.url()).pathname.split('/').pop()] = fontFamily(font);
+    // Expo's dev server names the file in the query (/assets/?unstable_path=…/Inter_700Bold.ttf), so the path ends in
+    // "/" and every font landed under "". prepare() keys a @font-face by its src's last segment, query and all.
+    fontNames[response.url().split('/').pop()] = fontFamily(font);
     if (ICON_FONT.test(familyName)) iconFonts.push({ familyName, bytes, url: response.url() });
   } catch {} // not a font fontkit can read, or the page navigated away first
 });
