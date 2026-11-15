@@ -4,3 +4,4 @@ tools/capture/.profile*/
 tools/capture/out/
 tools/capture/extension/capture.js
 tools/capture/extension/figma.js
+.wrangler/

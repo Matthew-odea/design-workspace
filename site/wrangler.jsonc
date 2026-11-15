@@ -1,0 +1,11 @@
+// Serves this folder at lofting.dev and www.lofting.dev (Cloudflare Workers static assets, Matt's personal account).
+// Deploy: node site/build.mjs && npx wrangler@4 deploy -c site/wrangler.jsonc
+{
+  "name": "lofting",
+  "compatibility_date": "2026-11-13",
+  "assets": { "directory": ".", "html_handling": "auto-trailing-slash", "not_found_handling": "404-page" },
+  "routes": [
+    { "pattern": "lofting.dev", "custom_domain": true },
+    { "pattern": "www.lofting.dev", "custom_domain": true }
+  ]
+}
