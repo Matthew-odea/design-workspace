@@ -36,8 +36,6 @@ The page is changed to capture it, so reload the tab before you use it again.
 
 Nothing is sent anywhere: the copy goes to your clipboard and nowhere else.
 
-Not made by, or affiliated with, Figma, Inc.
-
 ## Category
 
 Tools (or Developer Tools)
