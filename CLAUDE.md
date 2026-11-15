@@ -28,7 +28,7 @@ This repo is the capture tool: `tools/capture` turns live web pages into editabl
 
 ## Rules
 
-- This repo's git stays local: commit here, never push.
+- Commit here. Push to the private GitHub repo (`origin`, Matthew-odea/design-workspace) only when Matt asks; he first did on 15 Nov 2026.
 - In Figma, add nothing that isn't needed: no titles, subtitles, notes, placeholders, boxes or backgrounds. Keep layouts loose, so things can be moved around.
 - Whenever you add, move, rename or delete a page or a top-level frame in the Figma file, regenerate the project's `figma-map.md` in the same turn with `node tools/capture/regen-map.mjs`, which also rewrites `screen-map.md`. Never retype either. A new page also needs a line in `figma-map.js`'s `about`.
 - After changing a project's screen set (a screen, its `flow` label or stage, `shows`, `source` or `route`), run `node tools/capture/screen-map.mjs` in the same turn and commit the map with the set, in the project's repo. Every screen needs `shows` (what it shows and when a user sees it) and `source` (the `file:line` that renders it).
