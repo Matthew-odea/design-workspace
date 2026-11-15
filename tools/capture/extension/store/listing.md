@@ -90,6 +90,10 @@ site's yellow. The store requires it.
 
 ## Firefox Add-ons
 
+Submitted 15 Nov 2026 as https://addons.mozilla.org/en-US/firefox/addon/lofting/ (desktop only, All Rights Reserved,
+Web Development), with the privacy policy pasted as text, which is what that form takes. The notes to reviewers
+explain the innerHTML warnings: the capture rewrites the clicked tab's icons and form controls so Figma can draw them.
+
 The same listing text works, with one change: in Firefox, say that a panel that scrolls inside the page is cut off where
 it ends on screen, as Firefox doesn't let extensions enlarge the page. Upload `out/lofting-capture-<version>-firefox.zip`
 (made by `node extension/pack.mjs`); it declares that it collects no data (`data_collection_permissions: none`), as
