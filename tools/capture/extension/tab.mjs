@@ -177,6 +177,9 @@ export async function after([frameName, layers, library, tag = true]) {
 // The UI-library components on the page ("Button", "Chip"), for the worker to find a Figma library that has them.
 export const componentNames = () => [...new Set([...document.querySelectorAll('*')].map((el) => recognise(el)?.name).filter(Boolean))];
 
+// The UI libraries the page is built with ("MUI"), for the worker's anonymous count.
+export const kits = () => [...new Set([...document.querySelectorAll('*')].map((el) => recognise(el)?.library).filter(Boolean))];
+
 // Pictures from other sites, for the worker to read from the browser's cache and give back for the snapshot: some won't
 // let the page read them (no CORS header). Not tried first: a refused fetch drops the picture from the cache.
 export function otherSites() {

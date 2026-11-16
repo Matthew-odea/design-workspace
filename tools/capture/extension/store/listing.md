@@ -34,7 +34,8 @@ debugger to take the screenshots and sizes it needs, and only while it captures.
 
 The page is changed to capture it, so reload the tab before you use it again.
 
-Nothing is sent anywhere: the copy goes to your clipboard and nowhere else.
+The copy goes to your clipboard and nowhere else. The extension sends one anonymous count for each capture (whether it
+worked, how many layers, which UI library), never the page's address or anything on it; turn it off in its options.
 
 ## Category
 
@@ -57,7 +58,8 @@ Copy the current page to the clipboard as editable Figma layers.
 - **system.memory:** checks free memory before enlarging the viewport, so a long page can't run the computer out of
   memory; it stops early and says so instead.
 - **storage:** keeps the component list of a Figma library the reader chose in the options, and remembers, for the
-  browser session only, which tabs are mid-capture, so if Chrome stops the extension part way it can say so on that tab.
+  browser session only, which tabs are mid-capture, so if Chrome stops the extension part way it can say so on that tab,
+  and whether the reader turned off the anonymous counts.
 - **nativeMessaging:** talks to an optional helper on the reader's Mac, which they install themselves from the options
   page. After a capture it removes the mark Chrome puts on every copy saying which page it came from, because Figma's
   desktop app ignores a copy with that mark when it holds a library's components. It changes nothing else, and only
@@ -96,6 +98,7 @@ explain the innerHTML warnings: the capture rewrites the clicked tab's icons and
 
 The same listing text works, with one change: in Firefox, say that a panel that scrolls inside the page is cut off where
 it ends on screen, as Firefox doesn't let extensions enlarge the page. Upload `out/lofting-capture-<version>-firefox.zip`
-(made by `node extension/pack.mjs`); it declares that it collects no data (`data_collection_permissions: none`), as
-nothing leaves the browser. Mozilla asks for the source of `capture.js`, which is bundled: give it this folder and
+(made by `node extension/pack.mjs`); it declares the anonymous counts as optional "technical and interaction data"
+(`data_collection_permissions`), which Firefox lets the reader turn off when installing, and the extension sends
+nothing unless it's on. Mozilla asks for the source of `capture.js`, which is bundled: give it this folder and
 `../page.mjs`, `../snapshot.mjs` and `../fonts.mjs`, built with `node extension/build.mjs`.

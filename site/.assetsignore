@@ -2,3 +2,8 @@ build.mjs
 lofting-site.mjs
 wrangler.jsonc
 .assetsignore
+worker.js
+count.mjs
+count.test.mjs
+schema.sql
+counts.sql

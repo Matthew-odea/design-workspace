@@ -15,7 +15,7 @@ const firefox = {
   ...manifest,
   background: { scripts: ['figma.js', 'worker.js'] },
   permissions: manifest.permissions.filter((p) => !['debugger', 'system.memory', 'nativeMessaging'].includes(p)), // the helper is Chrome's only
-  browser_specific_settings: { gecko: { id: 'capture@lofting.dev', strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } } },
+  browser_specific_settings: { gecko: { id: 'capture@lofting.dev', strict_min_version: '140.0', data_collection_permissions: { required: ['none'], optional: ['technicalAndInteraction'] } } },
 };
 const out = `${here}../out`;
 mkdirSync(out, { recursive: true });

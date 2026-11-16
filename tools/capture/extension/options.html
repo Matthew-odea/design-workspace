@@ -10,6 +10,9 @@
   button { font: inherit; margin-top: 12px; padding: 5px 12px; }
   #status { margin-top: 12px; white-space: pre-line; color: #1f1f1f; }
   #helper button { margin: 0 0 10px; }
+  label.check { font-weight: normal; }
+  label.check input { width: auto; margin: 0 6px 0 0; vertical-align: -2px; }
+  h1.next { margin-top: 22px; }
   code { font: 12px ui-monospace, monospace; user-select: all; }
   @media (prefers-color-scheme: dark) { body { color: #eee; background: #2a2a2a; } p { color: #aaa; } #status { color: #eee; } }
 </style>
@@ -29,4 +32,7 @@
 <p>Used once, to read the library's components from Figma. It isn't kept.</p>
 <button id="load">Use this library</button> <button id="clear" hidden>Stop using it</button>
 <div id="status"></div>
+<h1 class="next">Counting captures</h1>
+<p>After each capture, the extension sends lofting.dev one anonymous count: whether it worked, how many layers it made, which UI library it recognised, and the extension's version. Never the page's address or anything on it.</p>
+<label class="check"><input id="counts" type="checkbox"> Send these counts</label>
 <script type="module" src="options.js"></script>

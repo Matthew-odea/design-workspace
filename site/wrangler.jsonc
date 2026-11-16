@@ -1,9 +1,12 @@
 // Serves this folder at lofting.dev and www.lofting.dev (Cloudflare Workers static assets, Matt's personal account).
 // Deploy: node site/build.mjs && npx wrangler@4 deploy -c site/wrangler.jsonc
+// worker.js answers /count (the extension's anonymous counts, kept in the D1 database below); every other path is a file.
 {
   "name": "lofting",
+  "main": "worker.js",
   "compatibility_date": "2026-11-13",
-  "assets": { "directory": ".", "html_handling": "auto-trailing-slash", "not_found_handling": "404-page" },
+  "assets": { "directory": ".", "binding": "ASSETS", "html_handling": "auto-trailing-slash", "not_found_handling": "404-page" },
+  "d1_databases": [{ "binding": "DB", "database_name": "lofting-counts", "database_id": "d0ba99eb-95f4-4e18-9b86-1a340e6b885f" }],
   "routes": [
     { "pattern": "lofting.dev", "custom_domain": true },
     { "pattern": "www.lofting.dev", "custom_domain": true }

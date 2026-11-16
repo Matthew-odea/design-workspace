@@ -42,3 +42,13 @@ $('clear').addEventListener('click', async () => {
   await chrome.storage.local.remove('library');
   show({});
 });
+
+// The anonymous counts (count() in worker.js). Firefox keeps this choice itself, as its "technical and interaction
+// data" permission, which the reader also sees when installing; Chrome keeps it in storage.
+const CONSENT = { data_collection: ['technicalAndInteraction'] };
+const firefox = !chrome.debugger;
+$('counts').checked = firefox ? !!(await chrome.permissions.getAll()).data_collection?.includes('technicalAndInteraction') : (await chrome.storage.local.get('counts')).counts !== false;
+$('counts').addEventListener('change', async ({ target }) => {
+  if (!firefox) return chrome.storage.local.set({ counts: target.checked });
+  target.checked = target.checked ? await chrome.permissions.request(CONSENT).catch(() => false) : !(await chrome.permissions.remove(CONSENT).catch(() => false));
+});

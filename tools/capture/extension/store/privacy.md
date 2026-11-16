@@ -1,6 +1,6 @@
 # Lofting: privacy policy
 
-Last updated 14 November 2026.
+Last updated 16 November 2026.
 
 Lofting is a browser extension, for Chrome and Firefox, that copies the page you're on to your clipboard as Figma layers.
 
@@ -9,8 +9,15 @@ fonts. To do that it fetches the page's own stylesheets, fonts and pictures agai
 loaded them from, and reads some pictures from your browser's cache. It reads nothing from any other tab, and nothing
 until you click.
 
-**Where it goes.** Only to your clipboard. The extension has no server and sends nothing to its developer or anyone else.
-It has no analytics and no tracking.
+**Where it goes.** Only to your clipboard. Nothing from the page is sent to its developer or anyone else.
+
+**Anonymous counts.** After each capture, the extension sends lofting.dev one count: whether the capture worked or what
+kind of error stopped it, how many layers it made, how many components it recognised and how many pasted as your
+library's, which UI libraries it recognised (such as MUI), whether the Mac helper is installed, how long it took, and
+the extension's version and browser. It never sends the page's address, its title or anything on it, and nothing that
+tells one person from another. lofting.dev keeps each count with the day it arrived, not the address it came from.
+Turn the counts off in the extension's options. In Firefox they are Firefox's own "technical and interaction data"
+choice, which you can turn off when you install the extension or later in its permissions.
 
 **Your Figma libraries.** When the page has components from a UI library it recognises (MUI, Ant Design, Bootstrap,
 Mantine, shadcn/ui, Chakra), it asks figma.com, as you, signed in in this browser, which of your Figma libraries has
@@ -23,7 +30,7 @@ access token. It uses the token once, to read that file's component names and pr
 (api.figma.com), and doesn't keep the token. It keeps the list of components in the browser's local storage until you
 choose "Stop using it".
 
-**What it keeps.** Besides a chosen library's component list: while a capture is running, it notes the tab's number in the browser's session storage, so it can tell
+**What it keeps.** Besides a chosen library's component list, and your choice if you turn the counts off: while a capture is running, it notes the tab's number in the browser's session storage, so it can tell
 you if the capture stopped part way. That note is deleted when the capture ends, and the browser clears it when it
 closes. Nothing else is stored.
 

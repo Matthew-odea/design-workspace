@@ -46,24 +46,45 @@ try {
     if (pg && pg.y !== y) fails.push(`${name}: the page is at ${pg.y}px, not where the reader had it (${y}px)`);
   };
 
+  // The anonymous counts (count() in worker.js): stand in for a store install, which an unpacked copy isn't, and catch
+  // what would go to lofting.dev.
+  await worker.evaluate(() => {
+    self.counted = [];
+    chrome.management.getSelf = async () => ({ installType: 'normal' });
+    const real = self.fetch;
+    self.fetch = (url, init) => (url === 'https://lofting.dev/count' ? (self.counted.push(JSON.parse(init.body)), Promise.resolve(new Response(null, { status: 204 }))) : real(url, init));
+  });
+  const counted = async (name, want) => {
+    await new Promise((r) => setTimeout(r, 300));
+    const got = await worker.evaluate(() => self.counted.splice(0));
+    const fine = want.length === got.length && want.every((w, i) => Object.entries(w).every(([k, v]) => (typeof v === 'function' ? v(got[i][k]) : got[i][k] === v)));
+    if (!fine) fails.push(`${name}: counted ${JSON.stringify(got)}`);
+  };
+
   let p = await open('https://states.test/a');
   await p.evaluate(() => scrollTo(0, 1500));
   await click('https://states.test/a');
   await expect('a capture', 'https://states.test/a', p, { badge: '✓', notice: 'Copied. Paste into Figma', y: 1500 });
+  await counted('a capture', [{ ok: true, browser: 'chrome', layers: (n) => n > 80, kits: (k) => Array.isArray(k), seconds: Number.isInteger, url: undefined }]);
   await click('https://states.test/a');
   await expect('a second capture of the same tab', 'https://states.test/a', p, { badge: '!', popup: 'captured already', notice: 'Copied.', y: 1500 });
+  await counted('a second capture of the same tab', [{ ok: false, error: 'again' }]);
 
   p = await open('https://states.test/twice');
   await Promise.all([click('https://states.test/twice'), new Promise((r) => setTimeout(r, 300)).then(() => click('https://states.test/twice'))]);
   await expect('a second click while capturing', 'https://states.test/twice', p, { badge: '✓', notice: 'Copied.' });
+  await counted('a second click while capturing', [{ ok: true }]);
 
   p = await open('https://states.test/devtools');
   await click('https://states.test/devtools', 'await chrome.debugger.attach({ tabId: tab.id }, "1.3")');
   await expect('DevTools already open', 'https://states.test/devtools', p, { badge: '!', popup: 'already inspecting this tab' });
+  await counted('DevTools already open', [{ ok: false, error: 'inspected' }]);
+  await worker.evaluate(() => chrome.storage.local.set({ counts: false })); // the options' switch, off
 
   p = await open('https://states.test/cancel');
   await click('https://states.test/cancel', 'setTimeout(() => chrome.debugger.detach({ tabId: tab.id }), 1500)');
   await expect("the debugging bar's Cancel", 'https://states.test/cancel', p, { badge: '!', popup: 'cancelled' });
+  await counted('a capture with the counts switched off', []);
 
   p = await open('https://states.test/away');
   await click('https://states.test/away', 'setTimeout(() => chrome.tabs.update(tab.id, { url: "https://states.test/elsewhere" }), 1500)');
@@ -84,4 +105,4 @@ if (fails.length) {
   console.error(fails.join('\n'));
   process.exit(1);
 }
-console.log("ok (the extension's states): a capture, a second capture, a second click, DevTools open, Cancel on the debugging bar, the tab going elsewhere or closing, and a Chrome page");
+console.log("ok (the extension's states): a capture, a second capture, a second click, the counts each sends (and none when off), DevTools open, Cancel on the debugging bar, the tab going elsewhere or closing, and a Chrome page");

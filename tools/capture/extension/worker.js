@@ -134,6 +134,7 @@ async function capture(tab, { layers = false, library } = {}) {
   const debuggee = { tabId: tab.id };
   await chrome.scripting.executeScript({ target, files: ['capture.js'] });
   await step(tab.id, 'fresh'); // before anything shows or grows
+  const kits = await step(tab.id, 'kits').catch(() => []); // for count(), before the capture rewrites the page
   // Meanwhile: whether components can paste as instances at all, through the helper (our own layers, without Chrome's
   // label) or Figma's own switch (the snapshot's tags), and if so, the library.
   const stripping = USE_HELPER ? helper({ ping: true }).then((r) => r?.ok === true) : Promise.resolve(false);
@@ -171,7 +172,7 @@ async function capture(tab, { layers = false, library } = {}) {
     if (others.length) await step(tab.id, 'give', await cached(debuggee, others));
     library = await linking;
     const how = { tag: await switched, strip: await stripping };
-    return { ...(await finish(tab, target, layers, library, how)), notes: notes.filter(Boolean), covered, library: library?.name };
+    return { ...(await finish(tab, target, layers, library, how)), notes: notes.filter(Boolean), covered, library: library?.name, kits, helper: how.strip };
   } finally {
     if (DEBUGGER) {
       await chrome.debugger.sendCommand(debuggee, 'Emulation.clearDeviceMetricsOverride').catch(() => {});
@@ -241,17 +242,45 @@ async function popUp(tabId, title, text) {
   if (windowId) await chrome.action.openPopup({ windowId }).catch(() => {});
 }
 
-// Chrome's own errors, in words that say what happened and what to do.
+// Chrome's own errors: what kind each is, for count(), and in words that say what happened and what to do.
 const RELOAD = 'Reload the tab, then try again.';
+function cause(message) {
+  if (/cannot be scripted|Cannot access (a |contents of )|must request permission/i.test(message)) return 'blocked';
+  if (/Another debugger is already attached/i.test(message)) return 'inspected';
+  if (/not attached|Detached while/i.test(message)) return 'cancelled';
+  if (message === GONE || /No tab with id|was removed|No frame/i.test(message)) return 'gone';
+  if (message === TIMED_OUT) return 'timeout';
+  if (message.includes('captured already')) return 'again';
+  return 'other';
+}
+const PLAIN = {
+  blocked: "Chrome doesn't let extensions capture this page. Its own pages, the Chrome Web Store, PDFs and files on your computer can't be captured.",
+  inspected: 'DevTools, or another tool, is already inspecting this tab. Close it, then try again.',
+  cancelled: `The capture was cancelled from Chrome's "started debugging this browser" bar. ${RELOAD}`,
+  gone: 'The tab was closed, or went to another page, during the capture.',
+  timeout: `The capture stopped responding. Keep the tab in front while it captures. ${RELOAD}`,
+};
 function plain(message) {
-  if (/cannot be scripted|Cannot access (a |contents of )|must request permission/i.test(message))
-    return "Chrome doesn't let extensions capture this page. Its own pages, the Chrome Web Store, PDFs and files on your computer can't be captured.";
-  if (/Another debugger is already attached/i.test(message)) return 'DevTools, or another tool, is already inspecting this tab. Close it, then try again.';
-  if (/not attached|Detached while/i.test(message)) return `The capture was cancelled from Chrome's "started debugging this browser" bar. ${RELOAD}`;
-  if (message === GONE || /No tab with id|was removed|No frame/i.test(message)) return 'The tab was closed, or went to another page, during the capture.';
-  if (message === TIMED_OUT) return `The capture stopped responding. Keep the tab in front while it captures. ${RELOAD}`;
-  if (message.includes('captured already')) return message;
-  return `${message || 'Something went wrong.'} ${RELOAD}`;
+  const kind = cause(message);
+  return kind === 'again' ? message : PLAIN[kind] ?? `${message || 'Something went wrong.'} ${RELOAD}`;
+}
+
+// One anonymous count a capture, to lofting.dev (site/worker.js): whether it worked or what kind of failure, how big,
+// which UI libraries, whether components pasted as instances, and the version and browser. No address, title or content
+// of the page, and nothing that tells one reader from another. Off in the options; in Firefox, off unless the reader
+// left Firefox's own "technical and interaction data" choice on. Never from an unpacked copy (ours, and the checks').
+const COUNT = 'https://lofting.dev/count';
+async function counting() {
+  if ((await chrome.management?.getSelf?.().catch(() => null))?.installType !== 'normal') return false;
+  if (!DEBUGGER) return !!(await chrome.permissions.getAll()).data_collection?.includes('technicalAndInteraction');
+  return (await chrome.storage.local.get('counts')).counts !== false;
+}
+async function count(fields) {
+  try {
+    if (!(await counting())) return;
+    const body = JSON.stringify({ v: chrome.runtime.getManifest().version, browser: DEBUGGER ? 'chrome' : 'firefox', ...fields });
+    await fetch(COUNT, { method: 'POST', body }); // as text/plain, so no CORS preflight and no host permission
+  } catch {} // a count is never worth an error
 }
 
 // Tabs being captured, so a second click waits for the first. Kept for the session too: Chrome can stop the worker
@@ -273,8 +302,11 @@ async function run(tab) {
   capturing.add(tab.id);
   await remember();
   await show(tab.id, '…', '#777', 'Capturing…');
+  const started = Date.now();
+  const seconds = () => Math.round((Date.now() - started) / 1000);
   try {
-    const { layers, missing, reverted, notes: limits, unfetched, components, made, library } = await capture(tab);
+    const { layers, missing, reverted, notes: limits, unfetched, components, made, library, kits, helper } = await capture(tab);
+    count({ ok: true, layers, components, instances: made, kits, helper, library: !!library, notes: limits.length, seconds: seconds() });
     const notes = [
       ...limits,
       made
@@ -288,6 +320,7 @@ async function run(tab) {
     await show(tab.id, '✓', '#0a7d4f', `Copied ${layers} elements. ${text}`);
     await step(tab.id, 'notice', `Copied. ${text}`, 10).catch(() => popUp(tab.id, 'Copied', text));
   } catch (err) {
+    count({ ok: false, error: cause(String(err?.message ?? err)), seconds: seconds() });
     const text = plain(String(err?.message ?? err));
     await show(tab.id, '!', '#c62828', `Couldn't capture this page. ${text}`).catch(() => {});
     await popUp(tab.id, "Couldn't capture this page", text);
