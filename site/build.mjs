@@ -14,6 +14,10 @@ writeFileSync(new URL('privacy/index.html', here), `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:image" content="https://lofting.dev/og.png">
+<meta property="og:url" content="https://lofting.dev/privacy/">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../icon.png">
 <link rel="stylesheet" href="../style.css">
 <header><img src="../icon.png" alt=""><a href="/">Lofting</a></header>
