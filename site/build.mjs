@@ -14,6 +14,8 @@ writeFileSync(new URL('privacy/index.html', here), `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
+<meta name="description" content="What the Lofting browser extension does with the pages you copy into Figma: they go to your clipboard and nowhere else.">
+<link rel="canonical" href="https://lofting.dev/privacy/">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:image" content="https://lofting.dev/og.png">
 <meta property="og:url" content="https://lofting.dev/privacy/">

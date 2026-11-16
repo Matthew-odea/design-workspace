@@ -2,8 +2,16 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lofting: copy a web page into Figma as editable layers</title>
-<meta name="description" content="A browser extension that copies the whole page you're on as editable layers for Figma. Click the button, then paste.">
+<title>Lofting: copy any website into Figma as editable layers</title>
+<meta name="description" content="A free Chrome and Firefox extension that turns the web page you're on into editable Figma layers, HTML to Figma in one click. No plugin, no account, no server.">
+<link rel="canonical" href="https://lofting.dev/">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Lofting", "url": "https://lofting.dev/",
+ "description": "A browser extension that copies a web page into Figma as editable layers: frames, text, images and icons, with layers named after their components.",
+ "applicationCategory": "DesignApplication", "operatingSystem": "Chrome, Firefox", "image": "https://lofting.dev/og.png",
+ "downloadUrl": "https://chromewebstore.google.com/detail/bmjakekghfkgkamicoldfpnbkopfdfli",
+ "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}
+</script>
 <meta property="og:title" content="Lofting">
 <meta property="og:description" content="Copy a web page into Figma as layers you can edit. Click the button, then paste.">
 <meta property="og:image" content="https://lofting.dev/og.png">
@@ -78,6 +86,24 @@
         <p>The other tools for this were clunky or paid. This one is free, with no account.</p>
       </div>
     </div>
+  </section>
+
+  <section class="faq" id="questions">
+    <h2>Questions</h2>
+    <h3>How do I copy a website into Figma?</h3>
+    <p>Add Lofting to your browser, open the page and click Lofting's button in the toolbar. When it says Copied, paste into any Figma file with Cmd+V, or Ctrl+V on Windows. The whole page arrives as frames, editable text, images and icons.</p>
+    <h3>Is it a free HTML to Figma converter?</h3>
+    <p>Yes. Lofting is free, with no limit on pages and no account to make.</p>
+    <h3>Do I need a Figma plugin?</h3>
+    <p>No. The copy goes through your clipboard, so you paste it like anything else. It works in Figma's desktop app and in Figma in the browser.</p>
+    <h3>Can it copy a page I'm logged in to?</h3>
+    <p>Yes. It copies the page as your browser shows it, so pages behind a login and sites running on your own computer work too. Nothing leaves your computer.</p>
+    <h3>Can it paste my design system's components?</h3>
+    <p>If your Figma library has components with the same names as the page's, such as MUI's Button, they paste as instances of yours, with their variants and text. In Figma's desktop app this needs a small helper, which is Mac only for now.</p>
+    <h3>Does it work in Firefox and Safari?</h3>
+    <p>It works in Chrome today. The Firefox version is waiting for Mozilla's review; in Firefox, a panel that scrolls inside the page is cut off where it ends on screen. Safari isn't supported.</p>
+    <h3>How is it different from html.to.design or Figma's own extension?</h3>
+    <p>Lofting works in Firefox too, is free with no limit, and can use your library's components. html.to.design can import a page from a link at several screen widths, which Lofting can't. The <a href="#compare">comparison</a> above has the rest.</p>
   </section>
 
   <section class="block yellow closing">

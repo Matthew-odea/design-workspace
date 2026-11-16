@@ -155,3 +155,5 @@ a.button span { display: inline-block; margin-left: 6px; transition: transform .
 @media (max-width: 456px) { .feature .pane { zoom: .67; } }
 @media (max-width: 388px) { .feature .pane { zoom: .58; } }
 @media (max-width: 342px) { .feature .pane { zoom: .5; } }
+.faq h3 { margin-top: 28px; }
+.faq p { margin: 0; }
