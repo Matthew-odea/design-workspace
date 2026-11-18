@@ -7,6 +7,7 @@
 // COLUMNS frames wraps onto more lines. Sets that share a page stack as rows. Labels it drew before, on any page, are
 // replaced. It returns the frames it couldn't find, and the old frames it kept.
 import { writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { setFile, workspace } from './workspace.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
@@ -16,7 +17,7 @@ const rows = [];
 for (const set of sets) {
   const { flow } = await import(setFile(set));
   if (!flow?.stages) throw new Error(`${set} has no flow.stages`);
-  rows.push({ set, ...flow });
+  rows.push({ set: basename(setFile(set), '.mjs'), ...flow }); // capture.mjs names frames after the file, also for a set given by path
 }
 
 // Runs inside Figma.
