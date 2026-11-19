@@ -4,6 +4,8 @@
 
 // figma.js (figma.mjs): finding the reader's Figma library. Firefox loads it as a background script before this one.
 if (typeof importScripts === 'function' && typeof __figma === 'undefined') importScripts('figma.js');
+// pages.js (../pages.mjs): a site's pages, and their snapshots merged into one copy. Firefox loads it before this one too.
+if (typeof importScripts === 'function' && typeof __pages === 'undefined') importScripts('pages.js');
 
 // A call that takes longer than this fails, rather than leaving the page covered and the debugger attached: a tab sent
 // to the background draws no frames, so a screenshot of it can wait for ever.
@@ -128,8 +130,9 @@ async function findLibrary(tabId) {
 }
 
 // layers: also our finished layers, which only check-native.mjs reads. library: a library's table, in place of the one
-// found or chosen in the options.
-async function capture(tab, { layers = false, library } = {}) {
+// found or chosen in the options. copying: false leaves the clipboard alone, for the whole site, which copies its pages
+// as one.
+async function capture(tab, { layers = false, library, copying = true } = {}) {
   const target = { tabId: tab.id };
   const debuggee = { tabId: tab.id };
   await chrome.scripting.executeScript({ target, files: ['capture.js'] });
@@ -172,7 +175,7 @@ async function capture(tab, { layers = false, library } = {}) {
     if (others.length) await step(tab.id, 'give', await cached(debuggee, others));
     library = await linking;
     const how = { tag: await switched, strip: await stripping };
-    return { ...(await finish(tab, target, layers, library, how)), notes: notes.filter(Boolean), covered, library: library?.name, kits, helper: how.strip };
+    return { ...(await finish(tab, target, layers, library, how, copying)), notes: notes.filter(Boolean), covered, library: library?.name, kits, helper: how.strip };
   } finally {
     if (DEBUGGER) {
       await chrome.debugger.sendCommand(debuggee, 'Emulation.clearDeviceMetricsOverride').catch(() => {});
@@ -214,9 +217,10 @@ async function cached(debuggee, urls) {
 // The clipboard gets the snapshot, which both Figma apps take from Chrome. With the helper and a library found by
 // itself (whose sets can be read whole, figma.mjs), it gets our own layers with the library's instances in them instead,
 // and the helper takes Chrome's label off, since Figma's desktop app drops our layers while it's on.
-async function finish(tab, target, layers, library, { tag = true, strip = false } = {}) {
-  const instances = strip && !!library?.versions;
+async function finish(tab, target, layers, library, { tag = true, strip = false } = {}, copying = true) {
+  const instances = copying && strip && !!library?.versions;
   const result = await step(tab.id, 'after', [tab.title || new URL(tab.url).host, instances ? 'page' : layers, library, tag]);
+  if (!copying) return { ...result, made: 0 };
   let made = 0;
   if (instances && result.html && result.instances.length) {
     try {
@@ -251,14 +255,17 @@ function cause(message) {
   if (message === GONE || /No tab with id|was removed|No frame/i.test(message)) return 'gone';
   if (message === TIMED_OUT) return 'timeout';
   if (message.includes('captured already')) return 'again';
+  if (message === REFUSED) return 'refused';
   return 'other';
 }
+const REFUSED = 'refused';
 const PLAIN = {
   blocked: "Chrome doesn't let extensions capture this page. Its own pages, the Chrome Web Store, PDFs and files on your computer can't be captured.",
   inspected: 'DevTools, or another tool, is already inspecting this tab. Close it, then try again.',
   cancelled: `The capture was cancelled from Chrome's "started debugging this browser" bar. ${RELOAD}`,
   gone: 'The tab was closed, or went to another page, during the capture.',
   timeout: `The capture stopped responding. Keep the tab in front while it captures. ${RELOAD}`,
+  refused: "To copy the whole site, Lofting needs to open the site's other pages in this tab. Choose Allow when it asks.",
 };
 function plain(message) {
   const kind = cause(message);
@@ -332,3 +339,96 @@ async function run(tab) {
 self.run = run; // for check-native.mjs
 
 chrome.action.onClicked.addListener(run);
+
+// The whole site, from the toolbar button's right-click menu: the site's pages, one of each kind (pages.mjs), captured
+// in this tab one after another and copied as one paste: a frame per page, side by side, named by its address. The tab
+// then goes back to the page it was on. Opening the site's other pages needs the reader's leave, asked for on the click.
+// shortcut: at most SITE_PAGES pages; make it an option if readers ask for more.
+const SITE_PAGES = 10;
+const SITE = 'site';
+chrome.runtime.onInstalled.addListener(() => chrome.contextMenus.create({ id: SITE, title: 'Copy the whole site', contexts: ['action'] }));
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId !== SITE || !tab) return;
+  const url = info.pageUrl || tab.url;
+  if (!/^https?:/.test(url ?? '')) return site({ ...tab, url }, null);
+  // Asked straight away: Firefox lets an extension ask only from the click itself, before anything else waits.
+  chrome.permissions.request({ origins: [`${new URL(url).origin}/*`] }).then((ok) => site({ ...tab, url }, ok), () => site({ ...tab, url }, false));
+});
+
+// Sends the tab to url and waits for the page to load, and a moment more for its scripts to draw it.
+async function go(tabId, url) {
+  let on;
+  const loaded = new Promise((resolve) => chrome.tabs.onUpdated.addListener((on = (id, change) => id === tabId && change.status === 'complete' && resolve())));
+  try {
+    await chrome.tabs.update(tabId, { url });
+    await limit(loaded, 60);
+  } finally {
+    chrome.tabs.onUpdated.removeListener(on);
+  }
+  await new Promise((r) => setTimeout(r, 1500));
+  return chrome.tabs.get(tabId);
+}
+
+// allowed: the reader's answer, or null for a page that isn't on the web (Chrome's own, a file).
+async function site(tab, allowed) {
+  await stale;
+  if (capturing.has(tab.id)) return;
+  capturing.add(tab.id);
+  await remember();
+  await show(tab.id, '…', '#777', 'Finding the pages…');
+  const started = Date.now();
+  const seconds = () => Math.round((Date.now() - started) / 1000);
+  const back = tab.url;
+  let away = false; // the tab is on another of the site's pages
+  try {
+    if (allowed === null) throw new Error('Cannot access contents of the page');
+    if (!allowed) throw new Error(REFUSED);
+    const origin = new URL(back).origin;
+    // The sitemap, else the links on this page.
+    let urls = await __pages.fromSitemaps(origin);
+    if (urls.length < 2) {
+      const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => [...document.links].map((a) => a.href) });
+      urls = [...urls, ...(frame?.result ?? [])];
+    }
+    const pages = __pages.pick([back, ...urls], back, SITE_PAGES);
+    const [htmls, names, skipped, kits] = [[], [], [], new Set()];
+    let layers = 0;
+    for (const [i, page] of pages.entries()) {
+      await show(tab.id, `${i + 1}/${pages.length}`, '#777', `Copying page ${i + 1} of ${pages.length}…`);
+      try {
+        away = true;
+        const result = await capture(await go(tab.id, new URL(page.path, origin).href), { copying: false });
+        htmls.push(result.snapshot);
+        names.push(page.label);
+        layers += result.layers;
+        result.kits.forEach((k) => kits.add(k));
+      } catch (err) {
+        if (['cancelled', 'inspected'].includes(cause(String(err?.message ?? err)))) throw err; // the reader stopped it
+        skipped.push(page.path);
+      }
+    }
+    await go(tab.id, back);
+    away = false;
+    if (!htmls.length) throw new Error("None of the site's pages could be copied.");
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, args: [__pages.merge(htmls, names, __pages.host(back))], func: copy });
+    count({ ok: true, pages: htmls.length, layers, kits: [...kits], seconds: seconds() });
+    const text = [
+      `Copied ${htmls.length} page${htmls.length > 1 ? 's' : ''} of ${__pages.host(back)}, side by side. Paste into Figma with Cmd+V.`,
+      names.some((n) => n.includes(' like it)')) && 'Pages made from the same template were copied once; their frames say how many there are.',
+      skipped.length && `Couldn't copy ${skipped.join(', ')}.`,
+    ].filter(Boolean).join('\n');
+    await show(tab.id, '✓', '#0a7d4f', text);
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['capture.js'] }).catch(() => {});
+    await step(tab.id, 'notice', text, 10).catch(() => popUp(tab.id, 'Copied', text));
+  } catch (err) {
+    if (away) await go(tab.id, back).catch(() => {});
+    count({ ok: false, pages: 0, error: cause(String(err?.message ?? err)), seconds: seconds() });
+    const text = plain(String(err?.message ?? err));
+    await show(tab.id, '!', '#c62828', `Couldn't copy the site. ${text}`).catch(() => {});
+    await popUp(tab.id, "Couldn't copy the site", text);
+  } finally {
+    capturing.delete(tab.id);
+    await remember();
+  }
+}
+self.site = site; // for check-site-extension.mjs

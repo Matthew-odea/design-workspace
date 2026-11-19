@@ -1,0 +1,111 @@
+// A whole site's pages, for site.mjs and the extension's "Copy the whole site": which pages to capture, and the pages'
+// snapshots (snapshot.mjs) merged into one copy, side by side. Runs in Node and in the extension's worker.
+
+const NOT_PAGES = /\.(pdf|png|jpe?g|gif|svg|webp|avif|ico|zip|gz|xml|txt|json|rss|atom|css|js|mjs|mp3|mp4|webm|mov|woff2?)$/i;
+export const host = (u) => new URL(u).hostname.replace(/^www\./, '');
+
+// The pages worth capturing from a list of addresses: on start's site, deduplicated, one per kind, home first, at most
+// limit. Returns each with its path, a label, its section, and how many pages of its kind it stands for. Pages that share
+// a template count once: a section with three or more pages at the same depth (a shop's products), or under a number (a
+// blog's /2026/11/ posts), keeps its first.
+// shortcut: guesses templates from addresses alone; compare the pages' layouts if it keeps near-identical pages.
+export function pick(urls, start, limit) {
+  const site = new URL(start);
+  const paths = [];
+  for (const raw of urls) {
+    let u;
+    try {
+      u = new URL(raw, site);
+    } catch {
+      continue;
+    }
+    if (!/^https?:$/.test(u.protocol) || host(u) !== host(site) || NOT_PAGES.test(u.pathname)) continue;
+    const path = u.pathname.replace(/\/+$/, '') || '/';
+    if (!paths.includes(path)) paths.push(path);
+  }
+  // A page's kind: its address with numbers made wild, and, in a section of 3 or more pages, its last part too.
+  const parts = (p) => p.split('/').filter(Boolean).map((s) => (/\d/.test(s) ? '*' : s));
+  const parent = (p) => parts(p).slice(0, -1).join('/');
+  const siblings = {};
+  for (const p of paths) if (parts(p).length > 1) siblings[parent(p)] = (siblings[parent(p)] ?? 0) + 1;
+  const kinds = new Map();
+  for (const p of paths) {
+    const kind = siblings[parent(p)] >= 3 || parent(p).includes('*') ? `${parent(p)}/*` : parts(p).join('/');
+    kinds.has(kind) ? kinds.get(kind).like++ : kinds.set(kind, { path: p, like: 1 });
+  }
+  const depth = (p) => parts(p).length;
+  return [...kinds.values()]
+    .sort((a, b) => depth(a.path) - depth(b.path)) // stable, so the sitemap's own order holds within a depth
+    .slice(0, limit)
+    .map(({ path, like }) => ({
+      path,
+      label: like > 1 ? `${path} (and ${like - 1} like it)` : path,
+      section: depth(path) > 1 ? `/${path.split('/')[1]}` : '/',
+    }));
+}
+
+const locs = (xml) => [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, '&'));
+const get = (url) => fetch(url, { redirect: 'follow' }).then((r) => (r.ok ? r.text() : '')).catch(() => '');
+
+// Every address in the site's sitemaps (sitemap.xml, or those robots.txt names), following sitemap indexes, at most 20.
+export async function fromSitemaps(site) {
+  const robots = await get(new URL('/robots.txt', site));
+  const queue = [...robots.matchAll(/^sitemap:\s*(\S+)/gim)].map((m) => m[1]);
+  if (!queue.length) queue.push(new URL('/sitemap.xml', site).href);
+  const pages = [];
+  for (let i = 0; i < queue.length && i < 20; i++) {
+    for (const loc of locs(await get(queue[i]))) (/\.xml(\.gz)?$/i.test(loc) ? queue : pages).push(loc);
+  }
+  return pages;
+}
+
+const field = (html, name) => html.match(new RegExp(`\\(${name}\\)(.*?)\\(/${name}\\)`))?.[1];
+const decode = (b64) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
+const encode = (value) => {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+
+// Several pages' clipboard snapshots (snapshot.mjs's snapshotHtml) as one, which pastes as one frame named title with a
+// frame per page, side by side and named by names. Figma reads only the first snapshot in a copy, so one copy with
+// several snapshots in it pastes one page (tried 19 Nov 2026).
+export function merge(htmls, names, title) {
+  const GAP = 200;
+  let next = 0;
+  let x = 0;
+  const pages = [];
+  const assets = {};
+  const fonts = {};
+  let source = 'mcp';
+  let first;
+  for (const [i, html] of htmls.entries()) {
+    const meta = decode(field(html, 'figmeta'));
+    if (meta.source !== 'mcp') source = meta.source; // a page with library tags makes the whole copy say so
+    const doc = decode(field(html, 'figh2d'));
+    first ??= doc;
+    (function walk(node) {
+      node.id = `h2d-node-${next++}`; // unique across the pages
+      if (node.rect) node.rect = { ...node.rect, x: node.rect.x + x };
+      node.childNodes?.forEach(walk);
+    })(doc.root);
+    // Figma drops the page's own root and keeps its body as the page's frame, so the body carries the name.
+    const body = doc.root.childNodes.find((n) => n.tag === 'BODY') ?? doc.root;
+    body.owningReactComponent = names[i];
+    Object.assign(doc.root, { tag: 'DIV' });
+    Object.assign(doc.root.styles, { position: 'absolute', left: `${x}px`, top: '0px' });
+    pages.push(doc.root);
+    Object.assign(assets, doc.assets);
+    for (const [k, f] of Object.entries(doc.fonts)) fonts[k] ? fonts[k].usages.push(...f.usages) : (fonts[k] = f);
+    x += doc.documentRect.width + GAP;
+  }
+  const whole = { x: 0, y: 0, width: x - GAP, height: Math.max(...pages.map((p) => p.rect.height)) };
+  const styles = { position: 'relative', backgroundColor: 'rgba(0, 0, 0, 0)', width: `${whole.width}px`, height: `${whole.height}px` };
+  const root = { nodeType: 1, id: `h2d-node-${next++}`, tag: 'HTML', attributes: {}, styles, rect: whole, childNodes: pages };
+  const doc = { ...first, documentTitle: title, root, documentRect: whole, assets, fonts };
+  return (
+    `<meta charset="utf-8"><span data-metadata="<!--(figmeta)${encode({ dataType: 'h2d', source, capturedAtIso: new Date().toISOString() })}(/figmeta)-->"></span>` +
+    `<span data-h2d="<!--(figh2d)${encode(doc)}(/figh2d)-->"></span>`
+  );
+}

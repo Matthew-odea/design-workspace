@@ -1,6 +1,6 @@
 // What site/worker.js keeps of a count the extension sends: the fields it knows, checked and cut to size, with the day.
 const KITS = new Set(['MUI', 'Mantine', 'Ant Design', 'Bootstrap', 'Chakra', 'shadcn/ui']);
-const ERRORS = new Set(['blocked', 'inspected', 'cancelled', 'gone', 'timeout', 'again', 'other']);
+const ERRORS = new Set(['blocked', 'inspected', 'cancelled', 'gone', 'timeout', 'again', 'refused', 'other']);
 const whole = (n) => (Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 0), 1e7) : null);
 const flag = (b) => (typeof b === 'boolean' ? Number(b) : null);
 
@@ -20,6 +20,7 @@ export function row(body) {
     flag(body.library),
     whole(body.notes),
     whole(body.seconds),
+    whole(body.pages),
   ];
 }
 

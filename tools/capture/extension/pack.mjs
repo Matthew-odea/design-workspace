@@ -8,12 +8,12 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 
 const here = new URL('.', import.meta.url).pathname;
-const FILES = ['worker.js', 'figma.js', 'capture.js', 'status.html', 'status.js', 'options.html', 'options.js', 'library.mjs', 'icons', 'helper'];
+const FILES = ['worker.js', 'figma.js', 'pages.js', 'capture.js', 'status.html', 'status.js', 'options.html', 'options.js', 'library.mjs', 'icons', 'helper'];
 execFileSync(process.execPath, [`${here}build.mjs`], { stdio: 'inherit' });
 const manifest = JSON.parse(readFileSync(`${here}manifest.json`, 'utf8'));
 const firefox = {
   ...manifest,
-  background: { scripts: ['figma.js', 'worker.js'] },
+  background: { scripts: ['figma.js', 'pages.js', 'worker.js'] },
   permissions: manifest.permissions.filter((p) => !['debugger', 'system.memory', 'nativeMessaging'].includes(p)), // the helper is Chrome's only
   browser_specific_settings: { gecko: { id: 'capture@lofting.dev', strict_min_version: '140.0', data_collection_permissions: { required: ['none'], optional: ['technicalAndInteraction'] } } },
 };
@@ -33,17 +33,17 @@ for (const [browser, m] of [['chrome', manifest], ['firefox', firefox]]) {
 const source = `${out}/lofting-capture-${manifest.version}-source.zip`;
 rmSync(source, { force: true });
 const readme = mkdtempSync(`${tmpdir()}/pack-`);
-writeFileSync(`${readme}/BUILD.txt`, `capture.js and figma.js are bundled with esbuild from the .mjs files here; every other file ships as written.
+writeFileSync(`${readme}/BUILD.txt`, `capture.js, figma.js and pages.js are bundled with esbuild from the .mjs files here; every other file ships as written.
 Built with Node ${process.version} and npm on macOS.
 
   npm ci
   node extension/build.mjs
 
-That rewrites extension/capture.js and extension/figma.js. The rest of the Firefox package is the extension folder's
+That rewrites extension/capture.js, extension/figma.js and extension/pages.js. The rest of the Firefox package is the extension folder's
 worker.js, status.html, status.js, options.html, options.js, library.mjs and icons/, with manifest.json
 changed by extension/pack.mjs (it makes the worker a background script and drops the permissions Firefox lacks).
 `);
 execFileSync('zip', ['-X', '-q', source, `${readme}/BUILD.txt`, '-j'], { cwd: `${here}..` });
 rmSync(readme, { recursive: true, force: true });
-execFileSync('zip', ['-r', '-X', '-q', source, 'package.json', 'package-lock.json', 'components.mjs', 'page.mjs', 'snapshot.mjs', 'fonts.mjs', 'extension', '-x', 'extension/store/*', 'extension/capture.js', 'extension/figma.js'], { cwd: `${here}..` });
+execFileSync('zip', ['-r', '-X', '-q', source, 'package.json', 'package-lock.json', 'components.mjs', 'page.mjs', 'pages.mjs', 'snapshot.mjs', 'fonts.mjs', 'extension', '-x', 'extension/store/*', 'extension/capture.js', 'extension/figma.js', 'extension/pages.js'], { cwd: `${here}..` });
 console.log(`Packed ${source}`);

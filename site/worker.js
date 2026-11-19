@@ -19,7 +19,7 @@ export default {
     } catch {}
     if (!values) return reply(400);
     // shortcut: anyone can post made-up counts; add a rate limit if the numbers ever look gamed.
-    await env.DB.prepare('insert into captures (at, v, browser, ok, error, layers, components, instances, kits, helper, library, notes, seconds) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    await env.DB.prepare('insert into captures (at, v, browser, ok, error, layers, components, instances, kits, helper, library, notes, seconds, pages) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(...values)
       .run();
     return reply(204);

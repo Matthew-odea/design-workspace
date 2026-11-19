@@ -1,7 +1,7 @@
-// Self-check for site.mjs's choice of pages: same site only, no files, one page per kind, home first, the limit.
+// Self-check for pages.mjs's choice of pages: same site only, no files, one page per kind, home first, the limit.
 //   node check-site.mjs
 import assert from 'node:assert/strict';
-import { pick } from './site.mjs';
+import { merge, pick } from './pages.mjs';
 
 const start = 'https://shop.test/';
 const got = pick(
@@ -30,4 +30,29 @@ assert.deepEqual(got, [
   { path: '/blog/2026/11/launch', label: '/blog/2026/11/launch (and 1 like it)', section: '/blog' },
 ]);
 assert.equal(pick(['https://shop.test/a', 'https://shop.test/b', 'https://shop.test/c'], start, 2).length, 2);
-console.log('site.mjs picks pages as expected');
+console.log('pages.mjs picks pages as expected');
+
+// merge(): two pages' snapshots as one, side by side, each named, ids unique, a library tag kept, text intact.
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64');
+const snap = (text, source, width) => {
+  const leaf = { nodeType: 3, id: 'h2d-node-2', text, rect: { x: 10, y: 10, width: 50, height: 20 } };
+  const body = { nodeType: 1, id: 'h2d-node-1', tag: 'BODY', attributes: {}, styles: {}, rect: { x: 0, y: 0, width, height: 100 }, childNodes: [leaf] };
+  const root = { nodeType: 1, id: 'h2d-node-0', tag: 'HTML', attributes: {}, styles: {}, rect: { x: 0, y: 0, width, height: 100 }, childNodes: [body] };
+  const doc = { documentTitle: text, root, documentRect: root.rect, viewportRect: root.rect, devicePixelRatio: 2, version: 2, assets: { [text]: {} }, fonts: { inter: { familyName: 'Inter', faces: [], usages: [text] } } };
+  return `<span data-metadata="<!--(figmeta)${b64({ dataType: 'h2d', source })}(/figmeta)-->"></span><span data-h2d="<!--(figh2d)${b64(doc)}(/figh2d)-->"></span>`;
+};
+const html = merge([snap('Café ✓', 'mcp', 1440), snap('Two', 'make-local', 1000)], ['/', '/two'], 'shop.test');
+const read = (name) => JSON.parse(Buffer.from(html.match(new RegExp(`\\(${name}\\)(.*?)\\(/${name}\\)`))[1], 'base64').toString('utf8'));
+const doc = read('figh2d');
+const ids = [];
+(function walk(n) { ids.push(n.id); n.childNodes?.forEach(walk); })(doc.root);
+assert.equal(new Set(ids).size, ids.length, 'ids are unique');
+assert.equal(read('figmeta').source, 'make-local');
+assert.deepEqual(doc.root.rect, { x: 0, y: 0, width: 2640, height: 100 });
+assert.deepEqual(doc.root.childNodes.map((p) => [p.tag, p.rect.x, p.childNodes[0].owningReactComponent]), [['DIV', 0, '/'], ['DIV', 1640, '/two']]);
+assert.equal(doc.root.childNodes[1].childNodes[0].childNodes[0].rect.x, 1650);
+assert.equal(doc.root.childNodes[0].childNodes[0].childNodes[0].text, 'Café ✓');
+assert.deepEqual(Object.keys(doc.assets), ['Café ✓', 'Two']);
+assert.deepEqual(doc.fonts.inter.usages, ['Café ✓', 'Two']);
+assert.equal(doc.documentTitle, 'shop.test');
+console.log('pages.mjs merges snapshots as expected');

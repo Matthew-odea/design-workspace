@@ -1,6 +1,6 @@
 # Lofting: privacy policy
 
-Last updated 16 November 2026.
+Last updated 19 November 2026.
 
 Lofting is a browser extension, for Chrome and Firefox, that copies the page you're on to your clipboard as Figma layers.
 
@@ -9,10 +9,15 @@ fonts. To do that it fetches the page's own stylesheets, fonts and pictures agai
 loaded them from, and reads some pictures from your browser's cache. It reads nothing from any other tab, and nothing
 until you click.
 
+**The whole site, if you choose it.** "Copy the whole site", in the button's right-click menu, first asks your permission to
+open that site's pages. Once you allow it, it reads the site's list of pages (its sitemap) or the links on the page you're on, opens
+up to 10 of the site's pages one after another in the same tab, reads each as above, and then takes the tab back to the
+page you were on. It opens no other site. You can remove that permission in the extension's settings.
+
 **Where it goes.** Only to your clipboard. Nothing from the page is sent to its developer or anyone else.
 
 **Anonymous counts.** After each capture, the extension sends lofting.dev one count: whether the capture worked or what
-kind of error stopped it, how many layers it made, how many components it recognised and how many pasted as your
+kind of error stopped it, how many layers it made, for the whole site how many pages, how many components it recognised and how many pasted as your
 library's, which UI libraries it recognised (such as MUI), whether the Mac helper is installed, how long it took, and
 the extension's version and browser. It never sends the page's address, its title or anything on it, and nothing that
 tells one person from another. lofting.dev keeps each count with the day it arrived, not the address it came from.

@@ -20,6 +20,15 @@ const context = await chromium.launchPersistentContext(`${dir}/profile`, {
 // A long page, so the capture scrolls, with a masked picture, so it screenshots.
 const body = `<!doctype html><body style="margin:0;font:16px sans-serif">${Array.from({ length: 80 }, (_, i) => `<p style="height:80px">Para ${i}</p>`).join('')}<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Crect width='8' height='4' fill='red'/%3E%3C/svg%3E" style="width:80px;height:40px;mask-image:linear-gradient(to right, transparent, #000)"></body>`;
 await context.route('https://states.test/**', (r) => r.fulfill({ contentType: 'text/html', body }));
+// A small site with no sitemap, whose home page links to its other pages: two of them made from one template.
+await context.route('https://site.test/**', (r) => {
+  const { pathname } = new URL(r.request().url());
+  if (/\.(xml|txt)$/.test(pathname)) return r.fulfill({ status: 404 });
+  const links = ['/about', '/blog/1', '/blog/2', 'https://other.test/'].map((h) => `<a href="${h}">${h}</a> `).join('');
+  r.fulfill({ contentType: 'text/html', body: `<!doctype html><title>${pathname}</title><body style="font:16px sans-serif"><h1>Page ${pathname}</h1>${links}</body>` });
+});
+// What the extension copies, read as the copy event passes the page on its way back up.
+await context.addInitScript(() => window.addEventListener('copy', (e) => (window.__copied = e.clipboardData.getData('text/html'))));
 const fails = [];
 try {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
@@ -79,6 +88,22 @@ try {
   await click('https://states.test/devtools', 'await chrome.debugger.attach({ tabId: tab.id }, "1.3")');
   await expect('DevTools already open', 'https://states.test/devtools', p, { badge: '!', popup: 'already inspecting this tab' });
   await counted('DevTools already open', [{ ok: false, error: 'inspected' }]);
+
+  // The whole site, from the button's menu: each page captured in this tab, copied as one, and the tab back where it was.
+  p = await open('https://site.test/');
+  await worker.evaluate(async () => self.site((await chrome.tabs.query({ url: 'https://site.test/*' }))[0], true));
+  await expect('the whole site', 'https://site.test/', p, { badge: '✓', notice: 'Copied 3 pages of site.test' });
+  const copied = await p.evaluate(() => window.__copied ?? '');
+  const merged = copied && JSON.parse(Buffer.from(copied.match(/\(figh2d\)(.*?)\(\/figh2d\)/)[1], 'base64').toString('utf8'));
+  const names = merged ? merged.root.childNodes.map((page) => page.childNodes.find((n) => n.tag === 'BODY')?.owningReactComponent) : [];
+  if (names.join() !== '/,/about,/blog/1 (and 1 like it)') fails.push(`the whole site: copied the pages ${JSON.stringify(names)}`);
+  if (p.url() !== 'https://site.test/') fails.push(`the whole site: the tab was left on ${p.url()}`);
+  await counted('the whole site', [{ ok: true, pages: 3, layers: (n) => n > 3 }]);
+  p = await open('https://site.test/about');
+  await worker.evaluate(async () => self.site((await chrome.tabs.query({ url: 'https://site.test/about' }))[0], false));
+  await expect('the whole site, refused', 'https://site.test/about', p, { badge: '!', popup: "needs to open the site's other pages" });
+  await counted('the whole site, refused', [{ ok: false, error: 'refused', pages: 0 }]);
+
   await worker.evaluate(() => chrome.storage.local.set({ counts: false })); // the options' switch, off
 
   p = await open('https://states.test/cancel');
@@ -105,4 +130,4 @@ if (fails.length) {
   console.error(fails.join('\n'));
   process.exit(1);
 }
-console.log("ok (the extension's states): a capture, a second capture, a second click, the counts each sends (and none when off), DevTools open, Cancel on the debugging bar, the tab going elsewhere or closing, and a Chrome page");
+console.log("ok (the extension's states): a capture, a second capture, a second click, the counts each sends (and none when off), DevTools open, the whole site and its refusal, Cancel on the debugging bar, the tab going elsewhere or closing, and a Chrome page");
