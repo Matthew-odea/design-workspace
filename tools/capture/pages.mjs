@@ -59,6 +59,29 @@ export async function fromSitemaps(site) {
   return pages;
 }
 
+// What a page's HTML says about itself, for the whole site's chooser: its title, description and share picture, read
+// from the HTML alone, without running or drawing the page.
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const text = (s) => s?.replace(/&(#x?[\da-f]+|\w+);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(parseInt(e.slice(1).replace(/^x/i, ''), /^#x/i.test(e) ? 16 : 10)) : ENTITIES[e.toLowerCase()] ?? m)).replace(/\s+/g, ' ').trim() || null;
+export function about(html, url) {
+  const metas = {};
+  for (const [tag] of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const attrs = Object.fromEntries([...tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(([, k, a, b]) => [k.toLowerCase(), a ?? b]));
+    const key = (attrs.property ?? attrs.name)?.toLowerCase();
+    if (key && attrs.content != null) metas[key] ??= attrs.content;
+  }
+  const image = metas['og:image'] ?? metas['twitter:image'];
+  let picture = null;
+  try {
+    picture = image ? new URL(text(image), url).href : null;
+  } catch {}
+  return {
+    title: text(metas['og:title'] ?? html.match(/<title\b[^>]*>([^<]*)<\/title>/i)?.[1]),
+    description: text(metas['og:description'] ?? metas.description),
+    image: picture,
+  };
+}
+
 const field = (html, name) => html.match(new RegExp(`\\(${name}\\)(.*?)\\(/${name}\\)`))?.[1];
 const decode = (b64) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
 const encode = (value) => {

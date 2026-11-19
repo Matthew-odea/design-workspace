@@ -10,10 +10,11 @@ loaded them from, and reads some pictures from your browser's cache. It reads no
 until you click.
 
 **The whole site, if you choose it.** "Copy the whole site", in the button's right-click menu or offered after you copy
-a second page from one site, first asks your permission to
-open that site's pages. Once you allow it, it reads the site's list of pages (its sitemap) or the links on the page you're on, opens
-up to 10 of the site's pages one after another in the same tab, reads each as above, and then takes the tab back to the
-page you were on. It opens no other site. You can remove that permission in the extension's settings.
+a second page from one site, first asks your permission to open that site's pages. Once you allow it, it reads the
+site's list of pages (its sitemap) or the links on the page you're on, and downloads each of those pages' HTML, as your
+browser would, to show you a small preview of each, drawn without running the page's scripts. Then it opens the pages
+you pick, one after another in the same tab, reads each as above, and takes the tab back to the page you were on. It
+opens no other site. You can remove that permission in the extension's settings.
 
 **Where it goes.** Only to your clipboard. Nothing from the page is sent to its developer or anyone else.
 

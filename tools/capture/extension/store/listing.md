@@ -30,8 +30,9 @@ It takes the whole page, not just the part on screen, including panels that scro
 page stays where it was while it works.
 
 To copy a whole site, right-click the Lofting button and choose "Copy the whole site", or say yes when it offers, after
-you copy a second page from one site. It asks to open that site's pages,
-then copies up to 10 of them, one of each kind, into one paste: a frame per page, side by side, named by its address.
+you copy a second page from one site. It asks to open that site's pages, then shows them, one of each kind, with a
+preview and how long they'll take, for you to pick from. The pages you pick paste as one: a frame per page, side by
+side, named by its address.
 
 While it captures, Chrome shows "Lofting started debugging this browser". The extension uses Chrome's
 debugger to take the screenshots and sizes it needs, and only while it captures.
@@ -71,8 +72,8 @@ Copy the current page to the clipboard as editable Figma layers.
   a copy the extension just made. Without the helper the extension works as before.
 - **contextMenus:** adds "Copy the whole site" to the toolbar button's right-click menu.
 - **Optional access to any http or https site, asked for one site at a time:** when the reader chooses "Copy the whole
-  site", the extension asks for that one site only, to read its sitemap and open its pages in the same tab to capture
-  them. Nothing is asked for until then, and no other site is opened.
+  site", the extension asks for that one site only, to read its sitemap, download its pages' HTML for the previews the
+  reader picks from, and open the pages picked in the same tab to capture them. Nothing is asked for until then, and no other site is opened.
 - **www.figma.com:** finds, in the reader's own signed-in Figma, the library whose components match the page's
   (MUI, Ant Design, Bootstrap, Mantine, shadcn/ui, Chakra), so they paste as that library's components. It sends only
   component names ("Button").

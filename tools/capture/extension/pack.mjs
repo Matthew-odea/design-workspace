@@ -8,7 +8,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 
 const here = new URL('.', import.meta.url).pathname;
-const FILES = ['worker.js', 'figma.js', 'pages.js', 'capture.js', 'status.html', 'status.js', 'options.html', 'options.js', 'library.mjs', 'icons', 'helper'];
+const FILES = ['worker.js', 'figma.js', 'pages.js', 'capture.js', 'status.html', 'status.js', 'choose.html', 'choose.js', 'options.html', 'options.js', 'library.mjs', 'icons', 'helper'];
 execFileSync(process.execPath, [`${here}build.mjs`], { stdio: 'inherit' });
 const manifest = JSON.parse(readFileSync(`${here}manifest.json`, 'utf8'));
 const firefox = {
@@ -40,7 +40,7 @@ Built with Node ${process.version} and npm on macOS.
   node extension/build.mjs
 
 That rewrites extension/capture.js, extension/figma.js and extension/pages.js. The rest of the Firefox package is the extension folder's
-worker.js, status.html, status.js, options.html, options.js, library.mjs and icons/, with manifest.json
+worker.js, status.html, status.js, choose.html, choose.js, options.html, options.js, library.mjs and icons/, with manifest.json
 changed by extension/pack.mjs (it makes the worker a background script and drops the permissions Firefox lacks).
 `);
 execFileSync('zip', ['-X', '-q', source, `${readme}/BUILD.txt`, '-j'], { cwd: `${here}..` });

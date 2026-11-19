@@ -1,7 +1,7 @@
 // Self-check for pages.mjs's choice of pages: same site only, no files, one page per kind, home first, the limit.
 //   node check-site.mjs
 import assert from 'node:assert/strict';
-import { merge, pick } from './pages.mjs';
+import { about, merge, pick } from './pages.mjs';
 
 const start = 'https://shop.test/';
 const got = pick(
@@ -56,3 +56,11 @@ assert.deepEqual(Object.keys(doc.assets), ['Café ✓', 'Two']);
 assert.deepEqual(doc.fonts.inter.usages, ['Café ✓', 'Two']);
 assert.equal(doc.documentTitle, 'shop.test');
 console.log('pages.mjs merges snapshots as expected');
+
+// about(): a page's title, description and share picture from its HTML, attributes in any order, entities decoded.
+assert.deepEqual(
+  about(`<head><title>Old &amp; plain</title><meta content="Shop &#8211; hats" property="og:title"><meta name='description' content='Red &quot;hats&quot;'><meta property="og:image" content="/img/share.png"></head>`, 'https://shop.test/hats'),
+  { title: 'Shop – hats', description: 'Red "hats"', image: 'https://shop.test/img/share.png' },
+);
+assert.deepEqual(about('<title>\n  Just a title </title>', 'https://shop.test/'), { title: 'Just a title', description: null, image: null });
+console.log('pages.mjs reads a page about itself as expected');

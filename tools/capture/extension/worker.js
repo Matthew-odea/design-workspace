@@ -327,7 +327,7 @@ async function run(tab) {
     const text = ['Paste into Figma with Cmd+V.', ...notes, 'The capture changed this tab: reload it before using it again.'].join('\n');
     await show(tab.id, '✓', '#0a7d4f', `Copied ${layers} elements. ${text}`);
     const fromSite = await copiedFrom(tab.url);
-    const offer = fromSite === 2 && `You've copied 2 pages from ${__pages.host(tab.url)}. Copy the whole site? It copies up to ${SITE_PAGES} of its pages, one of each kind, into one paste.`;
+    const offer = fromSite === 2 && `You've copied 2 pages from ${__pages.host(tab.url)}. Copy the whole site? You'll see its pages and pick which to copy, into one paste.`;
     const noticed = await step(tab.id, 'notice', `Copied. ${text}`, 10).then(() => true, () => false);
     if (offer) await popUp(tab.id, 'Copied', `${text}\n\n${offer}`, tab.url);
     else if (!noticed) await popUp(tab.id, 'Copied', text);
@@ -345,11 +345,11 @@ self.run = run; // for check-native.mjs
 
 chrome.action.onClicked.addListener(run);
 
-// The whole site, from the toolbar button's right-click menu: the site's pages, one of each kind (pages.mjs), captured
-// in this tab one after another and copied as one paste: a frame per page, side by side, named by its address. The tab
-// then goes back to the page it was on. Opening the site's other pages needs the reader's leave, asked for on the click.
-// shortcut: at most SITE_PAGES pages; make it an option if readers ask for more.
-const SITE_PAGES = 10;
+// The whole site, from the toolbar button's right-click menu, or offered after a second page from one site: once the
+// reader allows it to open the site's pages, a window (choose.html) shows the site's pages, one of each kind
+// (pages.mjs), for the reader to pick from. The pages picked are captured in this tab one after another and copied as one
+// paste: a frame per page, side by side, named by its address. The tab then goes back to the page it was on.
+const SITE_PAGES = 10; // picked to begin with, in the chooser
 const SITE = 'site';
 chrome.runtime.onInstalled.addListener(() => chrome.contextMenus.create({ id: SITE, title: 'Copy the whole site', contexts: ['action'] }));
 chrome.contextMenus.onClicked.addListener((info, tab) => {
@@ -357,8 +357,25 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   const url = info.pageUrl || tab.url;
   if (!/^https?:/.test(url ?? '')) return site({ ...tab, url }, null);
   // Asked straight away: Firefox lets an extension ask only from the click itself, before anything else waits.
-  chrome.permissions.request({ origins: [`${new URL(url).origin}/*`] }).then((ok) => site({ ...tab, url }, ok), () => site({ ...tab, url }, false));
+  chrome.permissions.request({ origins: [`${new URL(url).origin}/*`] }).then((ok) => choose({ ...tab, url }, ok), () => choose({ ...tab, url }, false));
 });
+
+// The chooser, once the reader allowed it; else why not, as for any failed copy.
+async function choose(tab, allowed) {
+  if (!allowed) return site(tab, allowed);
+  await chrome.windows.create({ url: chrome.runtime.getURL(`choose.html?${new URLSearchParams({ tab: tab.id, url: tab.url, picked: SITE_PAGES })}`), type: 'popup', width: 1040, height: 780 });
+}
+
+// The site's pages, one of each kind: from its sitemap, else from the links on the page in the tab.
+async function find(tabId, url) {
+  let urls = await __pages.fromSitemaps(new URL(url).origin);
+  const from = urls.length > 1 ? 'sitemap' : 'links';
+  if (from === 'links') {
+    const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func: () => [...document.links].map((a) => a.href) });
+    urls = [...urls, ...(frame?.result ?? [])];
+  }
+  return { from, found: urls.length, pages: __pages.pick([url, ...urls], url, 500) };
+}
 
 // Sends the tab to url and waits for the page to load, and a moment more for its scripts to draw it.
 async function go(tabId, url) {
@@ -385,14 +402,22 @@ async function copiedFrom(url) {
   return copied[site];
 }
 
-// The pop-up's "Copy the whole site", with the reader's answer to the permission it asked for.
-chrome.runtime.onMessage.addListener((message) => {
-  const { tab, url, allowed } = message?.site ?? {};
-  if (tab) chrome.tabs.get(tab).then((t) => site({ ...t, url }, allowed), () => {});
+// The pop-up's "Copy the whole site" (status.js), with the reader's answer to the permission it asked for; the chooser
+// asking for the site's pages; and the chooser's "Copy", with the pages picked.
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  const { offer, find: finding, copy: copying } = message ?? {};
+  const tabOf = (m) => chrome.tabs.get(m.tab).then((t) => ({ ...t, url: m.url }));
+  if (offer) tabOf(offer).then((t) => choose(t, offer.allowed), () => {});
+  if (copying) tabOf(copying).then((t) => site(t, true, copying.pages), () => {});
+  if (finding) {
+    find(finding.tab, finding.url).then(reply, (err) => reply({ error: String(err?.message ?? err) }));
+    return true; // replies later
+  }
 });
 
-// allowed: the reader's answer, or null for a page that isn't on the web (Chrome's own, a file).
-async function site(tab, allowed) {
+// allowed: the reader's answer, or null for a page that isn't on the web (Chrome's own, a file). picked: the pages chosen
+// in the chooser; without them, the first SITE_PAGES the site has.
+async function site(tab, allowed, picked) {
   await stale;
   if (capturing.has(tab.id)) return;
   capturing.add(tab.id);
@@ -406,13 +431,10 @@ async function site(tab, allowed) {
     if (allowed === null) throw new Error('Cannot access contents of the page');
     if (!allowed) throw new Error(REFUSED);
     const origin = new URL(back).origin;
-    // The sitemap, else the links on this page.
-    let urls = await __pages.fromSitemaps(origin);
-    if (urls.length < 2) {
-      const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => [...document.links].map((a) => a.href) });
-      urls = [...urls, ...(frame?.result ?? [])];
-    }
-    const pages = __pages.pick([back, ...urls], back, SITE_PAGES);
+    const pages = picked ?? (await find(tab.id, back)).pages.slice(0, SITE_PAGES);
+    // The capture needs the tab drawn, so in front of its window, and its window in front of the chooser.
+    await chrome.tabs.update(tab.id, { active: true }).catch(() => {});
+    await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
     const [htmls, names, skipped, kits] = [[], [], [], new Set()];
     let layers = 0;
     for (const [i, page] of pages.entries()) {

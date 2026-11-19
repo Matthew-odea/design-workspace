@@ -101,16 +101,26 @@ try {
   if (names.join() !== '/,/about,/blog/1 (and 1 like it)') fails.push(`the whole site: copied the pages ${JSON.stringify(names)}`);
   if (p.url() !== 'https://site.test/') fails.push(`the whole site: the tab was left on ${p.url()}`);
   await counted('the whole site', [{ ok: true, pages: 3, layers: (n) => n > 3 }]);
-  // The same from the pop-up's "Copy the whole site": a real click there asks for the site, then starts the copy.
+  // The same from the pop-up's "Copy the whole site": a real click there asks for the site and opens the chooser, whose
+  // cards come from each page's HTML; its Copy copies the pages picked.
   p = await open('https://site.test/about');
   const tabId = await worker.evaluate(async () => (await chrome.tabs.query({ url: 'https://site.test/about' }))[0].id);
   const popup = await context.newPage();
-  await popup.goto(`${worker.url().replace(/worker\.js$/, "")}status.html?${new URLSearchParams({ tab: tabId, title: 'Copied', text: 'Copied.', site: 'https://site.test/about' })}`);
+  await popup.goto(`${worker.url().replace(/worker\.js$/, '')}status.html?${new URLSearchParams({ tab: tabId, title: 'Copied', text: 'Copied.', site: 'https://site.test/about' })}`);
+  const chooser = context.waitForEvent('page', { predicate: (pg) => pg.url().includes('/choose.html'), timeout: 30000 });
   await popup.click('#site');
-  for (let i = 0; i < 240 && (await worker.evaluate((tabId) => chrome.action.getBadgeText({ tabId }), tabId)) !== '✓'; i++) await new Promise((r) => setTimeout(r, 500));
+  const pick = await chooser;
+  await pick.waitForSelector('input[name=page]');
+  await pick.waitForFunction(() => document.querySelector('.title')?.textContent === '/about'); // its <title>, read from its HTML
+  const cards = await pick.$$eval('input[name=page]', (bs) => bs.map((b) => `${b.value}${b.checked ? ' picked' : ''}`));
+  if (cards.join() !== '/about picked,/blog/1 picked') fails.push(`the chooser: shows ${JSON.stringify(cards)}`);
+  const sum = await pick.textContent('#count');
+  if (!sum.startsWith('2 pages picked · about')) fails.push(`the chooser: says "${sum}"`);
+  await pick.click('#copy');
   // Its pages link to /about and the blog, not home: 2 kinds of page.
-  await expect("the whole site, from the pop-up's button", 'https://site.test/about', p, { badge: '✓', notice: 'Copied 2 pages of site.test' });
-  await counted("the whole site, from the pop-up's button", [{ ok: true, pages: 2 }]);
+  for (let i = 0; i < 240 && (await worker.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId)) !== '✓'; i++) await new Promise((r) => setTimeout(r, 500));
+  await expect('the whole site, from the chooser', 'https://site.test/about', p, { badge: '✓', notice: 'Copied 2 pages of site.test' });
+  await counted('the whole site, from the chooser', [{ ok: true, pages: 2 }]);
   await p.evaluate(() => delete window.__copied);
   await worker.evaluate(async () => self.site((await chrome.tabs.query({ url: 'https://site.test/about' }))[0], false));
   await expect('the whole site, refused', 'https://site.test/about', p, { badge: '!', popup: "needs to open the site's other pages" });
@@ -142,4 +152,4 @@ if (fails.length) {
   console.error(fails.join('\n'));
   process.exit(1);
 }
-console.log("ok (the extension's states): a capture, a second capture, a second click, the counts each sends (and none when off), DevTools open, the whole site offered after a second page, copied from the menu and from the pop-up, and refused, Cancel on the debugging bar, the tab going elsewhere or closing, and a Chrome page");
+console.log("ok (the extension's states): a capture, a second capture, a second click, the counts each sends (and none when off), DevTools open, the whole site offered after a second page, copied, picked from the chooser, and refused, Cancel on the debugging bar, the tab going elsewhere or closing, and a Chrome page");

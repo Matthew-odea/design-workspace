@@ -12,7 +12,7 @@ if (site) {
   const button = document.getElementById('site');
   button.hidden = false;
   button.addEventListener('click', () => {
-    const answer = (allowed) => chrome.runtime.sendMessage({ site: { tab: Number(q.get('tab')), url: site, allowed } }).finally(() => window.close());
+    const answer = (allowed) => chrome.runtime.sendMessage({ offer: { tab: Number(q.get('tab')), url: site, allowed } }).finally(() => window.close());
     chrome.permissions.request({ origins: [`${new URL(site).origin}/*`] }).then(answer, () => answer(false));
   });
 }
