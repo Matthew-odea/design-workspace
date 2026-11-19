@@ -4,3 +4,15 @@ const q = new URLSearchParams(location.search);
 document.getElementById('title').textContent = q.get('title');
 document.getElementById('text').textContent = q.get('text');
 chrome.action.setPopup({ tabId: Number(q.get('tab')), popup: '' });
+
+// After a second page from one site, worker.js asks whether to copy the whole site. The permission to open the site's
+// pages is asked for here, as browsers allow it only straight from a click.
+const site = q.get('site');
+if (site) {
+  const button = document.getElementById('site');
+  button.hidden = false;
+  button.addEventListener('click', () => {
+    const answer = (allowed) => chrome.runtime.sendMessage({ site: { tab: Number(q.get('tab')), url: site, allowed } }).finally(() => window.close());
+    chrome.permissions.request({ origins: [`${new URL(site).origin}/*`] }).then(answer, () => answer(false));
+  });
+}

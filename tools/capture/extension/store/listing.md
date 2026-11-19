@@ -29,7 +29,8 @@ after the page's own components where it can tell (MUI's buttons come out as "Bu
 It takes the whole page, not just the part on screen, including panels that scroll inside the page. Your view of the
 page stays where it was while it works.
 
-To copy a whole site, right-click the Lofting button and choose "Copy the whole site". It asks to open that site's pages,
+To copy a whole site, right-click the Lofting button and choose "Copy the whole site", or say yes when it offers, after
+you copy a second page from one site. It asks to open that site's pages,
 then copies up to 10 of them, one of each kind, into one paste: a frame per page, side by side, named by its address.
 
 While it captures, Chrome shows "Lofting started debugging this browser". The extension uses Chrome's
@@ -62,7 +63,8 @@ Copy the current page to the clipboard as editable Figma layers.
   memory; it stops early and says so instead.
 - **storage:** keeps the component list of a Figma library the reader chose in the options, and remembers, for the
   browser session only, which tabs are mid-capture, so if Chrome stops the extension part way it can say so on that tab,
-  and whether the reader turned off the anonymous counts.
+  and whether the reader turned off the anonymous counts; and, for the browser session only, how many pages were copied
+  from each site (its name only), to offer the whole site after the second.
 - **nativeMessaging:** talks to an optional helper on the reader's Mac, which they install themselves from the options
   page. After a capture it removes the mark Chrome puts on every copy saying which page it came from, because Figma's
   desktop app ignores a copy with that mark when it holds a library's components. It changes nothing else, and only

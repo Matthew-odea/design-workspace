@@ -240,8 +240,9 @@ const show = (tabId, text, color, title) =>
 // A failure, or news the page couldn't show, opens the toolbar button's pop-up with it. The pop-up is set for this one
 // opening (status.js puts it back), since while a tab has one, a click opens it instead of capturing. Chrome opens it
 // only in the window in front; otherwise the badge's ! waits, and a click on it opens the pop-up.
-async function popUp(tabId, title, text) {
-  await chrome.action.setPopup({ tabId, popup: `status.html?${new URLSearchParams({ tab: tabId, title, text })}` }).catch(() => {});
+// site: a page's address, to offer to copy its whole site.
+async function popUp(tabId, title, text, site) {
+  await chrome.action.setPopup({ tabId, popup: `status.html?${new URLSearchParams({ tab: tabId, title, text, ...(site && { site }) })}` }).catch(() => {});
   const { windowId } = await chrome.tabs.get(tabId).catch(() => ({}));
   if (windowId) await chrome.action.openPopup({ windowId }).catch(() => {});
 }
@@ -325,7 +326,11 @@ async function run(tab) {
     ].filter(Boolean);
     const text = ['Paste into Figma with Cmd+V.', ...notes, 'The capture changed this tab: reload it before using it again.'].join('\n');
     await show(tab.id, '✓', '#0a7d4f', `Copied ${layers} elements. ${text}`);
-    await step(tab.id, 'notice', `Copied. ${text}`, 10).catch(() => popUp(tab.id, 'Copied', text));
+    const fromSite = await copiedFrom(tab.url);
+    const offer = fromSite === 2 && `You've copied 2 pages from ${__pages.host(tab.url)}. Copy the whole site? It copies up to ${SITE_PAGES} of its pages, one of each kind, into one paste.`;
+    const noticed = await step(tab.id, 'notice', `Copied. ${text}`, 10).then(() => true, () => false);
+    if (offer) await popUp(tab.id, 'Copied', `${text}\n\n${offer}`, tab.url);
+    else if (!noticed) await popUp(tab.id, 'Copied', text);
   } catch (err) {
     count({ ok: false, error: cause(String(err?.message ?? err)), seconds: seconds() });
     const text = plain(String(err?.message ?? err));
@@ -368,6 +373,23 @@ async function go(tabId, url) {
   await new Promise((r) => setTimeout(r, 1500));
   return chrome.tabs.get(tabId);
 }
+
+// How many pages this browser session has copied from url's site, counting this one: on the second, the whole site is
+// offered (once a site). Only the site's name is kept, in session storage, which the browser clears when it closes.
+async function copiedFrom(url) {
+  if (!/^https?:/.test(url ?? '')) return 0;
+  const { copied = {} } = await chrome.storage.session.get('copied').catch(() => ({}));
+  const site = __pages.host(url);
+  copied[site] = (copied[site] ?? 0) + 1;
+  await chrome.storage.session.set({ copied }).catch(() => {});
+  return copied[site];
+}
+
+// The pop-up's "Copy the whole site", with the reader's answer to the permission it asked for.
+chrome.runtime.onMessage.addListener((message) => {
+  const { tab, url, allowed } = message?.site ?? {};
+  if (tab) chrome.tabs.get(tab).then((t) => site({ ...t, url }, allowed), () => {});
+});
 
 // allowed: the reader's answer, or null for a page that isn't on the web (Chrome's own, a file).
 async function site(tab, allowed) {

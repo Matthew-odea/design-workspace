@@ -9,7 +9,8 @@ fonts. To do that it fetches the page's own stylesheets, fonts and pictures agai
 loaded them from, and reads some pictures from your browser's cache. It reads nothing from any other tab, and nothing
 until you click.
 
-**The whole site, if you choose it.** "Copy the whole site", in the button's right-click menu, first asks your permission to
+**The whole site, if you choose it.** "Copy the whole site", in the button's right-click menu or offered after you copy
+a second page from one site, first asks your permission to
 open that site's pages. Once you allow it, it reads the site's list of pages (its sitemap) or the links on the page you're on, opens
 up to 10 of the site's pages one after another in the same tab, reads each as above, and then takes the tab back to the
 page you were on. It opens no other site. You can remove that permission in the extension's settings.
@@ -37,7 +38,9 @@ choose "Stop using it".
 
 **What it keeps.** Besides a chosen library's component list, and your choice if you turn the counts off: while a capture is running, it notes the tab's number in the browser's session storage, so it can tell
 you if the capture stopped part way. That note is deleted when the capture ends, and the browser clears it when it
-closes. Nothing else is stored.
+closes. It also counts, in the same session storage, how many pages you've copied from each site, by the site's name
+alone (example.com), so that after a second page from one site it can offer to copy the whole site; the browser clears
+that when it closes too. Nothing else is stored.
 
 **Your clipboard.** The copy replaces what was on your clipboard, as any copy does.
 

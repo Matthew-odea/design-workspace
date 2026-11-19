@@ -81,7 +81,9 @@ try {
 
   p = await open('https://states.test/twice');
   await Promise.all([click('https://states.test/twice'), new Promise((r) => setTimeout(r, 300)).then(() => click('https://states.test/twice'))]);
-  await expect('a second click while capturing', 'https://states.test/twice', p, { badge: '✓', notice: 'Copied.' });
+  await expect('a second click while capturing', 'https://states.test/twice', p, { badge: '✓', notice: 'Copied.', popup: "You've copied 2 pages from states.test. Copy the whole site?" });
+  const offered = await worker.evaluate(async () => { const [popup] = await chrome.runtime.getContexts({ contextTypes: ['POPUP'] }); return popup && new URL(popup.documentUrl).searchParams.get('site'); });
+  if (offered !== 'https://states.test/twice') fails.push(`the second page from a site: the pop-up offers the whole site of ${offered}`);
   await counted('a second click while capturing', [{ ok: true }]);
 
   p = await open('https://states.test/devtools');
@@ -99,7 +101,17 @@ try {
   if (names.join() !== '/,/about,/blog/1 (and 1 like it)') fails.push(`the whole site: copied the pages ${JSON.stringify(names)}`);
   if (p.url() !== 'https://site.test/') fails.push(`the whole site: the tab was left on ${p.url()}`);
   await counted('the whole site', [{ ok: true, pages: 3, layers: (n) => n > 3 }]);
+  // The same from the pop-up's "Copy the whole site": a real click there asks for the site, then starts the copy.
   p = await open('https://site.test/about');
+  const tabId = await worker.evaluate(async () => (await chrome.tabs.query({ url: 'https://site.test/about' }))[0].id);
+  const popup = await context.newPage();
+  await popup.goto(`${worker.url().replace(/worker\.js$/, "")}status.html?${new URLSearchParams({ tab: tabId, title: 'Copied', text: 'Copied.', site: 'https://site.test/about' })}`);
+  await popup.click('#site');
+  for (let i = 0; i < 240 && (await worker.evaluate((tabId) => chrome.action.getBadgeText({ tabId }), tabId)) !== '✓'; i++) await new Promise((r) => setTimeout(r, 500));
+  // Its pages link to /about and the blog, not home: 2 kinds of page.
+  await expect("the whole site, from the pop-up's button", 'https://site.test/about', p, { badge: '✓', notice: 'Copied 2 pages of site.test' });
+  await counted("the whole site, from the pop-up's button", [{ ok: true, pages: 2 }]);
+  await p.evaluate(() => delete window.__copied);
   await worker.evaluate(async () => self.site((await chrome.tabs.query({ url: 'https://site.test/about' }))[0], false));
   await expect('the whole site, refused', 'https://site.test/about', p, { badge: '!', popup: "needs to open the site's other pages" });
   await counted('the whole site, refused', [{ ok: false, error: 'refused', pages: 0 }]);
@@ -130,4 +142,4 @@ if (fails.length) {
   console.error(fails.join('\n'));
   process.exit(1);
 }
-console.log("ok (the extension's states): a capture, a second capture, a second click, the counts each sends (and none when off), DevTools open, the whole site and its refusal, Cancel on the debugging bar, the tab going elsewhere or closing, and a Chrome page");
+console.log("ok (the extension's states): a capture, a second capture, a second click, the counts each sends (and none when off), DevTools open, the whole site offered after a second page, copied from the menu and from the pop-up, and refused, Cancel on the debugging bar, the tab going elsewhere or closing, and a Chrome page");
