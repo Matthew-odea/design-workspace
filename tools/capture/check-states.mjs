@@ -97,7 +97,7 @@ try {
   await expect('the whole site', 'https://site.test/', p, { badge: '✓', notice: 'Copied 3 pages of site.test' });
   const copied = await p.evaluate(() => window.__copied ?? '');
   const merged = copied && JSON.parse(Buffer.from(copied.match(/\(figh2d\)(.*?)\(\/figh2d\)/)[1], 'base64').toString('utf8'));
-  const names = merged ? merged.root.childNodes.map((page) => page.childNodes.find((n) => n.tag === 'BODY')?.owningReactComponent) : [];
+  const names = merged ? merged.root.childNodes.map((page) => page.owningReactComponent) : [];
   if (names.join() !== '/,/about,/blog/1 (and 1 like it)') fails.push(`the whole site: copied the pages ${JSON.stringify(names)}`);
   if (p.url() !== 'https://site.test/') fails.push(`the whole site: the tab was left on ${p.url()}`);
   await counted('the whole site', [{ ok: true, pages: 3, layers: (n) => n > 3 }]);
@@ -111,16 +111,16 @@ try {
   await popup.click('#site');
   const pick = await chooser;
   await pick.waitForSelector('input[name=page]');
-  await pick.waitForFunction(() => document.querySelector('.title')?.textContent === '/about'); // its <title>, read from its HTML
+  await pick.waitForFunction(() => [...document.querySelectorAll('.title')].some((t) => t.textContent === '/about')); // its <title>, read from its HTML
   const cards = await pick.$$eval('input[name=page]', (bs) => bs.map((b) => `${b.value}${b.checked ? ' picked' : ''}`));
-  if (cards.join() !== '/about picked,/blog/1 picked') fails.push(`the chooser: shows ${JSON.stringify(cards)}`);
+  if (cards.join() !== '/ picked,/about picked,/blog/1 picked') fails.push(`the chooser: shows ${JSON.stringify(cards)}`);
   const sum = await pick.textContent('#count');
-  if (!sum.startsWith('2 pages picked · about')) fails.push(`the chooser: says "${sum}"`);
+  if (!sum.startsWith('3 pages picked · about')) fails.push(`the chooser: says "${sum}"`);
   await pick.click('#copy');
-  // Its pages link to /about and the blog, not home: 2 kinds of page.
+  // Home, though its pages don't link to it, /about and the blog: 3 kinds of page.
   for (let i = 0; i < 240 && (await worker.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId)) !== '✓'; i++) await new Promise((r) => setTimeout(r, 500));
-  await expect('the whole site, from the chooser', 'https://site.test/about', p, { badge: '✓', notice: 'Copied 2 pages of site.test' });
-  await counted('the whole site, from the chooser', [{ ok: true, pages: 2 }]);
+  await expect('the whole site, from the chooser', 'https://site.test/about', p, { badge: '✓', notice: 'Copied 3 pages of site.test' });
+  await counted('the whole site, from the chooser', [{ ok: true, pages: 3 }]);
   await p.evaluate(() => delete window.__copied);
   await worker.evaluate(async () => self.site((await chrome.tabs.query({ url: 'https://site.test/about' }))[0], false));
   await expect('the whole site, refused', 'https://site.test/about', p, { badge: '!', popup: "needs to open the site's other pages" });

@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lofting: copy any website into Figma as editable layers</title>
-<meta name="description" content="A free Chrome and Firefox extension that turns the web page you're on into editable Figma layers, HTML to Figma in one click. No plugin and no account.">
+<meta name="description" content="A free Chrome and Firefox extension that turns the web page you're on, or a whole site, into editable Figma layers, HTML to Figma in one click. No plugin and no account.">
 <link rel="canonical" href="https://lofting.dev/">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Lofting", "url": "https://lofting.dev/",
@@ -40,13 +40,14 @@
   </div>
 
   <h2>What lands in Figma</h2>
-  <div class="three">
+  <div class="three four">
     <div><div class="pane mini yellow" aria-hidden="true"><img class="page" src="img/long.jpg" alt="" style="left:24px;top:22px;width:104px"><i class="ring" style="left:24px;top:22px;width:104px;height:65px"></i><b class="tag" style="left:142px;top:22px">On screen</b><b class="tag" style="left:142px;top:116px">Also copied</b></div><h3>The whole page</h3><p>Everything down to the footer, including panels that scroll inside the page. You get frames, text you can edit, pictures and icons.</p></div>
     <div><div class="pane mini blue" aria-hidden="true"><ul class="callout layers" style="left:22px;top:26px;width:250px;transform:rotate(-2deg)"><li>Card</li><li class="in1">CardHeader</li><li class="in2 on">Badge / outline</li></ul></div><h3>Layers with real names</h3><p>A button built with MUI, Ant Design, Bootstrap, Mantine, shadcn/ui or Chakra arrives named "Button / contained".</p></div>
     <div><div class="pane mini pink" aria-hidden="true"><div class="callout" style="left:10px;top:-64px;width:276px;transform:rotate(-2deg)"><img src="img/card.png" alt="" style="display:block;width:276px"><i class="instance" style="left:15px;top:123px;width:128px;height:40px"></i></div><b class="tag" style="left:176px;top:128px;background:#9747ff">Instance</b></div><h3>Your own components</h3><p>If your Figma library has components with the same names, they can paste as real instances of them, with their variants and text.</p></div>
+    <div><div class="pane mini green" aria-hidden="true"><div class="crop" style="left:22px;top:44px;width:300px;height:110px"><img src="img/sites-pasted.jpg" alt="" style="width:300px"></div><b class="tag" style="left:22px;top:14px">8 pages, one paste</b></div><h3>The whole site <b class="tag new">New in 0.3</b></h3><p>Pick a site's pages from a grid of previews, and they paste side by side, a frame each, named by address.</p></div>
   </div>
 
-  <p class="more"><a class="button" href="/features/">See all three close up <span aria-hidden="true">&rarr;</span></a></p>
+  <p class="more"><a class="button" href="/features/">See them close up <span aria-hidden="true">&rarr;</span></a></p>
 
   <h2 id="compare">How it compares</h2>
   <p class="narrow">Other tools copy web pages into Figma, and Figma makes one itself. If one of them does what you need, use it.</p>
@@ -102,6 +103,8 @@
     <p>If your Figma library has components with the same names as the page's, such as MUI's Button, they paste as instances of yours, with their variants and text. In Figma's desktop app this needs a small helper, which is Mac only for now.</p>
     <h3>Does it work in Firefox and Safari?</h3>
     <p>It works in Chrome today. The Firefox version is waiting for Mozilla's review; in Firefox, a panel that scrolls inside the page is cut off where it ends on screen. Safari isn't supported.</p>
+    <h3>Can it copy a whole site?</h3>
+    <p>Yes, from version 0.3, which is waiting for the Chrome and Firefox stores' review. Right-click Lofting's button and choose Copy the whole site, or say yes when it offers after you copy a second page from one site. It shows the site's pages, one of each kind, with a preview and how long they'll take. The ones you pick paste as one frame each, side by side.</p>
     <h3>How is it different from html.to.design or Figma's own extension?</h3>
     <p>Lofting works in Firefox too, is free with no limit, and can use your library's components. html.to.design can import a page from a link at several screen widths, which Lofting can't. The <a href="#compare">comparison</a> above has the rest.</p>
   </section>

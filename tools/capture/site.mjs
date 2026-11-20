@@ -44,7 +44,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   let urls = await fromSitemaps(start);
   const source = urls.length ? 'its sitemap' : 'its links';
   if (!urls.length) urls = await fromLinks(start, limit * 2);
-  const pages = pick([start, ...urls], start, limit);
+  const pages = pick([new URL('/', start).href, start, ...urls], start, limit); // home, linked or not
   console.log(`${pages.length} pages from ${source} (${urls.length} addresses found):\n${pages.map((p) => `  ${p.label}`).join('\n')}`);
 
   const name = host(start);

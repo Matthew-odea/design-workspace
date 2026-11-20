@@ -3,7 +3,7 @@
 // about()), fetched without opening or drawing the page, so the grid costs seconds, not a capture a page.
 const q = new URLSearchParams(location.search);
 const [tab, url, first] = [Number(q.get('tab')), q.get('url'), Number(q.get('picked'))];
-const SECONDS = 6; // a page, roughly: lofting.dev's took 5. shortcut: a guess from one site; time real captures to refine it
+const SECONDS = 8; // a page, roughly: a 10-page company site took 54 and 75 seconds, lofting.dev's 3 took 15 (20 Nov 2026)
 const $ = (id) => document.getElementById(id);
 const host = __pages.host(url);
 document.title = `Copy pages from ${host} · Lofting`;
@@ -54,22 +54,32 @@ function drawn(html, at) {
   return frame;
 }
 
-// Each page's HTML, a few at a time, for its title and preview.
-async function previews(pages, items) {
-  let next = 0;
-  const one = async () => {
-    for (let i; (i = next++) < pages.length; ) {
-      const at = new URL(pages[i].path, url).href;
-      const html = await fetch(at, { credentials: 'include' }).then((r) => (r.ok ? r.text() : ''), () => '');
-      const { title, description, image } = __pages.about(html, at);
-      if (title) items[i].querySelector('.title').textContent = title;
-      if (description) items[i].querySelector('label').title = description;
-      const shot = items[i].querySelector('.shot');
-      const preview = drawn(html, at) ?? (image && Object.assign(document.createElement('img'), { src: image, alt: '', referrerPolicy: 'no-referrer', onerror: (e) => e.target.remove() }));
-      if (preview) shot.prepend(preview);
+// Each page's HTML, for its title and preview, six at a time, as its card comes into view: a site with hundreds of kinds
+// of page downloads only those the reader scrolls to.
+function previews(pages, items) {
+  const queue = [];
+  let running = 0;
+  const pump = () => {
+    while (running < 6 && queue.length) {
+      const i = queue.shift();
+      running++;
+      preview(pages[i], items[i]).finally(() => (running--, pump()));
     }
   };
-  await Promise.all(Array.from({ length: 6 }, one));
+  const seen = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) (seen.unobserve(e.target), queue.push(items.indexOf(e.target)));
+    pump();
+  }, { rootMargin: '400px' });
+  items.forEach((item) => seen.observe(item));
+}
+async function preview(page, item) {
+  const at = new URL(page.path, url).href;
+  const html = await fetch(at, { credentials: 'include' }).then((r) => (r.ok ? r.text() : ''), () => '');
+  const { title, description, image } = __pages.about(html, at);
+  if (title) item.querySelector('.title').textContent = title;
+  if (description) item.querySelector('label').title = description;
+  const shot = drawn(html, at) ?? (image && Object.assign(document.createElement('img'), { src: image, alt: '', referrerPolicy: 'no-referrer', onerror: (e) => e.target.remove() }));
+  if (shot) item.querySelector('.shot').prepend(shot);
 }
 
 async function start() {

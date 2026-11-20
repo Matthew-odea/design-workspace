@@ -40,6 +40,8 @@ figure img { width: 100%; height: auto; display: block; }
 
 .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 32px; }
 .three p { margin: 0; font-size: 17px; }
+.three.four { grid-template-columns: repeat(2, 1fr); }
+.tag.new { display: inline-block; vertical-align: middle; margin-left: 10px; font-family: inherit; letter-spacing: 0; }
 .narrow { max-width: 640px; }
 table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 17px; }
 th, td { text-align: left; padding: 12px 16px 12px 0; border-bottom: 1px solid var(--faint); vertical-align: top; }

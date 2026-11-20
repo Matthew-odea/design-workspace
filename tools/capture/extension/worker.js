@@ -371,10 +371,12 @@ async function find(tabId, url) {
   let urls = await __pages.fromSitemaps(new URL(url).origin);
   const from = urls.length > 1 ? 'sitemap' : 'links';
   if (from === 'links') {
-    const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func: () => [...document.links].map((a) => a.href) });
+    // The menu's links first: the site's main pages, so they come first among pages as deep.
+    const func = () => [...document.querySelectorAll('nav a[href], header a[href], [role=navigation] a[href]'), ...document.links].map((a) => a.href);
+    const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func });
     urls = [...urls, ...(frame?.result ?? [])];
   }
-  return { from, found: urls.length, pages: __pages.pick([url, ...urls], url, 500) };
+  return { from, found: urls.length, pages: __pages.pick([new URL('/', url).href, url, ...urls], url, 500) }; // home, linked or not
 }
 
 // Sends the tab to url and waits for the page to load, and a moment more for its scripts to draw it.

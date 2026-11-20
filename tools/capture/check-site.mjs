@@ -30,13 +30,20 @@ assert.deepEqual(got, [
   { path: '/blog/2026/11/launch', label: '/blog/2026/11/launch (and 1 like it)', section: '/blog' },
 ]);
 assert.equal(pick(['https://shop.test/a', 'https://shop.test/b', 'https://shop.test/c'], start, 2).length, 2);
+// A wiki: its articles are one kind, titles with a slash too; its tool pages and a script's edit links aren't pages.
+const wiki = 'https://wiki.test/wiki/Sun';
+assert.deepEqual(
+  pick([wiki, 'https://wiki.test/wiki/Moon', 'https://wiki.test/wiki/Herbig_Ae/Be_star', 'https://wiki.test/wiki/Special:Search', 'https://wiki.test/wiki/Talk%3ASun', 'https://wiki.test/w/index.php?title=Sun&action=edit', 'https://wiki.test/'], wiki, 10).map((p) => p.label),
+  ['/', '/wiki/Sun (and 2 like it)'],
+);
 console.log('pages.mjs picks pages as expected');
 
 // merge(): two pages' snapshots as one, side by side, each named, ids unique, a library tag kept, text intact.
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64');
 const snap = (text, source, width) => {
   const leaf = { nodeType: 3, id: 'h2d-node-2', text, rect: { x: 10, y: 10, width: 50, height: 20 } };
-  const body = { nodeType: 1, id: 'h2d-node-1', tag: 'BODY', attributes: {}, styles: {}, rect: { x: 0, y: 0, width, height: 100 }, childNodes: [leaf] };
+  const chat = { nodeType: 1, id: 'h2d-node-3', tag: 'DIV', attributes: {}, styles: { position: 'fixed' }, rect: { x: 900, y: 80, width: 40, height: 20 }, childNodes: [] };
+  const body = { nodeType: 1, id: 'h2d-node-1', tag: 'BODY', attributes: {}, styles: {}, rect: { x: 0, y: 0, width, height: 100 }, childNodes: [leaf, chat] };
   const root = { nodeType: 1, id: 'h2d-node-0', tag: 'HTML', attributes: {}, styles: {}, rect: { x: 0, y: 0, width, height: 100 }, childNodes: [body] };
   const doc = { documentTitle: text, root, documentRect: root.rect, viewportRect: root.rect, devicePixelRatio: 2, version: 2, assets: { [text]: {} }, fonts: { inter: { familyName: 'Inter', faces: [], usages: [text] } } };
   return `<span data-metadata="<!--(figmeta)${b64({ dataType: 'h2d', source })}(/figmeta)-->"></span><span data-h2d="<!--(figh2d)${b64(doc)}(/figh2d)-->"></span>`;
@@ -49,7 +56,8 @@ const ids = [];
 assert.equal(new Set(ids).size, ids.length, 'ids are unique');
 assert.equal(read('figmeta').source, 'make-local');
 assert.deepEqual(doc.root.rect, { x: 0, y: 0, width: 2640, height: 100 });
-assert.deepEqual(doc.root.childNodes.map((p) => [p.tag, p.rect.x, p.childNodes[0].owningReactComponent]), [['DIV', 0, '/'], ['DIV', 1640, '/two']]);
+assert.deepEqual(doc.root.childNodes.map((p) => [p.tag, p.rect.x, p.owningReactComponent, p.styles.zIndex, p.styles.overflow, p.styles.backgroundColor]), [['DIV', 0, '/', '0', 'hidden', 'rgb(255, 255, 255)'], ['DIV', 1640, '/two', '0', 'hidden', 'rgb(255, 255, 255)']]);
+assert.equal(doc.root.childNodes[1].childNodes[0].childNodes[1].styles.position, 'absolute'); // fixed to its own page
 assert.equal(doc.root.childNodes[1].childNodes[0].childNodes[0].rect.x, 1650);
 assert.equal(doc.root.childNodes[0].childNodes[0].childNodes[0].text, 'Café ✓');
 assert.deepEqual(Object.keys(doc.assets), ['Café ✓', 'Two']);

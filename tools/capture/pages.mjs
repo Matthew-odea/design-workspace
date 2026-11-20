@@ -6,9 +6,11 @@ export const host = (u) => new URL(u).hostname.replace(/^www\./, '');
 
 // The pages worth capturing from a list of addresses: on start's site, deduplicated, one per kind, home first, at most
 // limit. Returns each with its path, a label, its section, and how many pages of its kind it stands for. Pages that share
-// a template count once: a section with three or more pages at the same depth (a shop's products), or under a number (a
-// blog's /2026/11/ posts), keeps its first.
+// a template count once: everything in a section of three or more pages (a shop's products, a wiki's articles, at any
+// depth below it), or under a number (a blog's /2026/11/ posts), keeps its first. A wiki's tool pages (Special:Search)
+// and a script's addresses with a query (/w/index.php?action=edit) aren't pages to copy.
 // shortcut: guesses templates from addresses alone; compare the pages' layouts if it keeps near-identical pages.
+const SCRIPT = /\.(php|aspx?|cgi|jsp)$/i;
 export function pick(urls, start, limit) {
   const site = new URL(start);
   const paths = [];
@@ -20,17 +22,23 @@ export function pick(urls, start, limit) {
       continue;
     }
     if (!/^https?:$/.test(u.protocol) || host(u) !== host(site) || NOT_PAGES.test(u.pathname)) continue;
+    if (decodeURIComponent(u.pathname).split('/').some((s) => s.includes(':')) || (u.search && SCRIPT.test(u.pathname))) continue;
     const path = u.pathname.replace(/\/+$/, '') || '/';
     if (!paths.includes(path)) paths.push(path);
   }
-  // A page's kind: its address with numbers made wild, and, in a section of 3 or more pages, its last part too.
+  // A page's kind: its address with numbers made wild, cut after the first section holding 3 or more pages, or after the
+  // first part followed by a number.
   const parts = (p) => p.split('/').filter(Boolean).map((s) => (/\d/.test(s) ? '*' : s));
-  const parent = (p) => parts(p).slice(0, -1).join('/');
-  const siblings = {};
-  for (const p of paths) if (parts(p).length > 1) siblings[parent(p)] = (siblings[parent(p)] ?? 0) + 1;
+  const under = {}; // pages below each section, at any depth
+  for (const p of paths) parts(p).slice(0, -1).forEach((_, d, ps) => (under[ps.slice(0, d + 1).join('/')] = (under[ps.slice(0, d + 1).join('/')] ?? 0) + 1));
+  const kindOf = (p) => {
+    const ps = parts(p);
+    for (let d = 1; d < ps.length; d++) if (under[ps.slice(0, d).join('/')] >= 3 || ps[d] === '*') return `${ps.slice(0, d).join('/')}/*`;
+    return ps.join('/');
+  };
   const kinds = new Map();
   for (const p of paths) {
-    const kind = siblings[parent(p)] >= 3 || parent(p).includes('*') ? `${parent(p)}/*` : parts(p).join('/');
+    const kind = kindOf(p);
     kinds.has(kind) ? kinds.get(kind).like++ : kinds.set(kind, { path: p, like: 1 });
   }
   const depth = (p) => parts(p).length;
@@ -111,13 +119,18 @@ export function merge(htmls, names, title) {
     (function walk(node) {
       node.id = `h2d-node-${next++}`; // unique across the pages
       if (node.rect) node.rect = { ...node.rect, x: node.rect.x + x };
+      // Fixed to the window (a floating chat button) means fixed to its own page here, not to the whole paste.
+      if (node.styles?.position === 'fixed') node.styles.position = 'absolute';
       node.childNodes?.forEach(walk);
     })(doc.root);
-    // Figma drops the page's own root and keeps its body as the page's frame, so the body carries the name.
-    const body = doc.root.childNodes.find((n) => n.tag === 'BODY') ?? doc.root;
-    body.owningReactComponent = names[i];
-    Object.assign(doc.root, { tag: 'DIV' });
-    Object.assign(doc.root.styles, { position: 'absolute', left: `${x}px`, top: '0px' });
+    // Each page's root becomes its frame. Figma drops a box with no look of its own, so it clips and has the page's
+    // background; and it's a stacking context, or what the page draws behind it (a negative z-index) lands behind the
+    // whole paste instead (both seen on a company site, 20 Nov 2026).
+    const body = doc.root.childNodes.find((n) => n.tag === 'BODY');
+    const clear = (c) => !c || /^(transparent|rgba\(0, 0, 0, 0\))$/.test(c);
+    const background = [doc.root.styles.backgroundColor, body?.styles?.backgroundColor].find((c) => !clear(c)) ?? 'rgb(255, 255, 255)';
+    Object.assign(doc.root, { tag: 'DIV', owningReactComponent: names[i] });
+    Object.assign(doc.root.styles, { position: 'absolute', left: `${x}px`, top: '0px', zIndex: '0', overflow: 'hidden', backgroundColor: background });
     pages.push(doc.root);
     Object.assign(assets, doc.assets);
     for (const [k, f] of Object.entries(doc.fonts)) fonts[k] ? fonts[k].usages.push(...f.usages) : (fonts[k] = f);
