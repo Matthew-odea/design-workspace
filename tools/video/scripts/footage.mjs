@@ -4,6 +4,7 @@
 //   public/footage/mui-copied.jpg      the page with the extension's "Copied" notice on it
 //   public/footage/tw-page.jpg         tailwindcss.com, before the whole-site offer
 //   public/footage/popup.png           the toolbar pop-up offering the whole site (status.html)
+//   public/footage/popup-offer.png     its offer and button alone, which is what the film shows
 //   public/footage/chooser.jpg         the chooser window (choose.html) with Tailwind's pages
 // and the two copies to paste into Figma (big, kept out of git):
 //   ../../out/video/paste/mui.html, ../../out/video/paste/tailwind.html
@@ -90,6 +91,16 @@ try {
     await popup.setViewportSize({ width: 352, height: 300 });
     await popup.goto(`${worker.url().replace(/worker\.js$/, '')}status.html?${new URLSearchParams({ tab: id, title: 'Copied', text: `${text}\n\n${offer}`, site: url })}`);
     await popup.locator('body').screenshot({ path: `${FOOT}/popup.png` });
+    // The film shows only the offer and its button: the line above it, about reloading the tab, would need explaining.
+    const top = await popup.evaluate(() => {
+      const node = document.getElementById('text').firstChild;
+      const range = document.createRange();
+      range.setStart(node, node.textContent.indexOf("You've copied"));
+      range.setEnd(node, node.textContent.length);
+      return range.getBoundingClientRect().top;
+    });
+    const { height } = await popup.evaluate(() => document.body.getBoundingClientRect());
+    await popup.screenshot({ path: `${FOOT}/popup-offer.png`, clip: { x: 0, y: top - 12, width: 352, height: height - top + 12 } });
     const chooser = context.waitForEvent('page', { predicate: (pg) => pg.url().includes('/choose.html'), timeout: 30000 });
     await popup.click('#site');
     const pick = await chooser;

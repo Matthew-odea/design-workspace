@@ -1,9 +1,10 @@
-// Everything to ship, into ../../out/video/: the sound, both cuts as H.264 MP4s, a poster for each and a contact sheet.
+// Everything to ship, into ../../out/video/: the sound, both cuts as H.264 MP4s, a poster for each, a contact sheet and a
+// picture of the sound.
 //   node scripts/deliver.mjs [render|stills|all]
 // One render at a time, two frames at once: this Mac has 8 GB (see the repo's CLAUDE.md). bt709 makes plain yuv420p
 // (TV range); without it the JPEG frames come out as full-range yuvj420p, which some upload pipelines mishandle.
 import { execFileSync } from 'node:child_process';
-import { statSync } from 'node:fs';
+import { rmSync, statSync } from 'node:fs';
 
 const OUT = new URL('../../../out/video/', import.meta.url).pathname;
 const mode = process.argv[2] ?? 'all';
@@ -13,12 +14,18 @@ const run = (cmd, args) => {
   execFileSync(cmd, args, { stdio: 'inherit' });
 };
 // The frames the poster and the contact sheet show, from the beat sheet.
-const { POSTER, sheet } = JSON.parse(execFileSync('npx', ['tsx', '-e', "import {POSTER, T, B} from './src/timeline'; console.log(JSON.stringify({POSTER, sheet: [B.copy + 30, T.click + 2, T.copied + 40, T.keys, T.land + 30, T.rings[0] + 8, T.rings[2] + 12, T.type - 10, T.typed + 2, T.popup + 70, T.cards + 30, T.copyClick - 2, T.near - 10, T.near + 50, T.endIn + 30, T.stillness + 30]}))"], { encoding: 'utf8' }));
+const { POSTER, sheet } = JSON.parse(execFileSync('npx', ['tsx', '-e', "import {POSTER, T, B, INTRO, TOTAL} from './src/timeline'; console.log(JSON.stringify({POSTER, sheet: [B.intro + 20, INTRO.points[4] + 20, T.click - 10, T.doneRing + 10, T.land + 20, T.rings[3] + 10, T.typed + 5, T.popup + 5, T.cards + 27, T.copyClick + 5, T.listRing + 15, T.near + 35, T.out[0] + 5, T.mcp + 17, T.endIn + 20, TOTAL - 5]}))"], { encoding: 'utf8' }));
 
 if (mode === 'all' || mode === 'render') {
   run('npx', ['tsx', 'scripts/audio.ts']);
   for (const cut of CUTS) {
-    run('npx', ['remotion', 'render', 'src/index.ts', `Demo-${cut}`, `${OUT}lofting-demo-${cut}.mp4`, '--codec=h264', '--crf=20', '--pixel-format=yuv420p', '--color-space=bt709', '--audio-codec=aac', '--concurrency=2', '--log=error']);
+    const silent = `${OUT}lofting-demo-${cut}-silent.mp4`;
+    run('npx', ['remotion', 'render', 'src/index.ts', `Demo-${cut}`, silent, '--codec=h264', '--crf=20', '--pixel-format=yuv420p', '--color-space=bt709', '--muted', '--concurrency=2', '--log=error']);
+    // The sound goes in afterwards, through ffmpeg's own AAC encoder, which marks its 1024-sample start-up delay in the
+    // MP4's edit list. Remotion's AAC track (4.0.525) carried 44 ms of delay unmarked, so the beat landed late on every
+    // cut (measured with scripts/sound-check.ts, 28 Nov 2026).
+    run('npx', ['remotion', 'ffmpeg', '-v', 'error', '-y', '-i', silent, '-i', 'public/audio/lofting.wav', '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', `${OUT}lofting-demo-${cut}.mp4`]);
+    rmSync(silent);
   }
 }
 if (mode === 'all' || mode === 'stills') {
@@ -26,6 +33,10 @@ if (mode === 'all' || mode === 'stills') {
   run('node', ['scripts/stills.mjs', 'Demo-16x9', sheet.join(','), `${OUT}lofting-demo-contact-sheet.png`]);
 }
 if (mode === 'all' || mode === 'render') {
+  // The checks on what was rendered: no still stretch longer than 0.7 s before the end card, and the sound's level and beat.
+  run('node', ['scripts/framediff.mjs', `${OUT}lofting-demo-16x9.mp4`, '--static']);
+  run('npx', ['tsx', 'scripts/sound-check.ts', `${OUT}lofting-demo-16x9.mp4`, `${OUT}lofting-demo-sound.png`]);
+  run('npx', ['tsx', 'scripts/sound-check.ts', `${OUT}lofting-demo-1x1.mp4`, '/dev/null']);
   for (const cut of CUTS) {
     const file = `${OUT}lofting-demo-${cut}.mp4`;
     const mb = statSync(file).size / 1048576;

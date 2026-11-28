@@ -1,164 +1,189 @@
 /**
- * The film's sound, made from code alone: a soft pad, a pluck as each caption lands, and small UI sounds on the film's
- * own moments (clicks, the paste landing, typing, the rings, the cards). No samples, so nothing to license. The film
- * makes sense with it muted. Writes public/audio/lofting.wav (kept out of git; deliver.mjs makes it first).
+ * The film's sound, made from code alone (no samples, nothing to license): a drum machine and a bassline at 120 bpm,
+ * on the film's own grid (src/timeline.ts), so every cut and every selling point lands on a beat. A tight kick, a clap
+ * on the backbeat, closed hats in sixteenths, a bassline over four chords, a snare fill into the whole-site section and
+ * one last hit on the end card, left to ring out. No pads, plucks, bells or arpeggios. The film makes sense muted.
+ * Mastered to -14 LUFS integrated with peaks under -1 dBFS. Writes public/audio/lofting.wav (kept out of git).
  *   npx tsx scripts/audio.ts
  */
 import {mkdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {B, CAPTIONS, CLICKS, FPS, T, TOTAL} from '../src/timeline';
+import {B, BEAT, CLICKS, FPS, INTRO, TOTAL} from '../src/timeline';
+import {loudness, peakDb, SR, wav} from './sound';
 
-const SR = 48000;
-const LEN = Math.ceil((TOTAL / FPS + 0.1) * SR);
+const LEN = Math.ceil((TOTAL / FPS) * SR);
 const L = new Float32Array(LEN);
 const R = new Float32Array(LEN);
-const sec = (frame: number) => frame / FPS;
+const beatSec = BEAT / FPS; // 0.5 s
+const at = (beat: number) => beat * beatSec;
+const beatOf = (frame: number) => frame / BEAT;
 const mtof = (m: number) => 440 * 2 ** ((m - 69) / 12);
-let seed = 11;
+let seed = 7;
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0), seed / 2 ** 32);
 const add = (i: number, l: number, r = l) => {
   if (i >= 0 && i < LEN) (L[i] += l), (R[i] += r);
 };
 
-// Pad: four chords, detuned additive voices through a low-pass that opens after the first beat and closes at the end.
-const CHORDS = [
-  [57, 60, 64, 67], // Am7
-  [53, 57, 60, 64], // Fmaj7
-  [48, 55, 59, 64], // Cmaj7
-  [55, 59, 62, 66], // G6-ish, back to Am
-];
-const BAR = 2.4;
-const tEnd = TOTAL / FPS;
-const tOpen = sec(B.paste);
-const tEndCard = sec(T.endIn);
-{
-  const padL = new Float32Array(LEN);
-  const padR = new Float32Array(LEN);
-  for (let b = 0; b * BAR < tEnd; b++) {
-    const chord = b * BAR >= tEndCard - 0.01 ? CHORDS[2] : CHORDS[b % 4];
-    const [t0, t1] = [b * BAR, b * BAR + BAR + 0.8];
-    for (const note of chord) {
-      for (const [det, pan] of [[-0.003, 0.3], [0.0035, 0.7]]) {
-        const f0 = mtof(note) * (1 + det);
-        const ph = rnd() * Math.PI * 2;
-        for (let i = Math.floor(t0 * SR); i < Math.min(LEN, t1 * SR); i++) {
-          const t = i / SR - t0;
-          const env = Math.min(1, t / 0.5) * Math.min(1, Math.max(0, (t1 - t0 - t) / 0.8));
-          let v = 0;
-          for (let h = 1; h <= 4; h++) v += Math.sin(2 * Math.PI * f0 * h * (i / SR) + ph * h) / (h * 1.6);
-          v *= env * 0.016;
-          padL[i] += v * (1 - pan);
-          padR[i] += v * pan;
-        }
-      }
-    }
-  }
-  let [yl, yr] = [0, 0];
-  for (let i = 0; i < LEN; i++) {
-    const t = i / SR;
-    const cutoff = t < tOpen ? 600 + 900 * (t / tOpen) : t < tEndCard ? 1500 : 1500 - 700 * Math.min(1, (t - tEndCard) / 2.5);
-    const a = 1 - Math.exp((-2 * Math.PI * cutoff) / SR);
-    yl += a * (padL[i] - yl);
-    yr += a * (padR[i] - yr);
-    const fade = Math.min(1, t / 0.6) * (t > tEnd - 1.5 ? Math.max(0, (tEnd - t) / 1.5) : 1);
-    add(i, yl * fade, yr * fade);
-  }
-}
+// A two-pole band-pass (RBJ biquad), for the clap and snare noise.
+const bandpass = (f0: number, q: number) => {
+  const w = (2 * Math.PI * f0) / SR;
+  const alpha = Math.sin(w) / (2 * q);
+  const [b0, b2, a0, a1, a2] = [alpha, -alpha, 1 + alpha, -2 * Math.cos(w), 1 - alpha];
+  let [x1, x2, y1, y2] = [0, 0, 0, 0];
+  return (x: number) => {
+    const y = (b0 * x + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+    [x2, x1, y2, y1] = [x1, x, y1, y];
+    return y;
+  };
+};
 
-// A pluck with a short echo.
-const pluck = (t0: number, note: number, amp: number, pan = 0.5) => {
-  const f = mtof(note);
-  for (const [delay, g, p] of [[0, 1, pan], [0.3, 0.3, 1 - pan]]) {
-    for (let i = 0; i < 0.5 * SR; i++) {
-      const t = i / SR;
-      const v = (Math.sin(2 * Math.PI * f * t) + 0.25 * Math.sin(4 * Math.PI * f * t) * Math.exp(-t * 18)) * Math.exp(-t * 7) * amp * g;
-      add(Math.floor((t0 + delay) * SR) + i, v * (1 - p), v * p);
-    }
+const kicks: number[] = [];
+/** Kick: a sine falling from 150 Hz to 48 Hz, with a 3 ms click on top. */
+const kick = (t0: number, amp = 1) => {
+  kicks.push(t0);
+  let ph = 0;
+  for (let i = 0; i < 0.4 * SR; i++) {
+    const t = i / SR;
+    ph += (2 * Math.PI * (48 + 102 * Math.exp(-t * 32))) / SR;
+    const body = Math.sin(ph) * Math.exp(-t * 7.5);
+    const click = i < 0.003 * SR ? (rnd() * 2 - 1) * (1 - t / 0.003) * 0.5 : 0;
+    add(Math.floor(t0 * SR) + i, (body + click) * 0.9 * amp);
   }
 };
-// A click: a high tick with a little body.
-const click = (t0: number, amp: number) => {
-  let prev = 0;
-  for (let i = 0; i < 0.05 * SR; i++) {
+/** Clap: three quick bursts of band-passed noise, then a short tail. */
+const clap = (t0: number, amp = 1) => {
+  const bp = bandpass(1300, 1.4);
+  for (let i = 0; i < 0.22 * SR; i++) {
     const t = i / SR;
-    const n = rnd() * 2 - 1;
-    const v = ((n - prev) * 0.6 * Math.exp(-t * 120) + Math.sin(2 * Math.PI * 1800 * t) * Math.exp(-t * 90) * 0.5) * amp;
-    prev = n;
+    const burst = [0, 0.011, 0.022].reduce((e, d) => e + (t >= d ? Math.exp(-(t - d) * 140) : 0), 0);
+    const env = t < 0.03 ? burst : Math.exp(-(t - 0.03) * 22);
+    const v = bp(rnd() * 2 - 1) * env * 1.6 * amp;
+    add(Math.floor(t0 * SR) + i, v * 0.9, v * 1.1);
+  }
+};
+/** Snare, for the fill: a 190 Hz knock and band-passed noise. */
+const snare = (t0: number, amp = 1) => {
+  const bp = bandpass(2400, 0.8);
+  for (let i = 0; i < 0.16 * SR; i++) {
+    const t = i / SR;
+    const v = (Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t * 40) * 0.5 + bp(rnd() * 2 - 1) * Math.exp(-t * 28) * 1.2) * amp;
     add(Math.floor(t0 * SR) + i, v);
   }
 };
-// A soft thump, for the paste landing.
-const thump = (t0: number, amp: number) => {
-  let ph = 0;
-  for (let i = 0; i < 0.35 * SR; i++) {
+/** Hats: noise through a first difference (bright), short for closed, longer for open. */
+const hat = (t0: number, amp: number, open = false, pan = 0.6) => {
+  let prev = 0;
+  const decay = open ? 13 : 70;
+  for (let i = 0; i < (open ? 0.25 : 0.06) * SR; i++) {
     const t = i / SR;
-    ph += (2 * Math.PI * (55 + 70 * Math.exp(-t * 25))) / SR;
-    add(Math.floor(t0 * SR) + i, Math.sin(ph) * Math.exp(-t * 10) * amp);
+    const n = rnd() * 2 - 1;
+    const v = (n - prev) * 0.5 * Math.exp(-t * decay) * amp;
+    prev = n;
+    add(Math.floor(t0 * SR) + i, v * (1 - pan) * 2, v * pan * 2);
   }
 };
-// A short blip, for rings and cards.
-const blip = (t0: number, note: number, amp: number, pan = 0.5) => {
-  const f = mtof(note);
-  for (let i = 0; i < 0.12 * SR; i++) {
+/** The pointer's click: a dry tick, quiet. */
+const tick = (t0: number) => {
+  for (let i = 0; i < 0.012 * SR; i++) add(Math.floor(t0 * SR) + i, (rnd() * 2 - 1) * Math.exp(-(i / SR) * 400) * 0.35);
+};
+
+// Bass: a saw and a sine an octave down, through two one-pole low-passes, ducked under the kick.
+const bass = new Float32Array(LEN);
+const note = (t0: number, dur: number, m: number, amp = 1, decay = 0) => {
+  const f = mtof(m);
+  let [y1, y2, ph] = [0, 0, 0];
+  for (let i = 0; i < (dur + 0.08) * SR; i++) {
     const t = i / SR;
-    const v = Math.sin(2 * Math.PI * f * t) * Math.min(1, t / 0.004) * Math.exp(-t * 35) * amp;
-    add(Math.floor(t0 * SR) + i, v * (1 - pan), v * pan);
+    ph = (ph + f / SR) % 1;
+    const saw = 2 * ph - 1;
+    const sub = Math.sin(2 * Math.PI * ph);
+    const env = Math.min(1, t / 0.004) * (t < dur ? 0.75 + 0.25 * Math.exp(-t * 12) : Math.exp(-(t - dur) * 60)) * Math.exp(-t * decay);
+    const cut = 1 - Math.exp((-2 * Math.PI * (260 + 900 * Math.exp(-t * 14))) / SR);
+    y1 += cut * (saw * 0.6 + sub - y1);
+    y2 += cut * (y1 - y2);
+    const j = Math.floor(t0 * SR) + i;
+    if (j < LEN) bass[j] += y2 * env * 0.55 * amp;
   }
 };
-// A bell chord for the end card.
-const bell = (t0: number, notes: number[], amp: number) => {
-  notes.forEach((m, j) => {
-    const f = mtof(m);
-    for (let i = 0; i < 3 * SR; i++) {
-      const t = i / SR;
-      const v = (Math.sin(2 * Math.PI * f * t) + 0.35 * Math.sin(2 * Math.PI * f * 2.76 * t) * Math.exp(-t * 4)) * Math.exp(-t * 1.5) * amp;
-      const pan = 0.3 + (0.4 * j) / (notes.length - 1);
-      add(Math.floor((t0 + j * 0.035) * SR) + i, v * (1 - pan), v * pan);
+
+// The grid. Beats from 0 at frame 0; the end card's hit is the last.
+const END = beatOf(B.end);
+const FILL = beatOf(B.site) - 2; // two beats of fill into "Or copy the whole site."
+const ROOTS = [33, 29, 36, 31]; // A, F, C, G, a bar each
+// One bar of bass in eighths: root, root, octave, root; root, fifth, octave, ghost.
+const RIFF = [0, 0, 12, 0, 0, 7, 12, 0];
+const RIFF_AMP = [1, 0.6, 0.8, 0.7, 1, 0.7, 0.8, 0.45];
+
+for (let b = 0; b < END; b++) {
+  const t = at(b);
+  const inFill = b >= FILL && b < FILL + 2;
+  const intro = b < beatOf(B.copy);
+  // Kick on every beat (four on the floor), pulled back during the fill's second beat for the snare roll.
+  if (!(inFill && b === FILL + 1)) kick(t, intro ? 0.9 : 1);
+  // Clap on the backbeat, from the first selling point.
+  if (b % 2 === 1 && !inFill) clap(t, intro ? 0.8 : 1);
+  // Hats: eighths in the intro, sixteenths after; open hat on the off-beat once the whole-site section starts.
+  for (let s = 0; s < 4; s++) {
+    if (intro && s % 2 === 1) continue;
+    const accent = s === 2 ? 1 : s === 0 ? 0.55 : 0.4;
+    const open = s === 2 && b >= beatOf(B.site) && !inFill;
+    hat(t + (s * beatSec) / 4, (open ? 0.5 : 0.32) * accent, open, s % 2 ? 0.35 : 0.65);
+  }
+  // Fill: sixteenth snares rising in level, then thirty-seconds on the last half beat.
+  if (inFill) {
+    const steps = b === FILL ? 4 : 8;
+    for (let s = 0; s < steps; s++) snare(t + (s * beatSec) / steps, 0.35 + 0.65 * ((b - FILL) * 4 + s * (4 / steps)) / 8);
+  }
+  // Bass: from the first selling point, on the riff, a bar per chord.
+  if (b >= 1) {
+    const root = ROOTS[Math.floor(b / 4) % 4];
+    for (let e = 0; e < 2; e++) {
+      const step = (b % 4) * 2 + e;
+      if (intro && e === 1) continue; // the intro's bass lands only with the words
+      if (inFill && b === FILL + 1) continue;
+      note(t + (e * beatSec) / 2, beatSec / 2 - 0.04, root + RIFF[step], RIFF_AMP[step]);
     }
-  });
+  }
+}
+// The selling points: each lands with a bass stab an octave up, on its beat.
+for (const f of INTRO.points) note(at(beatOf(f)), 0.18, 45, 0.8);
+// The end card: one hit on the downbeat, kick, clap and a long low A, then nothing.
+kick(at(END), 1.1);
+clap(at(END), 0.9);
+note(at(END), 1.8, 33, 1.2, 2.2); // dies away over about a second and a half
+for (const f of CLICKS) tick(f / FPS);
+
+// Duck the bass under each kick, then mix it in.
+for (const k of kicks) {
+  const i0 = Math.floor(k * SR);
+  for (let i = 0; i < 0.18 * SR && i0 + i < LEN; i++) bass[i0 + i] *= 1 - 0.55 * Math.exp(-(i / SR) * 18);
+}
+for (let i = 0; i < LEN; i++) add(i, bass[i]);
+
+// Master: gentle saturation, then gain to -14 LUFS and a look-ahead limiter at -1.5 dBFS, twice to settle.
+for (let i = 0; i < LEN; i++) (L[i] = Math.tanh(L[i] * 0.9)), (R[i] = Math.tanh(R[i] * 0.9));
+const ceiling = 10 ** (-1.5 / 20);
+const limit = () => {
+  const look = Math.floor(0.004 * SR);
+  const need = new Float32Array(LEN);
+  for (let i = 0; i < LEN; i++) need[i] = Math.min(1, ceiling / Math.max(1e-9, Math.abs(L[i]), Math.abs(R[i])));
+  let g = 1;
+  for (let i = 0; i < LEN; i++) {
+    let m = 1;
+    for (let j = i; j < Math.min(LEN, i + look); j++) m = Math.min(m, need[j]);
+    g = m < g ? m : g + (m - g) * (1 - Math.exp(-1 / (0.06 * SR))); // instant attack (with look-ahead), 60 ms release
+    L[i] *= g;
+    R[i] *= g;
+  }
 };
-
-const NOTES = [69, 72, 76, 74, 72, 76, 79, 81];
-CAPTIONS.forEach((c, i) => pluck(sec(c.in), NOTES[i % NOTES.length], 0.06, 0.35 + 0.3 * (i % 2)));
-for (const f of CLICKS) click(sec(f), 0.5);
-click(sec(T.keys), 0.45);
-thump(sec(T.land), 0.35);
-blip(sec(T.land + 2), 76, 0.08);
-for (let f = T.type; f < T.typed; f += 2) click(sec(f) + rnd() * 0.01, 0.16 + rnd() * 0.06);
-T.rings.forEach((f, i) => blip(sec(f), [72, 76, 79][i], 0.07, 0.3 + i * 0.2));
-for (let i = 0; i < 8; i++) blip(sec(T.cards + i * 3), 84 + (i % 4) * 2, 0.03, 0.3 + (i % 4) * 0.13);
-blip(sec(T.copied), 79, 0.07);
-blip(sec(T.near), 74, 0.06);
-bell(sec(T.endIn + 6), [57, 64, 69, 72, 76], 0.045);
-
-// Master: soft clip, then normalise to -1 dBFS.
-let peak = 0;
-for (let i = 0; i < LEN; i++) {
-  L[i] = Math.tanh(L[i] * 1.2);
-  R[i] = Math.tanh(R[i] * 1.2);
-  peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+for (let pass = 0; pass < 3; pass++) {
+  const gain = 10 ** ((-14 - loudness(L, R)) / 20);
+  for (let i = 0; i < LEN; i++) (L[i] *= gain), (R[i] *= gain);
+  limit();
 }
-const g = 0.89 / peak;
-const pcm = Buffer.alloc(LEN * 4);
-for (let i = 0; i < LEN; i++) {
-  pcm.writeInt16LE(Math.round(L[i] * g * 32767), i * 4);
-  pcm.writeInt16LE(Math.round(R[i] * g * 32767), i * 4 + 2);
-}
-const header = Buffer.alloc(44);
-header.write('RIFF', 0);
-header.writeUInt32LE(36 + pcm.length, 4);
-header.write('WAVEfmt ', 8);
-header.writeUInt32LE(16, 16);
-header.writeUInt16LE(1, 20);
-header.writeUInt16LE(2, 22);
-header.writeUInt32LE(SR, 24);
-header.writeUInt32LE(SR * 4, 28);
-header.writeUInt16LE(4, 32);
-header.writeUInt16LE(16, 34);
-header.write('data', 36);
-header.writeUInt32LE(pcm.length, 40);
+
 const out = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/audio/lofting.wav');
 mkdirSync(path.dirname(out), {recursive: true});
-writeFileSync(out, Buffer.concat([header, pcm]));
-console.log(`wrote ${out} (${(LEN / SR).toFixed(2)} s, gain ${g.toFixed(2)})`);
+writeFileSync(out, wav(L, R));
+console.log(`wrote ${out} (${(LEN / SR).toFixed(2)} s, ${loudness(L, R).toFixed(1)} LUFS, peak ${peakDb(L, R).toFixed(1)} dBFS)`);

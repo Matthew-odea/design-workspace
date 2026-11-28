@@ -1,77 +1,121 @@
-import {DUR} from './tokens';
+import {C, DUR} from './tokens';
 
 /**
- * The beat sheet, in 30fps frames. Each beat has one caption and one piece of real footage (src/footage.ts). Captions
- * enter 3 frames into their beat and clear 7 frames before its end, so two never overlap (after gtm-tooling's films).
+ * The beat sheet, in 30fps frames, on the music's grid: 120 bpm, so a beat is 15 frames and a bar 60. Every cut, every
+ * selling point and every click lands on a beat (the tests check it), and scripts/audio.ts plays to the same grid.
  */
 export const FPS = 30;
+export const BPM = 120;
+export const BEAT = (FPS * 60) / BPM; // 15 frames
+export const BAR = BEAT * 4;
 
-export type BeatId = 'copy' | 'paste' | 'layers' | 'edit' | 'site' | 'choose' | 'pasted' | 'end';
+export type BeatId = 'intro' | 'copy' | 'paste' | 'layers' | 'edit' | 'site' | 'choose' | 'pasted' | 'cli' | 'end';
 const SHEET: readonly {id: BeatId; dur: number}[] = [
-  {id: 'copy', dur: 150},
-  {id: 'paste', dur: 105},
-  {id: 'layers', dur: 120},
-  {id: 'edit', dur: 105},
-  {id: 'site', dur: 105},
-  {id: 'choose', dur: 105},
-  {id: 'pasted', dur: 120},
-  {id: 'end', dur: 120},
+  {id: 'intro', dur: 120},
+  {id: 'copy', dur: 90},
+  {id: 'paste', dur: 60},
+  {id: 'layers', dur: 90},
+  {id: 'edit', dur: 90},
+  {id: 'site', dur: 60},
+  {id: 'choose', dur: 90},
+  {id: 'pasted', dur: 90},
+  {id: 'cli', dur: 90},
+  {id: 'end', dur: 75},
 ];
 export const BEATS = SHEET;
 export const B = Object.fromEntries(SHEET.map((b, i) => [b.id, SHEET.slice(0, i).reduce((s, x) => s + x.dur, 0)])) as Record<BeatId, number>;
 export const E = Object.fromEntries(SHEET.map((b) => [b.id, B[b.id] + b.dur])) as Record<BeatId, number>;
 export const TOTAL = SHEET.reduce((s, b) => s + b.dur, 0);
 
-/** Where a caption clears: 7 frames before the boundary, so the next one never overlaps it. */
+/** Where a caption clears: 7 frames before the cut, so the next one never overlaps it. */
 const exitAt = (id: BeatId) => E[id] - DUR.exit - 1;
 
 /**
- * On-screen words. `wide` is one line for 16:9; `square` breaks it for 1:1. `mark` is the one phrase the yellow marker
- * sweeps over, once in the film.
+ * The selling points, first thing in the film: big words, one a beat, then again on the end card. Each is true of
+ * what ships: both stores are free with no account and no limit, and the `lofting` package has the command line and
+ * the MCP server (tools/capture/cli).
+ */
+export const POINTS = ['Free.', 'No limit.', 'Whole sites.', 'Chrome and Firefox.', 'Command line and MCP.'] as const;
+export const INTRO = {
+  head: 0,
+  points: POINTS.map((_, i) => B.intro + BEAT * (i + 1)),
+  out: E.intro - BEAT,
+  line: 'Web pages into Figma, as layers.',
+};
+
+/**
+ * Captions: one a shot, landing on the cut. `wide` is one line for 16:9; `square` breaks it for 1:1. `mark` is the one
+ * phrase the yellow marker sweeps over, once in the film.
  */
 export type Caption = {id: string; wide: string; square: string[]; in: number; out: number; mark?: string};
+const cap = (id: BeatId, wide: string, square: string[], mark?: string): Caption => ({id, wide, square, in: B[id], out: exitAt(id), mark});
 export const CAPTIONS: readonly Caption[] = [
-  {id: 'click', wide: 'Click Lofting on any web page.', square: ['Click Lofting', 'on any web page.'], in: B.copy + 3, out: B.copy + 72},
-  {id: 'copied', wide: 'The whole page is copied.', square: ['The whole page', 'is copied.'], in: B.copy + 80, out: exitAt('copy')},
-  {id: 'paste', wide: 'Paste into Figma.', square: ['Paste into Figma.'], in: B.paste + 3, out: exitAt('paste')},
-  {id: 'layers', wide: 'Real layers, named after their components.', square: ['Real layers, named', 'after their components.'], in: B.layers + 3, out: exitAt('layers')},
-  {id: 'edit', wide: 'Every word is editable text.', square: ['Every word is', 'editable text.'], in: B.edit + 3, out: exitAt('edit')},
-  {id: 'site', wide: 'Or copy the whole site.', square: ['Or copy the whole site.'], in: B.site + 3, out: exitAt('site'), mark: 'whole site'},
-  {id: 'choose', wide: 'Pick the pages you want.', square: ['Pick the pages you want.'], in: B.choose + 3, out: exitAt('choose')},
-  {id: 'pasted', wide: 'Each page lands as its own frame.', square: ['Each page lands', 'as its own frame.'], in: B.pasted + 3, out: exitAt('pasted')},
+  cap('copy', 'Click Lofting: the whole page is copied.', ['Click Lofting: the whole', 'page is copied.']),
+  cap('paste', 'Paste into Figma.', ['Paste into Figma.']),
+  cap('layers', 'Real layers, named after their components.', ['Real layers, named', 'after their components.']),
+  cap('edit', 'Every word is editable text.', ['Every word is', 'editable text.']),
+  cap('site', 'Or copy the whole site.', ['Or copy the whole site.'], 'whole site'),
+  cap('choose', 'Pick the pages you want.', ['Pick the pages you want.']),
+  cap('pasted', 'Each page lands as its own frame.', ['Each page lands', 'as its own frame.']),
+  cap('cli', 'Also a command line and MCP server.', ['Also a command line', 'and MCP server.']),
 ];
 
-/** The end card's words, after the site's own (site/index.html). */
-export const END = {name: 'Lofting', line: 'Free for Chrome and Firefox', url: 'lofting.dev'} as const;
+/** The end card's words, after the site's own (site/index.html), with the selling points again. */
+export const END = {name: 'Lofting', url: 'lofting.dev', npx: 'npx lofting'} as const;
 
 /** Named moments, for the picture and the sound alike. */
 export const T = {
-  // The MUI page: the cursor reaches the toolbar button, clicks, the badge works, then "Copied" lands on the page.
-  click: B.copy + 46,
-  copied: B.copy + 74,
+  // The MUI page: the pointer reaches the toolbar button and clicks; the badge works, then ticks; cut close, ringed.
+  click: B.copy + 30,
+  copied: B.copy + 45,
+  doneRing: B.copy + 60,
   // Figma: Cmd+V pressed, the frame lands.
-  keys: B.paste + 18,
-  land: B.paste + 26,
-  // The layers panel: one row ringed after another.
-  rings: [B.layers + 40, B.layers + 56, B.layers + 72] as const,
-  // The text: typed in over the old word, then the whole screen settles on the edited shot.
-  type: B.edit + 40,
-  typed: B.edit + 62,
-  // Tailwind: the pop-up offers the whole site, the cursor takes it.
-  popup: B.site + 10,
-  siteClick: B.site + 78,
-  // The chooser: cards rise in, the cursor copies the pages.
-  cards: B.choose + 6,
-  copyClick: B.choose + 86,
-  // The pasted site: the layers list, then up close.
-  near: B.pasted + 50,
-  // The end card enters as the last caption clears, so the frame is never empty.
-  endIn: B.end - 2,
-  stillness: TOTAL - 60,
+  keys: B.paste + 15,
+  land: B.paste + 22,
+  // The layers panel: one row ringed a beat after another.
+  rings: [B.layers + 15, B.layers + 30, B.layers + 45, B.layers + 60] as const,
+  // The text: selected on the beat, typed over, settled.
+  select: B.edit + 15,
+  type: B.edit + 27,
+  typed: B.edit + 60,
+  // Tailwind: the pop-up offers the whole site on the beat, the pointer takes it on the next but one.
+  popup: B.site + 15,
+  siteClick: B.site + 45,
+  // The chooser: cards rise in, the pointer copies the pages.
+  cards: B.choose + 3,
+  copyClick: B.choose + 60,
+  // The pasted site: the page list ringed, then the cut to the tops of the pages, each ringed in turn.
+  listRing: B.pasted + 15,
+  near: B.pasted + 45,
+  // The terminal: the command typed, Enter, the real output line by line, then the MCP command typed.
+  enter: B.cli + 30,
+  out: [B.cli + 31, B.cli + 45, B.cli + 52, B.cli + 60] as const,
+  mcp: B.cli + 63,
+  // The end card: everything has arrived by `stillness`, then it holds.
+  endIn: B.end,
+  stillness: B.end + 33,
 } as const;
 
-/** Every click, for the cursor and the sound. */
+/** Every click, for the pointer and the sound. */
 export const CLICKS = [T.click, T.siteClick, T.copyClick] as const;
 
 /** The frame used for the posters: the layers panel ringed, which says the most in one picture. */
-export const POSTER = T.rings[2] + 12;
+export const POSTER = T.rings[3] + 14;
+
+/**
+ * The background behind the window: the site's own colours (site/style.css), one a beat of the story, changing on the
+ * cut (so on the music's beat) and easing over `BG_FADE` frames, never flashing.
+ */
+export const BG: Record<BeatId, string> = {intro: C.yellow, copy: C.blue, paste: C.green, layers: C.pink, edit: C.yellow, site: C.blue, choose: C.green, pasted: C.pink, cli: C.yellow, end: C.blue};
+export const BG_FADE = 12;
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+export const mix = (a: string, b: string, t: number) => '#' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
+export const bgAt = (f: number): string => {
+  const i = BEATS.findIndex((b) => f < E[b.id]);
+  const k = i < 0 ? BEATS.length - 1 : i;
+  const cur = BG[BEATS[k].id];
+  if (k === 0) return cur;
+  const t = Math.min(1, (f - B[BEATS[k].id]) / BG_FADE);
+  const ease = t * t * (3 - 2 * t);
+  return mix(BG[BEATS[k - 1].id], cur, ease);
+};
