@@ -54,8 +54,8 @@ signing up, say how and why you built it, be there to answer, and don't ask anyo
 >
 > New in 0.3, it can copy a whole site. It reads the sitemap (or follows the page's links), groups the pages by kind,
 > and shows one of each as a grid of previews drawn from each page's HTML. The pages you pick are captured one after
-> another in the same tab and paste as one frame per page, side by side, named by address. Tailwind's site took 37
-> seconds for 8 pages. The biggest test so far was 10 heavy pages in one 38 MB paste.
+> another in the same tab and paste as one frame per page, side by side, named by address. It takes 5 to 8
+> seconds a page. The biggest test so far was 10 heavy pages in one 38 MB paste.
 >
 > What it can't do: Safari. In Firefox, a panel that scrolls inside the page is cut off where it ends on screen,
 > because Firefox doesn't let extensions resize the viewport. The page is rewritten while it's captured, so you reload
