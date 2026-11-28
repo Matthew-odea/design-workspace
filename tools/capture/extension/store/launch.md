@@ -1,7 +1,8 @@
 # Launch posts
 
 Drafts for Matt to post himself; none is posted. First written 18 Nov 2026, updated for 0.3.0 on 28 Nov 2026, once
-both stores had it live. The reason given for building it is a guess from this repo's history: change it to your own.
+both stores had it live, and for the `lofting` npm package (command line and MCP server) the same day. The npm
+package isn't published yet: post the parts that mention it only once `npx lofting` works. The reason given for building it is a guess from this repo's history: change it to your own.
 Each place's rules, as read, are under its draft.
 
 ## Before posting
@@ -57,6 +58,11 @@ signing up, say how and why you built it, be there to answer, and don't ask anyo
 > another in the same tab and paste as one frame per page, side by side, named by address. It takes 5 to 8
 > seconds a page. The biggest test so far was 10 heavy pages in one 38 MB paste.
 >
+> There's also a command line and MCP server. `npx lofting <url>` (or `--site`) runs the same page code in a headless
+> Chrome through Playwright and puts the snapshot on your clipboard. `npx lofting mcp` gives Claude, Cursor and other
+> MCP clients `copy_page`, `copy_site` and `list_site_pages`; you still do the paste. Its Chrome isn't signed in to
+> anything, so pages behind a login need the extension. It sends nothing anywhere.
+>
 > What it can't do: Safari. In Firefox, a panel that scrolls inside the page is cut off where it ends on screen,
 > because Firefox doesn't let extensions resize the viewport. The page is rewritten while it's captured, so you reload
 > it after. Rotated elements come out unrotated, animations come out as one frozen frame, and masks made of several
@@ -91,6 +97,8 @@ put the text in the first comment.
 >
 > new in 0.3: right-click the button and pick "copy the whole site". you pick pages from a grid of previews and they
 > paste side by side, one frame each. that's what the video shows.
+>
+> theres also `npx lofting <url>` for the terminal, and an MCP server so claude or cursor can grab pages for you.
 >
 > chrome and firefox, free, no account, the copy only goes to your clipboard. it's just me making it and it's early,
 > so I'd love to know what breaks. https://lofting.dev
@@ -167,6 +175,10 @@ complete. It needs a maker account.
 >
 > The newest part is whole-site copying: right-click the button, pick the pages you want from the previews, and they
 > paste side by side, a frame per page.
+>
+> If you'd rather not click: `npx lofting <url>` does the same from the command line, and `npx lofting mcp` lets
+> Claude, Cursor or another AI tool copy pages for you. You still paste into Figma yourself. It needs Node.js and Chrome,
+> and can't copy pages behind a login.
 >
 > What it doesn't do yet: Safari, and in Firefox a panel that scrolls inside the page is cut off where it ends on
 > screen. Rotated elements paste unrotated.
