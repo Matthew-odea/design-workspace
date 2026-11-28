@@ -3,6 +3,8 @@
 
 const NOT_PAGES = /\.(pdf|png|jpe?g|gif|svg|webp|avif|ico|zip|gz|xml|txt|json|rss|atom|css|js|mjs|mp3|mp4|webm|mov|woff2?)$/i;
 export const host = (u) => new URL(u).hostname.replace(/^www\./, '');
+const sectionOf = (path) => (path.split('/').filter(Boolean).length > 1 ? `/${path.split('/')[1]}` : '/');
+const pathOf = (u) => u.pathname.replace(/\/+$/, '') || '/';
 
 // The pages worth capturing from a list of addresses: on start's site, deduplicated, one per kind, home first, at most
 // limit. Returns each with its path, a label, its section, and how many pages of its kind it stands for. Pages that share
@@ -23,7 +25,7 @@ export function pick(urls, start, limit) {
     }
     if (!/^https?:$/.test(u.protocol) || host(u) !== host(site) || NOT_PAGES.test(u.pathname)) continue;
     if (decodeURIComponent(u.pathname).split('/').some((s) => s.includes(':')) || (u.search && SCRIPT.test(u.pathname))) continue;
-    const path = u.pathname.replace(/\/+$/, '') || '/';
+    const path = pathOf(u);
     if (!paths.includes(path)) paths.push(path);
   }
   // A page's kind: its address with numbers made wild, cut after the first section holding 3 or more pages, or after the
@@ -48,8 +50,33 @@ export function pick(urls, start, limit) {
     .map(({ path, like }) => ({
       path,
       label: like > 1 ? `${path} (and ${like - 1} like it)` : path,
-      section: depth(path) > 1 ? `/${path.split('/')[1]}` : '/',
+      section: sectionOf(path),
     }));
+}
+
+// pick's pages at the addresses their server sends them on to, so two addresses for one page show and copy once:
+// tailwindcss.com's /docs and /docs/installation both send you to /docs/installation/using-vite (28 Nov 2026). The first
+// of them keeps its place under the address it ends at. A page sent to another site goes; one that can't be reached
+// keeps its address. init goes to fetch (the extension sends the reader's cookies, so pages behind a login stay).
+// shortcut: follows the server's redirects only, not a script's or a meta refresh's; read the HTML if those turn up.
+export async function settle(pages, start, init = {}) {
+  const site = new URL(start);
+  const ends = [];
+  let next = 0;
+  const one = async () => {
+    for (let i; (i = next++) < pages.length; ) {
+      const at = new URL(pages[i].path, site);
+      ends[i] = await fetch(at, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(10000), ...init }).then((r) => new URL(r.url || at), () => at);
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, one)); // 8 at a time
+  const seen = new Set();
+  return pages.flatMap((page, i) => {
+    const path = pathOf(ends[i]);
+    if (host(ends[i]) !== host(site) || seen.has(path)) return [];
+    seen.add(path);
+    return [{ ...page, path, label: path + page.label.slice(page.path.length), section: sectionOf(path) }];
+  });
 }
 
 const locs = (xml) => [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, '&'));
