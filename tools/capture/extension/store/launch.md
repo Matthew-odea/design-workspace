@@ -1,73 +1,174 @@
 # Launch posts
 
-Drafts for Matt to post himself (18 Nov 2026); none is posted. The reasons given for building it are a guess from
-this repo's history: change them to his own. Each place's rules, as read that day, are under its
-draft. Firefox is still waiting on Mozilla's review, so the drafts say Chrome; add the Firefox link once it's live
-(https://addons.mozilla.org/en-US/firefox/addon/lofting/).
+Drafts for Matt to post himself; none is posted. First written 18 Nov 2026, updated for 0.3.0 on 28 Nov 2026, once
+both stores had it live. The reason given for building it is a guess from this repo's history: change it to your own.
+Each place's rules, as read, are under its draft.
+
+## Before posting
+
+- **Order and timing (suggested, not decided).** Hacker News and r/FigmaDesign on the same weekday morning, US Eastern
+  time (around 8 to 10 am ET). The Figma forum later the same day. Product Hunt a week or so after that, scheduled for
+  12:01 am Pacific, since a launch day there starts at midnight Pacific and runs the whole day.
+- **Post from your own accounts**, and don't ask anyone to upvote: Hacker News and Product Hunt both forbid it.
+- **Be there for the first few hours** to answer comments. Have open: https://lofting.dev and its features page, both
+  store pages (links below), `tools/capture/QA.md` ("Known limits") for what it gets wrong, and a Figma file to paste
+  into if someone asks you to try their page.
+- **The demo video** is `out/video/lofting-demo-16x9.mp4` and `out/video/lofting-demo-1x1.mp4`. Reddit takes an
+  upload (use the square one). Product Hunt adds videos by link, so put the 16:9 one on YouTube first. Hacker News
+  takes no video; the home page does the showing there.
+- **Check on the day** that both store pages still show the current version, and leave the user counts out: they're
+  small (5 Chrome users, 19 captures by 28 Nov).
+
+Links used below:
+
+- Chrome: https://chromewebstore.google.com/detail/bmjakekghfkgkamicoldfpnbkopfdfli
+- Firefox: https://addons.mozilla.org/en-US/firefox/addon/lofting/
 
 ## Hacker News (Show HN)
 
 Rules (https://news.ycombinator.com/showhn.html): the title starts with "Show HN", people must be able to try it without
 signing up, say how and why you built it, be there to answer, and don't ask anyone to upvote.
 
-**Title:** Show HN: Lofting – copy any web page into Figma as editable layers
+**Title:** Show HN: Lofting – copy a web page or a whole site into Figma as layers
 
 **Link:** https://lofting.dev
 
 **First comment:**
 
-> I built this to get our own app's screens into Figma without redrawing them. Click the button in Chrome, wait for the tick,
-> then Cmd+V in Figma and you get frames, real text, pictures and icons, named after the page's components where it
-> can tell (MUI's buttons come out as "Button / contained").
+> I built this to get real app screens into Figma without redrawing them. Click the toolbar button, wait for the tick,
+> then paste into Figma. You get frames, real text, pictures and icons. Layers are named after the page's components
+> where it can tell: it knows MUI, shadcn/ui, Ant Design, Bootstrap, Mantine and Chakra, so an MUI button comes out as
+> "Button / contained".
 >
-> It takes the whole page, including panels that scroll inside the page, and works on pages behind a login because it
-> reads the tab you're already looking at. Nothing goes to a server; the copy is built in your browser and put on your
-> clipboard.
+> It copies the whole page, including panels that scroll inside it, and works behind a login because it reads the tab
+> you already have open. The copy is built in your browser and goes to your clipboard. The only thing it sends is one
+> anonymous count per capture (how many layers, which UI library, whether it worked), which you can turn off.
 >
-> How it works: it walks the page's layout and computed styles and writes a copy in Figma's own clipboard format. It
-> uses Chrome's debugger to enlarge the viewport for scrolling panels and to screenshot things it can't rebuild
-> (masked pictures), so Chrome shows a "started debugging this browser" bar while it runs.
+> How it works: Figma has its own web-capture format, a JSON snapshot of the page that Figma's editor turns into layers
+> itself. The extension walks the page's layout and computed styles, fixes the things Figma's import gets wrong (icon
+> fonts, dashed strokes, masks, dialogs), and writes that snapshot to the clipboard. I first wrote finished layers in
+> Figma's binary clipboard format. Figma in the browser takes those, but the desktop app drops them when they come from
+> Chrome, because Chrome tags every copy with the page it came from. The snapshot gets through, so pastes work in both.
+> In Chrome it uses the debugger API to grow the viewport for scrolling panels and to screenshot masked pictures, which
+> is why Chrome shows a "started debugging this browser" bar while it runs.
 >
-> Rough edges: the page is changed while it's captured, so you reload it after. Figma has its own capture extension
-> now, which I compare on the home page.
+> New in 0.3, it can copy a whole site. It reads the sitemap (or follows the page's links), groups the pages by kind,
+> and shows one of each as a grid of previews drawn from each page's HTML. The pages you pick are captured one after
+> another in the same tab and paste as one frame per page, side by side, named by address. Tailwind's site took 37
+> seconds for 8 pages. The biggest test so far was 10 heavy pages in one 38 MB paste.
 >
-> Free, no account. Firefox is in Mozilla's review. Happy to answer anything.
+> What it can't do: Safari. In Firefox, a panel that scrolls inside the page is cut off where it ends on screen,
+> because Firefox doesn't let extensions resize the viewport. The page is rewritten while it's captured, so you reload
+> it after. Rotated elements come out unrotated, animations come out as one frozen frame, and masks made of several
+> layers are dropped. Figma also has its own capture extension now; the home page compares the two, and html.to.design.
+>
+> It's small and new, made by one person. Free, no account, no limit on pages.
+>
+> Chrome: https://chromewebstore.google.com/detail/bmjakekghfkgkamicoldfpnbkopfdfli
+>
+> Firefox: https://addons.mozilla.org/en-US/firefox/addon/lofting/
+>
+> Happy to answer anything.
 
 ## r/FigmaDesign
 
-Rules (read on the subreddit's rules page): free tools are allowed; self-promotion over 10% of your posts across
-Reddit counts as spam; every post needs a flair; nothing paid that you own.
+Rules (read on the subreddit's rules page, 18 Nov 2026): free tools are allowed; self-promotion over 10% of your posts
+across Reddit counts as spam; every post needs a flair; nothing paid that you own.
 
-**Title:** I made a free Chrome extension that copies any web page into Figma as editable layers
+Post it as a video post with `lofting-demo-1x1.mp4` and the text below as its body. If the body field isn't offered,
+put the text in the first comment.
+
+**Title:** I made a free extension that copies a web page, or a whole site, into Figma as editable layers
 
 **Body:**
 
-> its 2026 - design should be as easy as code. the other tools for this were clunky or paid, so I made one.
+> its 2026, design should be as easy as code. getting real screens into figma meant redrawing them, and the tools for
+> it were clunky or paid, so I made one.
 >
 > click the button on any page (logged-in ones too), wait for the tick, cmd+v in figma. you get frames, editable text,
-> images and icons, and layers named after the components (MUI, shadcn/ui, Ant, Bootstrap, Mantine, Chakra) where it
+> images and icons, with layers named after the components (MUI, shadcn/ui, Ant, Bootstrap, Mantine, Chakra) where it
 > can tell. it takes the whole page, including panels that scroll inside it.
 >
-> free, no account, nothing leaves your browser. https://lofting.dev
+> new in 0.3: right-click the button and pick "copy the whole site". you pick pages from a grid of previews and they
+> paste side by side, one frame each. that's what the video shows.
 >
-> would love to know what breaks
+> chrome and firefox, free, no account, the copy only goes to your clipboard. it's just me making it and it's early,
+> so I'd love to know what breaks. https://lofting.dev
 
 ## Figma Community forum
 
-Not checked: which category takes tools like this, and its rules. Look for a "Share your work" or "Resources"
-category at https://forum.figma.com before posting. The r/FigmaDesign body works there as is.
+Post in Community Corner > Showcase Your Work (https://forum.figma.com). Its read-me post (read 28 Nov 2026) allows
+asking for feedback and promoting a plugin you built that helps with Figma files, and doesn't allow promoting unrelated
+products or services. An extension isn't a plugin, so this is a judgement call; the post below leads with how to use
+it and asks for feedback. Attach `screenshot-2-pasted.png` and `site/img/sites-pasted.jpg`.
+
+**Title:** Free browser extension that pastes web pages into Figma as editable layers
+
+**Body:**
+
+> I made a free extension for Chrome and Firefox that copies a web page into Figma as layers you can edit.
+>
+> 1. Open the page and click the Lofting button. Pages behind a login work too.
+> 2. Wait for the tick on the button.
+> 3. In Figma, in the browser or the desktop app, press Cmd+V (Ctrl+V on Windows).
+>
+> You get the whole page as frames, editable text, pictures and icons, including panels that scroll inside the page.
+> If the page is built with MUI, shadcn/ui, Ant Design, Bootstrap, Mantine or Chakra, layers are named after their
+> components ("Button / contained"). If your library has components with the same names, they can paste as instances
+> of yours. In the desktop app that needs a small helper, which is Mac only for now.
+>
+> To copy several pages of a site, right-click the button and choose Copy the whole site. It shows the site's pages,
+> one of each kind, as previews to pick from, and the ones you pick paste side by side, a frame each, named by address.
+>
+> Things it doesn't do: Safari isn't supported. In Firefox, a panel that scrolls inside the page is cut off where it
+> ends on screen. Rotated elements paste unrotated and animations as one frame. Reload the page after a capture.
+>
+> It's new and made by one person, so the most useful feedback is a page that comes out wrong.
+>
+> https://lofting.dev
+> Chrome: https://chromewebstore.google.com/detail/bmjakekghfkgkamicoldfpnbkopfdfli
+> Firefox: https://addons.mozilla.org/en-US/firefox/addon/lofting/
 
 ## Product Hunt
 
-Not checked: Product Hunt's current launch rules. It needs a maker account, a gallery of pictures (the store
-screenshots and `og.png` will do) and a launch day.
+Rules (Product Hunt's "Build your product page" help article, read 28 Nov 2026): name up to 40 characters, tagline up
+to 60, description up to 500, maker comment up to 5,000; a 240x240 logo; at least one gallery image, 1270x760
+suggested; videos added by link; up to 3 launch tags; a launch can be scheduled up to 30 days ahead and goes live at
+midnight Pacific; "ask for feedback, never for upvotes". Scheduled launches are reviewed, so keep it a draft until it's
+complete. It needs a maker account.
+
+- **Logo:** `site/icon.png` is only 128x128; it needs a 240x240 version.
+- **Gallery:** `screenshot-1-copied.png`, `screenshot-2-pasted.png`, `site/img/sites-chooser.jpg`,
+  `site/img/sites-pasted.jpg` and `site/og.png`, resized to 1270x760.
+- **Video:** a YouTube link to `lofting-demo-16x9.mp4`.
+- **Launch tags (suggested):** Design Tools, Chrome Extensions, Figma.
+- **Link:** https://lofting.dev
 
 **Name:** Lofting
 
-**Tagline (60 characters at most):** Copy any web page into Figma as editable layers
+**Tagline:** Copy any web page into Figma as editable layers
 
-**Description (260 characters at most):**
+**Description:**
 
-> Click the button on any page, logged in or not, then paste into Figma. You get frames, editable text, pictures and
-> icons, named after the page's components. Whole page, scrolling panels included. Free, no account, and nothing
-> leaves your browser.
+> A browser extension for Chrome and Firefox. Click its button on any page, logged in or not, then paste into Figma.
+> You get frames, editable text, pictures and icons, with layers named after the page's components. It copies the
+> whole page, scrolling panels included, or a whole site: pick pages from a grid of previews and they paste side by
+> side, a frame each. Free, no account, and the copy goes only to your clipboard.
+
+**First comment:**
+
+> Hi, I'm [your name]. I made Lofting to get real app screens into Figma without redrawing them.
+>
+> Click the button, wait for the tick, paste. It copies the page as Figma's own web-capture format, which Figma turns
+> into layers, so it works in the desktop app and in the browser with nothing to install in Figma. Layers come out
+> named after their components where it can tell (MUI, shadcn/ui, Ant Design, Bootstrap, Mantine, Chakra), and if
+> your library has components with the same names, they can paste as instances of yours (in the desktop app
+> that needs a small helper, Mac only for now).
+>
+> The newest part is whole-site copying: right-click the button, pick the pages you want from the previews, and they
+> paste side by side, a frame per page.
+>
+> What it doesn't do yet: Safari, and in Firefox a panel that scrolls inside the page is cut off where it ends on
+> screen. Rotated elements paste unrotated.
+>
+> It's a small tool, new, and made by one person. Free with no limit. I'd like to hear which pages come out wrong.
