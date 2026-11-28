@@ -4,7 +4,7 @@
 // One render at a time, two frames at once: this Mac has 8 GB (see the repo's CLAUDE.md). bt709 makes plain yuv420p
 // (TV range); without it the JPEG frames come out as full-range yuvj420p, which some upload pipelines mishandle.
 import { execFileSync } from 'node:child_process';
-import { rmSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 
 const OUT = new URL('../../../out/video/', import.meta.url).pathname;
 const mode = process.argv[2] ?? 'all';
@@ -18,15 +18,7 @@ const { POSTER, sheet } = JSON.parse(execFileSync('npx', ['tsx', '-e', "import {
 
 if (mode === 'all' || mode === 'render') {
   run('npx', ['tsx', 'scripts/audio.ts']);
-  for (const cut of CUTS) {
-    const silent = `${OUT}lofting-demo-${cut}-silent.mp4`;
-    run('npx', ['remotion', 'render', 'src/index.ts', `Demo-${cut}`, silent, '--codec=h264', '--crf=20', '--pixel-format=yuv420p', '--color-space=bt709', '--muted', '--concurrency=2', '--log=error']);
-    // The sound goes in afterwards, through ffmpeg's own AAC encoder, which marks its 1024-sample start-up delay in the
-    // MP4's edit list. Remotion's AAC track (4.0.525) carried 44 ms of delay unmarked, so the beat landed late on every
-    // cut (measured with scripts/sound-check.ts, 28 Nov 2026).
-    run('npx', ['remotion', 'ffmpeg', '-v', 'error', '-y', '-i', silent, '-i', 'public/audio/lofting.wav', '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', `${OUT}lofting-demo-${cut}.mp4`]);
-    rmSync(silent);
-  }
+  for (const cut of CUTS) run('npx', ['remotion', 'render', 'src/index.ts', `Demo-${cut}`, `${OUT}lofting-demo-${cut}.mp4`, '--codec=h264', '--crf=20', '--pixel-format=yuv420p', '--color-space=bt709', '--audio-codec=aac', '--audio-bitrate=192k', '--concurrency=2', '--log=error']);
 }
 if (mode === 'all' || mode === 'stills') {
   for (const cut of CUTS) run('npx', ['remotion', 'still', 'src/index.ts', `Demo-${cut}`, `${OUT}lofting-demo-${cut}-poster.png`, `--frame=${POSTER}`, '--props={"audio":false}', '--log=error']);

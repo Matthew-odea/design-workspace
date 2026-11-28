@@ -23,12 +23,13 @@ npm run stills -- Demo-1x1 100,300,500   # any frames, as a contact sheet in ../
 node scripts/framediff.mjs ../../out/video/lofting-demo-16x9.mp4            # the biggest frame-to-frame changes, to find jumps
 node scripts/framediff.mjs ../../out/video/lofting-demo-16x9.mp4 --static   # fails on any still stretch over 0.7 s before the end card
 npx tsx scripts/sound-check.ts ../../out/video/lofting-demo-16x9.mp4        # loudness, peak, the kick against the beat grid and the cuts, and a picture
+npx tsx scripts/sync-check.ts                 # renders 3 s small and fails if Remotion puts the sound more than 2 ms off time
 ```
 
 Compositions: `Demo-16x9` (1920x1080) and `Demo-1x1` (1080x1080), from one scene tree. The deliver script renders one
-cut at a time with `--concurrency=2`, as this Mac has 8 GB, then muxes the sound in with ffmpeg's AAC encoder: Remotion's
-own AAC track left 44 ms of encoder delay unmarked, so every beat landed late. It runs the still-stretch and sound
-checks on the result and draws `out/video/lofting-demo-sound.png` (waveform over spectrogram, beat grid and cuts marked).
+cut at a time with `--concurrency=2`, as this Mac has 8 GB, with the sound as AAC. Remotion needs to be 4.0.530 or
+later: older versions dropped the AAC encoder's start-up delay, so the sound played 42.7 ms late and every beat landed
+late (`scripts/sync-check.ts` catches it). It runs the still-stretch and sound checks on the result and draws `out/video/lofting-demo-sound.png` (waveform over spectrogram, beat grid and cuts marked).
 
 ## Layout
 
@@ -41,6 +42,7 @@ checks on the result and draws `out/video/lofting-demo-sound.png` (waveform over
 | `src/ui.tsx`, `src/tokens.ts`, `src/fonts.ts`, `src/layouts.ts` | Pieces, the site's colours and type, motion curves, and each cut's layout |
 | `scripts/audio.ts` | The sound, synthesised from code (no samples) on the film's beat grid |
 | `scripts/sound.ts`, `scripts/sound-check.ts` | WAV in and out and a BS.1770 loudness meter; the check on level, beat and cuts |
+| `scripts/sync-check.ts` | The check that Remotion's render plays the sound on time |
 | `scripts/footage.mjs` | Shoots the browser footage with the real extension |
 | `scripts/figma-shots.mjs` | Turns the Figma screenshots into footage, painting over the account avatar |
 | `public/footage/` | The footage (all under 400 KB, so it is committed) |
