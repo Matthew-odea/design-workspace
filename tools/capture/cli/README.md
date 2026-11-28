@@ -15,7 +15,7 @@ npx lofting https://mui.com/material-ui/getting-started/templates/dashboard/
 ```
 
 It opens the page in Chrome, out of sight, copies the whole page (panels that scroll inside it too) and puts it on
-your clipboard. Then paste into Figma, in the browser or the desktop app, with Cmd+V (Ctrl+V on Windows and Linux).
+your clipboard. Then paste into Figma with Cmd+V (Ctrl+V on Windows and Linux).
 
 ## Copy a whole site
 
