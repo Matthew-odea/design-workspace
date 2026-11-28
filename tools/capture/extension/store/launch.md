@@ -137,7 +137,7 @@ suggested; videos added by link; up to 3 launch tags; a launch can be scheduled 
 midnight Pacific; "ask for feedback, never for upvotes". Scheduled launches are reviewed, so keep it a draft until it's
 complete. It needs a maker account.
 
-- **Logo:** `site/icon.png` is only 128x128; it needs a 240x240 version.
+- **Logo:** `tools/capture/extension/store/logo-240.png` (240x240, the icon redrawn at that size).
 - **Gallery:** `screenshot-1-copied.png`, `screenshot-2-pasted.png`, `site/img/sites-chooser.jpg`,
   `site/img/sites-pasted.jpg` and `site/og.png`, resized to 1270x760.
 - **Video:** a YouTube link to `lofting-demo-16x9.mp4`.
