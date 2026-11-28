@@ -376,7 +376,8 @@ async function find(tabId, url) {
     const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func });
     urls = [...urls, ...(frame?.result ?? [])];
   }
-  return { from, found: urls.length, pages: __pages.pick([new URL('/', url).href, url, ...urls], url, 500) }; // home, linked or not
+  const pages = __pages.pick([new URL('/', url).href, url, ...urls], url, 500); // home, linked or not
+  return { from, found: urls.length, pages: await __pages.settle(pages, url, { credentials: 'include' }) };
 }
 
 // Sends the tab to url and waits for the page to load, and a moment more for its scripts to draw it.

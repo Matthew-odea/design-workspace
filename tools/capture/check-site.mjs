@@ -1,7 +1,8 @@
 // Self-check for pages.mjs's choice of pages: same site only, no files, one page per kind, home first, the limit.
 //   node check-site.mjs
 import assert from 'node:assert/strict';
-import { about, merge, pick } from './pages.mjs';
+import { createServer } from 'node:http';
+import { about, merge, pick, settle } from './pages.mjs';
 
 const start = 'https://shop.test/';
 const got = pick(
@@ -37,6 +38,21 @@ assert.deepEqual(
   ['/', '/wiki/Sun (and 2 like it)'],
 );
 console.log('pages.mjs picks pages as expected');
+
+// settle(): two addresses the server sends to one page (tailwindcss.com's /docs and /docs/installation) show once, at
+// the address they end at; a page sent to another site (localhost is another host than 127.0.0.1) goes.
+const moves = { '/docs': '/docs/installation/using-vite', '/docs/installation': '/docs/installation/using-vite/' };
+const server = createServer((req, res) => (moves[req.url] ? res.writeHead(307, { location: moves[req.url] }) : res.writeHead(200)).end());
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const local = `http://127.0.0.1:${server.address().port}/`;
+moves['/login'] = `http://localhost:${server.address().port}/`;
+try {
+  const found = pick([local, `${local}docs`, `${local}docs/installation`, `${local}login`, `${local}docs/installation/using-vite`, `${local}about`], local, 10);
+  assert.deepEqual((await settle(found, local)).map((p) => [p.path, p.section]), [['/', '/'], ['/docs/installation/using-vite', '/docs'], ['/about', '/']]);
+} finally {
+  server.close();
+}
+console.log('pages.mjs follows redirects as expected');
 
 // merge(): two pages' snapshots as one, side by side, each named, ids unique, a library tag kept, text intact.
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64');
