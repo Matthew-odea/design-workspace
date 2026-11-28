@@ -6,3 +6,5 @@ tools/capture/extension/capture.js
 tools/capture/extension/figma.js
 tools/capture/extension/pages.js
 .wrangler/
+/out/
+tools/video/public/audio/

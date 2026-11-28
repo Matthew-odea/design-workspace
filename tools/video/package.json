@@ -1,0 +1,30 @@
+{
+  "name": "lofting-video",
+  "private": true,
+  "description": "Lofting's launch demo film, built in Remotion from real footage",
+  "type": "module",
+  "scripts": {
+    "dev": "remotion studio",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "footage": "node scripts/footage.mjs",
+    "audio": "tsx scripts/audio.ts",
+    "stills": "node scripts/stills.mjs",
+    "deliver": "node scripts/deliver.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.525",
+    "@remotion/fonts": "4.0.525",
+    "@remotion/layout-utils": "4.0.525",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.525"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.8",
+    "sharp": "0.34.3",
+    "tsx": "4.20.3",
+    "typescript": "5.8.3",
+    "vitest": "3.2.4"
+  }
+}
