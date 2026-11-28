@@ -29,6 +29,7 @@ footer { border-top: 1px solid var(--faint); margin-top: 96px; padding-top: 20px
 .hero h1 { font-size: clamp(44px, 9vw, 76px); margin: 20px 0 12px; }
 .hero p { font-size: clamp(19px, 3vw, 23px); max-width: 580px; margin: 0 auto; }
 .button { display: inline-block; margin-top: 28px; padding: 12px 22px; background: var(--button); color: var(--button-fg); font-weight: 600; border: 2px solid var(--button-fg); border-radius: 8px; box-shadow: 0 4px 0 var(--button-fg); }
+.hero .button { margin: 28px 6px 0; }
 .hero small { display: block; margin-top: 16px; font-size: 15px; color: var(--soft); }
 
 /* Screenshots sit in little windows. */
@@ -41,7 +42,6 @@ figure img { width: 100%; height: auto; display: block; }
 .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 32px; }
 .three p { margin: 0; font-size: 17px; }
 .three.four { grid-template-columns: repeat(2, 1fr); }
-.tag.new { display: inline-block; vertical-align: middle; margin-left: 10px; font-family: inherit; letter-spacing: 0; }
 .narrow { max-width: 640px; }
 table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 17px; }
 th, td { text-align: left; padding: 12px 16px 12px 0; border-bottom: 1px solid var(--faint); vertical-align: top; }
