@@ -9,7 +9,7 @@
   "type": "module",
   "bin": { "lofting": "dist/lofting.mjs" },
   "files": ["dist", "README.md", "LICENSE"],
-  "engines": { "node": ">=18.17" },
+  "engines": { "node": ">=20" },
   "scripts": {
     "build": "node build.mjs",
     "prepack": "node build.mjs",
