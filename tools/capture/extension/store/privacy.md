@@ -1,6 +1,6 @@
 # Lofting: privacy policy
 
-Last updated 19 November 2026.
+Last updated 28 November 2026.
 
 Lofting is a browser extension, for Chrome and Firefox, that copies the page you're on to your clipboard as Figma layers.
 
@@ -49,6 +49,10 @@ that when it closes too. Nothing else is stored.
 a capture it removes, from that copy on your clipboard, the note Chrome adds saying which page the copy came from, so
 Figma's desktop app accepts your library's components. It runs only when the extension asks it to, reads nothing else,
 keeps nothing and sends nothing anywhere. Run its installer with `--remove` to take it off.
+
+**The command line and MCP server.** Lofting also comes as `npx lofting`, a command line and MCP server for AI tools. It
+sends no counts or other data anywhere. It opens the page you name, or that site's pages with `--site`, in Chrome on your
+computer, and the copy stays there.
 
 **This website.** lofting.dev counts its visits with Cloudflare Web Analytics, which sets no cookies and doesn't follow
 you to other sites.
