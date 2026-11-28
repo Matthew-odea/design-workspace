@@ -1,6 +1,6 @@
 # Lofting: privacy policy
 
-Last updated 19 November 2026.
+Last updated 28 November 2026.
 
 Lofting is a browser extension, for Chrome and Firefox, that copies the page you're on to your clipboard as Figma layers.
 
@@ -16,7 +16,8 @@ browser would, to show you a small preview of each, drawn without running the pa
 you pick, one after another in the same tab, reads each as above, and takes the tab back to the page you were on. It
 opens no other site. You can remove that permission in the extension's settings.
 
-**Where it goes.** Only to your clipboard. Nothing from the page is sent to its developer or anyone else.
+**Where it goes.** Only to your clipboard. Nothing from the page is sent to its developer. The only things from it
+sent anywhere else are the component names and font names described below.
 
 **Anonymous counts.** After each capture, the extension sends lofting.dev one count: whether the capture worked or what
 kind of error stopped it, how many layers it made, for the whole site how many pages, how many components it recognised and how many pasted as your
@@ -49,6 +50,11 @@ that when it closes too. Nothing else is stored.
 a capture it removes, from that copy on your clipboard, the note Chrome adds saying which page the copy came from, so
 Figma's desktop app accepts your library's components. It runs only when the extension asks it to, reads nothing else,
 keeps nothing and sends nothing anywhere. Run its installer with `--remove` to take it off.
+
+**Fonts, with the helper and a library.** When the helper is installed and your library's components can go into the
+copy, the extension builds the layers itself, and for that it downloads the fonts the page's text uses from Fontsource,
+a free copy of Google Fonts, at cdn.jsdelivr.net. It asks for each font by its family name and weight ("Roboto", 700),
+and sends nothing else from the page.
 
 **This website.** lofting.dev counts its visits with Cloudflare Web Analytics, which sets no cookies and doesn't follow
 you to other sites.
