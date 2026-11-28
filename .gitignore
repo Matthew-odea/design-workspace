@@ -8,3 +8,4 @@ tools/capture/extension/pages.js
 .wrangler/
 /out/
 tools/video/public/audio/
+tools/capture/cli/dist/

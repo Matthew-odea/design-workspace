@@ -1,0 +1,10 @@
+{
+  "tagFormat": "lofting-cli-{version}",
+  "resources": [
+    {
+      "path": "tools/capture/cli/package.json",
+      "type": "json",
+      "params": { "property": "version", "post_release_value": "0.1.0" }
+    }
+  ]
+}
