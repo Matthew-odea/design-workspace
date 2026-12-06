@@ -5,7 +5,8 @@
 - Hacker News: account `lofting` made, but the Show HN was refused: HN isn't taking Show HNs from new accounts for now (its page `/showlim`, "become a good contributor, and then it will be fine to post an occasional Show HN"). No page names a karma or age threshold. Its guidelines forbid "generated text or AI-edited text" and automated posting (https://news.ycombinator.com/newsguidelines.html, read 6 Dec 2026), so the account can't be warmed up by Claude, and the rewritten first comment below can't be used there as it is: Matt would need to write it, and to build the account's history himself. Not posted.
 - r/FigmaDesign: posted by `lofting_dev` with the square film, flair "design feedback" (the only flair that fits; the rules ban your own work as "inspiration"), https://www.reddit.com/r/FigmaDesign/comments/1ye4ifo/. Reddit's site-wide spam filter removed it at once, which is usual for a new account; the moderators were sent a message asking them to approve it, with answers to the questions their bot asks of feedback posts. The text posted is below as "Posted text".
 - Figma forum: posted in Showcase Your Work as a Conversation, by `lofting`, a new Figma account for hello@lofting.dev (password in the keychain as "Figma: hello@lofting.dev (Lofting)"), with the pasted-page screenshot and the whole-site picture: https://forum.figma.com/showcase-your-work-14/free-browser-extension-that-pastes-web-pages-into-figma-as-editable-layers-60748. Visible signed out. Text as posted is below.
-- Product Hunt: waiting on Matt's YouTube link for the 16:9 film; to be scheduled a week after the first post, first comment signed "Matt".
+- YouTube: the 16:9 film is public at https://youtu.be/lYWTSbUcJ-8, on a new channel "Lofting" (@lofting_dev) under the Lofting Google account.
+- Product Hunt: scheduled for Tue 15 Dec 2026, live from 12:01 am Pacific (7:01 pm the same day in Sydney), by a new account for hello@lofting.dev (made through Google; profile name Matt O'Dea, @matt_o_dea) as maker. The day was my pick, a week after the first posts and on a weekday; Product Hunt lets the date change until then. Name, tagline and description as drafted below (the description lightly reworded), the logo, five gallery pictures (the preview picture, both store screenshots and the two whole-site pictures, padded to 1270x760), the YouTube film, tags Design Tools and Chrome Extensions (Product Hunt has no Figma tag), pricing Free, links to both stores and the npm page, and the first comment as posted below. Edit it at https://www.producthunt.com/posts/new/SFBCQ5XAANC3QHTYON7BVFRL2U7QDSTSWR. Be around that day to answer comments.
 
 Drafts first written for Matt to post himself. First written 18 Nov 2026, updated for 0.3.0 on 28 Nov 2026, once
 both stores had it live, and for the `lofting` npm package (command line and MCP server) the same day. The npm
@@ -250,3 +251,21 @@ The Figma forum post as posted:
 > https://lofting.dev
 > Chrome: https://chromewebstore.google.com/detail/bmjakekghfkgkamicoldfpnbkopfdfli
 > Firefox: https://addons.mozilla.org/en-US/firefox/addon/lofting/
+
+The Product Hunt description, as scheduled:
+
+> A browser extension for Chrome and Firefox. Click its button on any page, logged in or not, then paste into Figma. You get frames, editable text, images and icons, and layers are named after the page's components. It copies the whole page, scrolling panels included, or a whole site: pick the pages you want from a grid of previews and they paste side by side, one frame each. Free, no account, and the copy only goes to your clipboard.
+
+The Product Hunt first comment, as scheduled:
+
+> Hi, I'm Matt. I made Lofting because getting real app screens into Figma meant redrawing them.
+>
+> Click the button, wait for the tick, paste. It copies the page in Figma's own web-capture format, which Figma turns into layers itself, so it works in the desktop app and in the browser and there's nothing to install in Figma. Where it can tell, layers are named after their components (MUI, shadcn/ui, Ant Design, Bootstrap, Mantine, Chakra). If your library has components with the same names, they can paste as instances of yours, though in the desktop app that needs a small helper that's Mac only for now.
+>
+> The newest bit is copying a whole site: right-click the button, pick the pages you want from the previews, and they paste side by side, one frame per page.
+>
+> There's a command line version too. "npx lofting <url>" does the same thing from a terminal, and "npx lofting mcp" lets Claude, Cursor or another AI tool copy pages for you. You still do the paste yourself. It needs Node and Chrome, and it can't get at pages behind a login.
+>
+> What it doesn't do yet: Safari, and in Firefox a panel that scrolls inside the page gets cut off where it ends on screen. Rotated elements paste unrotated.
+>
+> It's free with no limit, and it's just me working on it. I'd really like to hear which pages come out wrong.
