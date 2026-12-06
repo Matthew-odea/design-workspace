@@ -2,14 +2,28 @@
   "name": "lofting",
   "version": "0.1.0",
   "description": "Copy a web page, or a whole site, into Figma as editable layers. A command line and an MCP server.",
-  "keywords": ["figma", "html-to-figma", "website-to-figma", "mcp", "design"],
+  "keywords": [
+    "figma",
+    "html-to-figma",
+    "website-to-figma",
+    "mcp",
+    "design"
+  ],
   "homepage": "https://lofting.dev",
   "author": "Lofting (https://lofting.dev)",
   "license": "UNLICENSED",
   "type": "module",
-  "bin": { "lofting": "dist/lofting.mjs" },
-  "files": ["dist", "README.md", "LICENSE"],
-  "engines": { "node": ">=20" },
+  "bin": {
+    "lofting": "dist/lofting.mjs"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "node build.mjs",
     "prepack": "node build.mjs",
