@@ -2,9 +2,9 @@
 
 **Where each post stands (6 Dec 2026).** Matt asked for the posts to go out from new Lofting accounts, straight away, in a more human voice. Passwords are in his login keychain ("Hacker News: lofting (Lofting)", "Reddit: lofting_dev (Lofting)"); sign-in codes go to hello@lofting.dev.
 
-- Hacker News: account `lofting` made, but the Show HN was refused: HN isn't taking Show HNs from new accounts for now (its page `/showlim`). Not posted. It needs an account with some history.
+- Hacker News: account `lofting` made, but the Show HN was refused: HN isn't taking Show HNs from new accounts for now (its page `/showlim`, "become a good contributor, and then it will be fine to post an occasional Show HN"). No page names a karma or age threshold. Its guidelines forbid "generated text or AI-edited text" and automated posting (https://news.ycombinator.com/newsguidelines.html, read 6 Dec 2026), so the account can't be warmed up by Claude, and the rewritten first comment below can't be used there as it is: Matt would need to write it, and to build the account's history himself. Not posted.
 - r/FigmaDesign: posted by `lofting_dev` with the square film, flair "design feedback" (the only flair that fits; the rules ban your own work as "inspiration"), https://www.reddit.com/r/FigmaDesign/comments/1ye4ifo/. Reddit's site-wide spam filter removed it at once, which is usual for a new account; the moderators were sent a message asking them to approve it, with answers to the questions their bot asks of feedback posts. The text posted is below as "Posted text".
-- Figma forum: not posted. It signs in only through a Figma account.
+- Figma forum: posted in Showcase Your Work as a Conversation, by `lofting`, a new Figma account for hello@lofting.dev (password in the keychain as "Figma: hello@lofting.dev (Lofting)"), with the pasted-page screenshot and the whole-site picture: https://forum.figma.com/showcase-your-work-14/free-browser-extension-that-pastes-web-pages-into-figma-as-editable-layers-60748. Visible signed out. Text as posted is below.
 - Product Hunt: waiting on Matt's YouTube link for the 16:9 film; to be scheduled a week after the first post, first comment signed "Matt".
 
 Drafts first written for Matt to post himself. First written 18 Nov 2026, updated for 0.3.0 on 28 Nov 2026, once
@@ -228,3 +228,25 @@ The r/FigmaDesign body as posted:
 > theres also `npx lofting <url>` if you live in the terminal, and an MCP server so claude or cursor can grab pages for you.
 >
 > chrome and firefox, free, no account, and the copy only goes to your clipboard. it's just me making it and it's early. feedback i'm after: which pages come out wrong when you paste them, and what you'd want it to do next. https://lofting.dev
+
+The Figma forum post as posted:
+
+> Hi all. I made a free extension for Chrome and Firefox that copies a web page into Figma as layers you can edit. Getting real screens into Figma used to mean redrawing them, and I got tired of that.
+>
+> How to use it:
+>
+> 1. Open the page and click the Lofting button. Pages behind a login work too.
+> 2. Wait for the tick on the button.
+> 3. In Figma (browser or desktop app), press Cmd+V, or Ctrl+V on Windows.
+>
+> You get the whole page as frames, editable text, images and icons, including panels that scroll inside the page. If the site is built with MUI, shadcn/ui, Ant Design, Bootstrap, Mantine or Chakra, the layers are named after their components ("Button / contained"). If your own library has components with the same names, they can paste as instances of yours. In the desktop app that needs a small helper, which is Mac only for now.
+>
+> To grab several pages of a site, right-click the button and choose Copy the whole site. You get previews of the site's pages, one of each kind, and the ones you pick paste side by side, one frame each, named by their address.
+>
+> What it doesn't do yet: Safari. In Firefox, a panel that scrolls inside the page gets cut off where it ends on screen. Rotated elements paste unrotated, and animations paste as a single frame. Also, reload the page after a capture.
+>
+> It's new and it's just me building it, so the most useful thing you could send me is a page that comes out wrong.
+>
+> https://lofting.dev
+> Chrome: https://chromewebstore.google.com/detail/bmjakekghfkgkamicoldfpnbkopfdfli
+> Firefox: https://addons.mozilla.org/en-US/firefox/addon/lofting/
