@@ -1,6 +1,6 @@
 {
   "name": "lofting",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Copy a web page, or a whole site, into Figma as editable layers. A command line and an MCP server.",
   "keywords": [
     "figma",
