@@ -61,6 +61,14 @@ async function fetchPictures(context, urls) {
 export async function capturePage(context, url) {
   const page = await open(context, url);
   try {
+    // A first visit's cookie banner, which an extension user has already answered, left out: a fixed box that talks
+    // about cookies or consent and has a button. shortcut: a guess from its words, so one that never says "cookie" stays.
+    await page.evaluate(() => {
+      for (const el of document.body.querySelectorAll('*')) {
+        const text = el.isConnected && /fixed|sticky/.test(getComputedStyle(el).position) ? el.textContent : '';
+        if (/cookie|consent/i.test(text) && text.length < 2000 && el.querySelector('button, [role=button]')) el.remove();
+      }
+    });
     await page.addScriptTag({ content: PAGE_SCRIPT });
     const step = (name, arg = null) => page.evaluate(([n, a]) => window.__capture[n](a), [name, arg]);
     const kits = await step('kits').catch(() => []); // before the capture rewrites the page

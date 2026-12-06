@@ -146,6 +146,7 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
   <p id="inline">Inline <b>bold</b> <a href="#">link</a> 4.6<span>&nbsp;</span>billion end</p>
   <p id="boxed" style="width:300px">An orrery (<span style="border-bottom:1px dotted">/ˈɒr.ə.ri/</span> <span style="display:inline-block;width:18px;height:14px;background:#36c"></span>) is a mechanical model of the Solar System that shows the planets.</p>
   <div style="width:320px"><div style="float:right;width:120px;height:140px;background:#ccc"></div><p id="beside">Words that wrap beside <a href="#">the float</a> over a few short lines of text, then stop.</p></div>
+  <svg width="60" height="20" style="font:12px 'Helvetica Neue', Arial"><text id="label" x="0" y="15">Jan</text></svg>
   <svg width="20" height="20"><rect id="bright" width="20" height="20" fill="rgb(0, 100, 200)" style="filter:brightness(150%)"/></svg>
   <div class="MuiChip-root MuiChip-filled" style="display:inline-block">Chip</div>
 </main>
@@ -340,6 +341,8 @@ function checkSnapshot(html) {
   if (beside.childNodes.some((c, i) => beside.childNodes[i - 1]?.tag === 'BR' && c.nodeType === 3 && /^\u00a0/.test(c.text))) fail('a line beside the float starts with a space');
   const bright = all.find(([n]) => n.content?.includes('id="bright"'))?.[0]?.content ?? '';
   if (!/fill="rgba\(0, 150, 255, 1\)"/.test(bright) || /filter=/.test(bright)) fail('the SVG\'s brightness filter wasn\'t put into its fill');
+  const label = all.find(([n]) => n.content?.includes('id="label"'))?.[0]?.content ?? '';
+  if (!/<text[^>]*font-family="'Helvetica Neue', [^"]*Arial"[^>]*font-size="12px"/.test(label)) fail(`the SVG's text lost its font, so Figma draws it in a serif: ${label}`);
   if (!all.some(([n]) => n.owningReactComponent === 'Icon / home' && (n.content?.startsWith('<svg') || n.childNodes?.some((c) => c.content?.startsWith('<svg'))))) fail('the Material Symbols icon isn\'t an SVG named for it');
   const baked = all.find(([n]) => n.tag === 'IMG' && Math.round(n.rect.width) === 80 && Math.round(n.rect.height) === 40)?.[0];
   if (!baked?.attributes.currentSrc?.startsWith('data:image/png') || !doc.assets[baked.attributes.currentSrc]?.blob) fail('the picture with two masks isn\'t its baked screenshot, with the picture in the assets');
@@ -381,5 +384,5 @@ function checkSnapshot(html) {
   if (!(maskedEdge < 64)) fail(`the masked picture's left edge, faded out by its mask, came out ${maskedEdge}/255 opaque: something was drawn over it`);
   if (!all.some(([n]) => n.owningReactComponent === 'Chip / filled')) fail('the MUI chip isn\'t named "Chip / filled"');
   if (!doc.fonts.inter?.usages.length) fail('Inter isn\'t among its fonts');
-  console.log('ok (the extension\'s snapshot): whole page, text, inline spaces, text beside a float, SVG brightness, icon, masked picture, MUI names and fonts');
+  console.log('ok (the extension\'s snapshot): whole page, text, inline spaces, text beside a float, SVG brightness, SVG text fonts, icon, masked picture, MUI names and fonts');
 }

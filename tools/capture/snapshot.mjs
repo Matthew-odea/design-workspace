@@ -30,6 +30,8 @@ const camel = (p) => p.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 // SVG paint that lives in CSS, written onto the copy as attributes so the markup draws on its own.
 const SVG_PAINT = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap',
   'stroke-linejoin', 'stroke-dasharray', 'opacity', 'color', 'visibility'];
+// Text in an SVG takes its font from the page's CSS too; without it Figma draws a chart's labels in its default serif.
+const SVG_FONT = ['font-family', 'font-size', 'font-weight', 'font-style', 'letter-spacing', 'text-anchor', 'dominant-baseline'];
 
 const base64 = (text) => {
   const bytes = new TextEncoder().encode(text);
@@ -185,6 +187,11 @@ export async function snapshot(title = document.title, given = {}, library = nul
     from.forEach((src, i) => {
       const cs = getComputedStyle(src);
       for (const p of SVG_PAINT) to[i].setAttribute(p, cs.getPropertyValue(p));
+      if (src instanceof SVGTextContentElement) {
+        // Figma's SVG import drops a family name in double quotes, as Chrome gives them ("IBM Plex Sans"); single quotes work.
+        for (const p of SVG_FONT) to[i].setAttribute(p, cs.getPropertyValue(p).replace(/"/g, "'"));
+        font(cs);
+      }
       // Figma's SVG import ignores filters, and MUI's charts brighten every area with filter: brightness(120%), so
       // put the brightness into the paint itself.
       const bright = /^brightness\(([\d.]+)(%?)\)$/.exec(cs.filter);

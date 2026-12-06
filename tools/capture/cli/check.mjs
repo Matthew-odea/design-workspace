@@ -43,7 +43,7 @@ const PIC = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rec
 const page = (title, body) => `<!doctype html><title>${title}</title><nav><a href="/">Home</a> <a href="/about">About</a> <a href="/products/a">A</a> <a href="/products/b">B</a> <a href="/products/c">C</a></nav><main>${body}</main>`;
 const server = createServer((req, res) => {
   if (req.url === '/pic.svg') return res.writeHead(200, { 'content-type': 'image/svg+xml' }).end(PIC);
-  const body = { '/': page('Lofting check', '<h1>Hello from Lofting</h1><button class="MuiButton-root">Go</button><img src="/pic.svg" style="mask-image: linear-gradient(black, transparent)">'), '/about': page('About', '<h1>About us</h1>') }[req.url] ?? (req.url.startsWith('/products/') ? page('Product', `<h1>Product ${req.url.slice(10)}</h1>`) : null);
+  const body = { '/': page('Lofting check', '<h1>Hello from Lofting</h1><button class="MuiButton-root">Go</button><img src="/pic.svg" style="mask-image: linear-gradient(black, transparent)"><div style="position:fixed;bottom:0">We use cookies. <button>Accept</button></div>'), '/about': page('About', '<h1>About us</h1>') }[req.url] ?? (req.url.startsWith('/products/') ? page('Product', `<h1>Product ${req.url.slice(10)}</h1>`) : null);
   res.writeHead(body ? 200 : 404, { 'content-type': 'text/html' }).end(body ?? 'Not found');
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -72,6 +72,7 @@ try {
   assert.match(await run(site, '--out', out), /Copied "Lofting check" in [\d.]+ s: [\d,]+ layers\.\nComponents found \(MUI\): Button/);
   const home = snapshotOf(out);
   assert.match(home.text, /Hello from Lofting/);
+  assert.doesNotMatch(home.text, /We use cookies/, 'a cookie banner is left out');
   assert.ok(Object.keys(home.doc.assets).some((k) => k.startsWith('data:image/png')), 'the masked picture comes out as a picture of itself');
   console.log('command line: copies a page to a file');
 
