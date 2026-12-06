@@ -1,6 +1,13 @@
 # Launch posts
 
-Drafts for Matt to post himself; none is posted. First written 18 Nov 2026, updated for 0.3.0 on 28 Nov 2026, once
+**Where each post stands (6 Dec 2026).** Matt asked for the posts to go out from new Lofting accounts, straight away, in a more human voice. Passwords are in his login keychain ("Hacker News: lofting (Lofting)", "Reddit: lofting_dev (Lofting)"); sign-in codes go to hello@lofting.dev.
+
+- Hacker News: account `lofting` made, but the Show HN was refused: HN isn't taking Show HNs from new accounts for now (its page `/showlim`). Not posted. It needs an account with some history.
+- r/FigmaDesign: posted by `lofting_dev` with the square film, flair "design feedback" (the only flair that fits; the rules ban your own work as "inspiration"), https://www.reddit.com/r/FigmaDesign/comments/1ye4ifo/. Reddit's site-wide spam filter removed it at once, which is usual for a new account; the moderators were sent a message asking them to approve it, with answers to the questions their bot asks of feedback posts. The text posted is below as "Posted text".
+- Figma forum: not posted. It signs in only through a Figma account.
+- Product Hunt: waiting on Matt's YouTube link for the 16:9 film; to be scheduled a week after the first post, first comment signed "Matt".
+
+Drafts first written for Matt to post himself. First written 18 Nov 2026, updated for 0.3.0 on 28 Nov 2026, once
 both stores had it live, and for the `lofting` npm package (command line and MCP server) the same day. The npm
 package isn't published yet: post the parts that mention it only once `npx lofting` works. The reason given for building it is a guess from this repo's history: change it to your own.
 Each place's rules, as read, are under its draft.
@@ -184,3 +191,40 @@ complete. It needs a maker account.
 > screen. Rotated elements paste unrotated.
 >
 > It's a small tool, new, and made by one person. Free with no limit. I'd like to hear which pages come out wrong.
+
+
+## Posted text (6 Dec 2026)
+
+The Hacker News first comment, rewritten to sound less written-by-a-machine (Matt asked); not posted, as above:
+
+> Hi HN. I made this because getting real app screens into Figma meant redrawing them, and the tools that did it were either clunky or paid. It's 2026, design should be as easy as code.
+>
+> You click the toolbar button, wait for the tick, and paste into Figma. You get frames, real text, images and icons. If the page uses MUI, shadcn/ui, Ant Design, Bootstrap, Mantine or Chakra, layers get named after the components, so an MUI button comes out as "Button / contained". It takes the whole page, including panels that scroll inside it, and it works behind a login because it just reads the tab you already have open.
+>
+> How it works: Figma has its own web-capture format, a JSON snapshot of a page that the editor turns into layers itself. The extension walks the layout and computed styles, patches the things Figma's import gets wrong (icon fonts, dashed strokes, masks, dialogs) and writes that snapshot to your clipboard. My first version wrote finished layers in Figma's binary clipboard format instead. Figma in the browser took those, but the desktop app threw them away, because Chrome tags every copy with the page it came from. The snapshot gets through in both. In Chrome it uses the debugger API to grow the viewport for scrolling panels and to screenshot masked images, which is why Chrome shows its "started debugging this browser" bar while it runs.
+>
+> It can also copy a whole site. It reads the sitemap (or follows links), groups the pages by kind and shows you one of each as a preview to pick from. The ones you pick paste side by side, one frame per page. It's roughly 5 to 8 seconds a page, and the biggest I've tried is 10 heavy pages in one 38 MB paste.
+>
+> There's a CLI too. `npx lofting <url>` (or --site) runs the same code in a headless Chrome and puts the result on your clipboard, and `npx lofting mcp` gives Claude, Cursor and other MCP clients copy_page, copy_site and list_site_pages. You still do the paste yourself. That Chrome isn't logged in to anything, so pages behind a login need the extension.
+>
+> Stuff it gets wrong: no Safari. In Firefox a scrolling panel is cut off where it ends on screen, because Firefox won't let extensions resize the viewport. The page gets rewritten while it's captured, so reload it after. Rotated elements come out unrotated, animations freeze on one frame, and masks made of several layers get dropped. Figma has its own capture extension now as well; the home page compares the two, plus html.to.design.
+>
+> The copy is built in your browser and only goes to your clipboard. The one thing it sends is an anonymous count per capture (how many layers, which UI library, whether it worked), and you can turn that off.
+>
+> Free, no account, no page limit. It's just me working on it, so I'd love to hear which pages come out broken.
+>
+> Chrome: https://chromewebstore.google.com/detail/bmjakekghfkgkamicoldfpnbkopfdfli
+>
+> Firefox: https://addons.mozilla.org/en-US/firefox/addon/lofting/
+
+The r/FigmaDesign body as posted:
+
+> its 2026, design should be as easy as code. getting real screens into figma meant redrawing them, and the tools for it were clunky or paid, so i made one.
+>
+> click the button on any page (logged-in ones too), wait for the tick, cmd+v in figma. you get frames, editable text, images and icons, and layers get named after the components (MUI, shadcn/ui, Ant, Bootstrap, Mantine, Chakra) when it can tell. it grabs the whole page, including panels that scroll inside it.
+>
+> the video is the newest bit: right-click the button and pick "copy the whole site". you pick pages from a grid of previews and they paste side by side, one frame each.
+>
+> theres also `npx lofting <url>` if you live in the terminal, and an MCP server so claude or cursor can grab pages for you.
+>
+> chrome and firefox, free, no account, and the copy only goes to your clipboard. it's just me making it and it's early. feedback i'm after: which pages come out wrong when you paste them, and what you'd want it to do next. https://lofting.dev
