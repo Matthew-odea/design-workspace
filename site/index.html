@@ -50,6 +50,22 @@
 
   <p class="more"><a class="button" href="/features/">See them close up <span aria-hidden="true">&rarr;</span></a></p>
 
+  <h2 id="film">See it work</h2>
+  <a class="film" href="https://youtu.be/lYWTSbUcJ-8"><img src="img/film.jpg" width="1280" height="720" loading="lazy" alt="Play the demo film: the extension copying a dashboard and a whole site, and the pastes in Figma"><b aria-hidden="true">&#9654;&#xFE0E;</b></a>
+  <p class="film-note">It loads from YouTube only when you press play.</p>
+  <script>
+    // Load YouTube only on a click, so a visit to the page sends nothing to it.
+    document.querySelector('.film').addEventListener('click', (e) => {
+      e.preventDefault();
+      const f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/lYWTSbUcJ-8?autoplay=1';
+      f.title = 'Lofting demo';
+      f.allow = 'autoplay; fullscreen; picture-in-picture';
+      f.allowFullscreen = true;
+      e.currentTarget.replaceWith(f);
+    });
+  </script>
+
   <h2 id="compare">How it compares</h2>
   <p class="narrow">Other tools copy web pages into Figma, and Figma makes one itself. If one of them does what you need, use it.</p>
   <div class="scroll"><table class="compare">
@@ -108,7 +124,7 @@
     <h3>Can it copy a whole site?</h3>
     <p>Yes. Right-click Lofting's button and choose Copy the whole site, or say yes when it offers after you copy a second page from one site. It shows the site's pages, one of each kind, with a preview and how long they'll take. The ones you pick paste as one frame each, side by side.</p>
     <h3>Can I use it from the command line or an AI assistant?</h3>
-    <p>Yes. <code>npx lofting &lt;url&gt;</code> copies a page to your clipboard, and <code>npx lofting mcp</code> lets Claude, Cursor or another AI tool do it for you. It needs Node.js and Google Chrome, and can't copy pages behind a login. The <a href="/features/#cli">features page</a> shows how to set it up.</p>
+    <p>Yes. <code>npx lofting &lt;url&gt;</code> copies a page to your clipboard, and <code>npx lofting mcp</code> lets Claude, Cursor or another AI tool do it for you. It needs Node.js and Google Chrome, and can't copy pages behind a login. The <a href="/features/#cli">features page</a> shows how to set it up. It's <a href="https://www.npmjs.com/package/lofting">on npm</a>, and the code is <a href="https://github.com/Matthew-odea/lofting">on GitHub</a>.</p>
     <h3>How is it different from html.to.design or Figma's own extension?</h3>
     <p>Lofting works in Firefox too, is free with no limit, and can use your library's components. html.to.design can import a page from a link at several screen widths, which Lofting can't. The <a href="#compare">comparison</a> above has the rest.</p>
   </section>
@@ -119,6 +135,6 @@
     <div class="chips"><a href="/features/">A report of where your product has drifted</a><a href="/features/">A Figma file that mirrors what shipped</a><a href="/features/">Your variables too</a></div>
   </section>
 </main>
-<footer><a href="/privacy/">Privacy</a></footer>
+<footer><a href="/privacy/">Privacy</a> · <a href="https://github.com/Matthew-odea/lofting">GitHub</a></footer>
 </body>
 </html>

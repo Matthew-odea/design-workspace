@@ -163,3 +163,10 @@ pre { margin: 16px 0; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 ui-mo
 .pane .term { padding: 12px 16px; background: #14161a; color: #e6e8ec; white-space: pre-wrap; } .term .cmd { color: #ffc93c; }
 .faq h3 { margin-top: 28px; }
 .faq p { margin: 0; }
+/* Home: the demo film, a poster until it's played. */
+.film { display: block; position: relative; margin-top: 24px; border: 2px solid var(--edge); border-radius: 18px; overflow: hidden; box-shadow: 0 6px 0 var(--edge); }
+.film img { display: block; width: 100%; height: auto; }
+.film b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 84px; height: 84px; display: grid; place-items: center; padding-left: 6px; box-sizing: border-box; font-size: 30px; background: var(--button); color: var(--button-fg); border: 2px solid var(--button-fg); border-radius: 50%; box-shadow: 0 4px 0 var(--button-fg); }
+.film:hover b { transform: translate(-50%, calc(-50% + 2px)); box-shadow: 0 2px 0 var(--button-fg); }
+.film-note { margin: 12px 0 0; text-align: center; font-size: 15px; color: var(--soft); }
+iframe[src*="youtube-nocookie"] { display: block; width: 100%; aspect-ratio: 16 / 9; margin-top: 24px; border: 2px solid var(--edge); border-radius: 18px; }

@@ -4,7 +4,7 @@ Copy a web page, or a whole site, into Figma as editable layers: frames, text yo
 layers named after the page's UI components (MUI, shadcn/ui and others).
 
 This is Lofting's command line and MCP server. Lofting is also a browser extension for Chrome and Firefox. See
-[lofting.dev](https://lofting.dev).
+[lofting.dev](https://lofting.dev). The code is on [GitHub](https://github.com/Matthew-odea/lofting).
 
 Needs Node.js 20 or later, and Google Chrome.
 

@@ -10,6 +10,14 @@
     "design"
   ],
   "homepage": "https://lofting.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Matthew-odea/lofting.git",
+    "directory": "tools/capture/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/Matthew-odea/lofting/issues"
+  },
   "author": "Lofting (https://lofting.dev)",
   "license": "UNLICENSED",
   "type": "module",

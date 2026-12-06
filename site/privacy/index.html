@@ -14,7 +14,7 @@
 <header><img src="../icon.png" alt=""><a href="/">Lofting</a></header>
 <main>
   <h1>Lofting: privacy policy</h1>
-  <p>Last updated 28 November 2026.</p>
+  <p>Last updated 6 December 2026.</p>
   <p>Lofting is a browser extension, for Chrome and Firefox, that copies the page you're on to your clipboard as Figma layers.</p>
   <p><strong>What it reads.</strong> When you click its button, it reads the page in that tab: its text, layout, styles, pictures and fonts. To do that it fetches the page's own stylesheets, fonts and pictures again, from the same addresses the page loaded them from, and reads some pictures from your browser's cache. It reads nothing from any other tab, and nothing until you click.</p>
   <p><strong>The whole site, if you choose it.</strong> "Copy the whole site", in the button's right-click menu or offered after you copy a second page from one site, first asks your permission to open that site's pages. Once you allow it, it reads the site's list of pages (its sitemap) or the links on the page you're on, and downloads each of those pages' HTML, as your browser would, to show you a small preview of each, drawn without running the page's scripts. Then it opens the pages you pick, one after another in the same tab, reads each as above, and takes the tab back to the page you were on. It opens no other site. You can remove that permission in the extension's settings.</p>
@@ -27,7 +27,7 @@
   <p><strong>The helper for Mac, if you install it.</strong> The options page offers a small helper program you can install yourself. After a capture it removes, from that copy on your clipboard, the note Chrome adds saying which page the copy came from, so Figma's desktop app accepts your library's components. It runs only when the extension asks it to, reads nothing else, keeps nothing and sends nothing anywhere. Run its installer with <code>--remove</code> to take it off.</p>
   <p><strong>Fonts, with the helper and a library.</strong> When the helper is installed and your library's components can go into the copy, the extension builds the layers itself, and for that it downloads the fonts the page's text uses from Fontsource, a free copy of Google Fonts, at cdn.jsdelivr.net. It asks for each font by its family name and weight ("Roboto", 700), and sends nothing else from the page.</p>
   <p><strong>The command line and MCP server.</strong> Lofting also comes as <code>npx lofting</code>, a command line and MCP server for AI tools. It sends no counts or other data anywhere. It opens the page you name, or that site's pages with <code>--site</code>, in Chrome on your computer, and the copy stays there.</p>
-  <p><strong>This website.</strong> lofting.dev counts its visits with Cloudflare Web Analytics, which sets no cookies and doesn't follow you to other sites.</p>
+  <p><strong>This website.</strong> lofting.dev counts its visits with Cloudflare Web Analytics, which sets no cookies and doesn't follow you to other sites. Its home page has a demo film from YouTube. The page loads nothing from YouTube until you press play; then the film plays from youtube-nocookie.com, YouTube's privacy-enhanced mode, and YouTube's own privacy policy applies to it.</p>
   <p>Lofting is not affiliated with Figma.</p>
   <p><strong>Contact.</strong> Questions: hello@lofting.dev</p>
 </main>

@@ -1,6 +1,6 @@
 # Lofting: privacy policy
 
-Last updated 28 November 2026.
+Last updated 6 December 2026.
 
 Lofting is a browser extension, for Chrome and Firefox, that copies the page you're on to your clipboard as Figma layers.
 
@@ -61,7 +61,9 @@ sends no counts or other data anywhere. It opens the page you name, or that site
 computer, and the copy stays there.
 
 **This website.** lofting.dev counts its visits with Cloudflare Web Analytics, which sets no cookies and doesn't follow
-you to other sites.
+you to other sites. Its home page has a demo film from YouTube. The page loads nothing from YouTube until you press
+play; then the film plays from youtube-nocookie.com, YouTube's privacy-enhanced mode, and YouTube's own privacy policy
+applies to it.
 
 Lofting is not affiliated with Figma.
 
