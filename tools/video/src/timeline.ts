@@ -110,12 +110,13 @@ export const BG: Record<BeatId, string> = {intro: C.yellow, copy: C.blue, paste:
 export const BG_FADE = 12;
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 export const mix = (a: string, b: string, t: number) => '#' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
-export const bgAt = (f: number): string => {
-  const i = BEATS.findIndex((b) => f < E[b.id]);
-  const k = i < 0 ? BEATS.length - 1 : i;
-  const cur = BG[BEATS[k].id];
-  if (k === 0) return cur;
-  const t = Math.min(1, (f - B[BEATS[k].id]) / BG_FADE);
-  const ease = t * t * (3 - 2 * t);
-  return mix(BG[BEATS[k - 1].id], cur, ease);
+/** The colour at frame f, for a list of cuts in order: each one's colour eases in from the last over `BG_FADE` frames. */
+export const fade = (cuts: readonly {at: number; bg: string}[], f: number): string => {
+  let k = 0;
+  while (k + 1 < cuts.length && f >= cuts[k + 1].at) k++;
+  if (k === 0) return cuts[0].bg;
+  const t = Math.min(1, (f - cuts[k].at) / BG_FADE);
+  return mix(cuts[k - 1].bg, cuts[k].bg, t * t * (3 - 2 * t));
 };
+const CUTS = BEATS.map((b) => ({at: B[b.id], bg: BG[b.id]}));
+export const bgAt = (f: number): string => fade(CUTS, f);

@@ -15,9 +15,9 @@ import {BrowserBar, Cursor, Icon, Keycap, Patch, Pic, press, prog, rise} from '.
  * pointer, the UI and the words. Every pixel is a function of the frame: no state, no CSS transitions.
  */
 
-const MONO = 'Menlo, "SF Mono", Consolas, monospace';
+export const MONO = 'Menlo, "SF Mono", Consolas, monospace';
 
-const useFonts = () => {
+export const useFonts = () => {
   const [ready, setReady] = useState(false);
   useEffect(() => void fontsReady.then(() => setReady(true)), []);
   return ready;
@@ -60,7 +60,7 @@ const Ring: React.FC<{r: {x: number; y: number; w: number; h: number}; s: number
   );
 };
 
-const fitSize = (lines: string[], width: number, max: number) =>
+export const fitSize = (lines: string[], width: number, max: number) =>
   Math.min(max, ...lines.map((text) => fitText({text, withinWidth: width, fontFamily: DISPLAY, fontWeight: '700', letterSpacing: '-0.02em', validateFontIsLoaded: true}).fontSize));
 
 const CaptionLine: React.FC<{c: Caption; L: Layout}> = ({c, L}) => {
@@ -92,11 +92,11 @@ const CaptionLine: React.FC<{c: Caption; L: Layout}> = ({c, L}) => {
   );
 };
 
-/** The window the footage plays in: the site's 3px ink border and hard shadow. Slides up after the intro. */
-const Stage: React.FC<{L: Layout; children: React.ReactNode}> = ({L, children}) => {
+/** The window the footage plays in: the site's 3px ink border and hard shadow. Slides up after the intro; `fixed` (the how-to) shows it as is. */
+const Stage: React.FC<{L: Layout; fixed?: boolean; children: React.ReactNode}> = ({L, fixed, children}) => {
   const f = useCurrentFrame();
-  if (f < B.copy || f >= B.end) return null;
-  const enter = prog(f, B.copy, B.copy + DUR.emphasised, EASE.emphasised);
+  if (!fixed && (f < B.copy || f >= B.end)) return null;
+  const enter = fixed ? 1 : prog(f, B.copy, B.copy + DUR.emphasised, EASE.emphasised);
   const {x, y, w, h} = L.stage;
   return (
     <div style={{position: 'absolute', left: x, top: y, width: w, height: h, borderRadius: 18, border: `3px solid ${C.ink}`, boxShadow: `0 10px 0 ${C.ink}`, overflow: 'hidden', background: C.paper, transform: `translateY(${(1 - enter) * 50}px)`, boxSizing: 'content-box', marginLeft: -3, marginTop: -3}}>
@@ -164,12 +164,17 @@ const Terminal: React.FC<{L: Layout}> = ({L}) => {
   );
 };
 
-const EndCard: React.FC<{L: Layout}> = ({L}) => {
+/** The end card's chip and button, the site's chunky style; the how-to's store card uses them too. */
+export const endStyles = (L: Layout): {chip: React.CSSProperties; button: React.CSSProperties} => ({
+  chip: {padding: L.square ? '10px 22px' : '12px 26px', background: C.paper, color: C.ink, fontFamily: BODY, fontWeight: 600, fontSize: L.square ? 34 : 38, border: `3px solid ${C.ink}`, borderRadius: 999, boxShadow: `0 5px 0 ${C.ink}`, whiteSpace: 'nowrap'},
+  button: {padding: '16px 36px', color: C.ink, fontWeight: 600, fontSize: L.square ? 46 : 50, border: `3px solid ${C.ink}`, borderRadius: 14, boxShadow: `0 7px 0 ${C.ink}`, whiteSpace: 'nowrap'},
+});
+
+export const EndCard: React.FC<{L: Layout}> = ({L}) => {
   const f = useCurrentFrame();
   if (f < T.endIn) return null;
   const at = (i: number) => T.endIn + i * 3;
-  const chip: React.CSSProperties = {padding: L.square ? '10px 22px' : '12px 26px', background: C.paper, color: C.ink, fontFamily: BODY, fontWeight: 600, fontSize: L.square ? 34 : 38, border: `3px solid ${C.ink}`, borderRadius: 999, boxShadow: `0 5px 0 ${C.ink}`, whiteSpace: 'nowrap'};
-  const button: React.CSSProperties = {padding: '16px 36px', color: C.ink, fontWeight: 600, fontSize: L.square ? 46 : 50, border: `3px solid ${C.ink}`, borderRadius: 14, boxShadow: `0 7px 0 ${C.ink}`, whiteSpace: 'nowrap'};
+  const {chip, button} = endStyles(L);
   return (
     <AbsoluteFill style={{display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center'}}>
       <div style={{display: 'flex', alignItems: 'center', gap: 26, ...rise(f, at(0), undefined, 40)}}>
@@ -189,16 +194,20 @@ const EndCard: React.FC<{L: Layout}> = ({L}) => {
   );
 };
 
-export const Film: React.FC<{format: Format; audio?: boolean}> = ({format, audio = true}) => {
-  const L = LAYOUTS[format];
+/**
+ * `footage` draws only the window and what plays in it, on a clear background, with no intro, captions or end card:
+ * the how-to (src/HowTo.tsx) plays and holds stretches of it in its own `layout`.
+ */
+export const Film: React.FC<{format: Format; audio?: boolean; footage?: boolean; layout?: Layout}> = ({format, audio = true, footage = false, layout}) => {
+  const L = layout ?? LAYOUTS[format];
   const f = useCurrentFrame();
   const ready = useFonts();
   const badge = f < T.click + 2 ? undefined : f < T.copied - 5 ? {text: '…', color: '#777'} : {text: '✓', color: '#0a7d4f'};
   const box = (r: {x: number; y: number; w: number; h: number}) => ({left: r.x, top: r.y, width: r.w, height: r.h});
   return (
-    <AbsoluteFill style={{background: bgAt(f)}}>
+    <AbsoluteFill style={{background: footage ? undefined : bgAt(f)}}>
       {audio && <Audio src={staticFile('audio/lofting.wav')} />}
-      <Stage L={L}>
+      <Stage L={L} fixed={footage}>
         <Scene beat="copy" L={L} shots={MUI.shots} world={BROWSER}>
           {(s) => (
             <>
@@ -298,9 +307,9 @@ export const Film: React.FC<{format: Format; audio?: boolean}> = ({format, audio
         <Pointer L={L} shots={SITE.shots} world={BROWSER} path={SITE.cursor} click={T.siteClick} hide={E.site - 8} />
         <Pointer L={L} shots={CHOOSE.shots} world={CHOOSER} path={CHOOSE.cursor} click={T.copyClick} hide={E.choose - 8} />
       </Stage>
-      {ready && <Intro L={L} />}
-      {ready && CAPTIONS.map((c) => <CaptionLine key={c.id} c={c} L={L} />)}
-      {ready && <EndCard L={L} />}
+      {ready && !footage && <Intro L={L} />}
+      {ready && !footage && CAPTIONS.map((c) => <CaptionLine key={c.id} c={c} L={L} />)}
+      {ready && !footage && <EndCard L={L} />}
     </AbsoluteFill>
   );
 };

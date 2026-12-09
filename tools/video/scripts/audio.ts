@@ -4,15 +4,19 @@
  * on the backbeat, closed hats in sixteenths, a bassline over four chords, a snare fill into the whole-site section and
  * one last hit on the end card, left to ring out. No pads, plucks, bells or arpeggios. The film makes sense muted.
  * Mastered to -14 LUFS integrated with peaks under -1 dBFS. Writes public/audio/lofting.wav (kept out of git).
- *   npx tsx scripts/audio.ts
+ * With `howto`, a calmer bed for the how-to (src/howto.ts) at its length: kick, clap and bass only, no selling-point
+ * stabs, fill, hats or clicks, the end hit on its end card, at -20 LUFS. Writes public/audio/lofting-howto.wav.
+ *   npx tsx scripts/audio.ts [howto]
  */
 import {mkdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {HOWTO_TOTAL, STEP} from '../src/howto';
 import {B, BEAT, CLICKS, FPS, INTRO, TOTAL} from '../src/timeline';
 import {loudness, peakDb, SR, wav} from './sound';
 
-const LEN = Math.ceil((TOTAL / FPS) * SR);
+const HOWTO = process.argv.includes('howto');
+const LEN = Math.ceil(((HOWTO ? HOWTO_TOTAL : TOTAL) / FPS) * SR);
 const L = new Float32Array(LEN);
 const R = new Float32Array(LEN);
 const beatSec = BEAT / FPS; // 0.5 s
@@ -108,8 +112,8 @@ const note = (t0: number, dur: number, m: number, amp = 1, decay = 0) => {
 };
 
 // The grid. Beats from 0 at frame 0; the end card's hit is the last.
-const END = beatOf(B.end);
-const FILL = beatOf(B.site) - 2; // two beats of fill into "Or copy the whole site."
+const END = beatOf(HOWTO ? STEP.end.from : B.end);
+const FILL = HOWTO ? -Infinity : beatOf(B.site) - 2; // two beats of fill into "Or copy the whole site."
 const ROOTS = [33, 29, 36, 31]; // A, F, C, G, a bar each
 // One bar of bass in eighths: root, root, octave, root; root, fifth, octave, ghost.
 const RIFF = [0, 0, 12, 0, 0, 7, 12, 0];
@@ -118,13 +122,13 @@ const RIFF_AMP = [1, 0.6, 0.8, 0.7, 1, 0.7, 0.8, 0.45];
 for (let b = 0; b < END; b++) {
   const t = at(b);
   const inFill = b >= FILL && b < FILL + 2;
-  const intro = b < beatOf(B.copy);
+  const intro = !HOWTO && b < beatOf(B.copy);
   // Kick on every beat (four on the floor), pulled back during the fill's second beat for the snare roll.
   if (!(inFill && b === FILL + 1)) kick(t, intro ? 0.9 : 1);
   // Clap on the backbeat, from the first selling point.
   if (b % 2 === 1 && !inFill) clap(t, intro ? 0.8 : 1);
   // Hats: eighths in the intro, sixteenths after; open hat on the off-beat once the whole-site section starts.
-  for (let s = 0; s < 4; s++) {
+  for (let s = 0; s < 4 && !HOWTO; s++) {
     if (intro && s % 2 === 1) continue;
     const accent = s === 2 ? 1 : s === 0 ? 0.55 : 0.4;
     const open = s === 2 && b >= beatOf(B.site) && !inFill;
@@ -147,12 +151,12 @@ for (let b = 0; b < END; b++) {
   }
 }
 // The selling points: each lands with a bass stab an octave up, on its beat.
-for (const f of INTRO.points) note(at(beatOf(f)), 0.18, 45, 0.8);
+if (!HOWTO) for (const f of INTRO.points) note(at(beatOf(f)), 0.18, 45, 0.8);
 // The end card: one hit on the downbeat, kick, clap and a long low A, then nothing.
 kick(at(END), 1.1);
 clap(at(END), 0.9);
 note(at(END), 1.8, 33, 1.2, 2.2); // dies away over about a second and a half
-for (const f of CLICKS) tick(f / FPS);
+if (!HOWTO) for (const f of CLICKS) tick(f / FPS);
 
 // Duck the bass under each kick, then mix it in.
 for (const k of kicks) {
@@ -163,6 +167,7 @@ for (let i = 0; i < LEN; i++) add(i, bass[i]);
 
 // Master: gentle saturation, then gain to -14 LUFS and a look-ahead limiter at -1.5 dBFS, twice to settle.
 for (let i = 0; i < LEN; i++) (L[i] = Math.tanh(L[i] * 0.9)), (R[i] = Math.tanh(R[i] * 0.9));
+const TARGET = HOWTO ? -20 : -14;
 const ceiling = 10 ** (-1.5 / 20);
 const limit = () => {
   const look = Math.floor(0.004 * SR);
@@ -178,12 +183,12 @@ const limit = () => {
   }
 };
 for (let pass = 0; pass < 3; pass++) {
-  const gain = 10 ** ((-14 - loudness(L, R)) / 20);
+  const gain = 10 ** ((TARGET - loudness(L, R)) / 20);
   for (let i = 0; i < LEN; i++) (L[i] *= gain), (R[i] *= gain);
   limit();
 }
 
-const out = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/audio/lofting.wav');
+const out = path.join(path.dirname(fileURLToPath(import.meta.url)), `../public/audio/lofting${HOWTO ? '-howto' : ''}.wav`);
 mkdirSync(path.dirname(out), {recursive: true});
 writeFileSync(out, wav(L, R));
 console.log(`wrote ${out} (${(LEN / SR).toFixed(2)} s, ${loudness(L, R).toFixed(1)} LUFS, peak ${peakDb(L, R).toFixed(1)} dBFS)`);

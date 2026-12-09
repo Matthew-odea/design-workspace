@@ -1,6 +1,8 @@
 // Everything to ship, into ../../out/video/: the sound, both cuts as H.264 MP4s, a poster for each, a contact sheet and a
 // picture of the sound.
-//   node scripts/deliver.mjs [render|stills|all]
+//   node scripts/deliver.mjs [render|stills|all|howto]
+// `howto` (npm run deliver:howto) makes the how-to instead: its sound, lofting-howto-16x9.mp4, its thumbnail and a contact
+// sheet of a frame from each step.
 // One render at a time, two frames at once: this Mac has 8 GB (see the repo's CLAUDE.md). bt709 makes plain yuv420p
 // (TV range); without it the JPEG frames come out as full-range yuvj420p, which some upload pipelines mishandle.
 import { execFileSync } from 'node:child_process';
@@ -13,6 +15,15 @@ const run = (cmd, args) => {
   console.log(`\n$ ${cmd} ${args.join(' ')}`);
   execFileSync(cmd, args, { stdio: 'inherit' });
 };
+if (mode === 'howto') {
+  const sheet = JSON.parse(execFileSync('npx', ['tsx', '-e', "import {SHEET} from './src/howto'; console.log(JSON.stringify(SHEET))"], { encoding: 'utf8' }));
+  run('npx', ['tsx', 'scripts/audio.ts', 'howto']);
+  run('npx', ['remotion', 'render', 'src/index.ts', 'HowTo-16x9', `${OUT}lofting-howto-16x9.mp4`, '--codec=h264', '--crf=20', '--pixel-format=yuv420p', '--color-space=bt709', '--audio-codec=aac', '--audio-bitrate=192k', '--concurrency=2', '--log=error']);
+  run('npx', ['remotion', 'still', 'src/index.ts', 'HowTo-thumb', `${OUT}lofting-howto-thumb.png`, '--log=error']);
+  run('node', ['scripts/stills.mjs', 'HowTo-16x9', sheet.join(','), `${OUT}lofting-howto-contact-sheet.png`]);
+  process.exit(0);
+}
+
 // The frames the poster and the contact sheet show, from the beat sheet.
 const { POSTER, sheet } = JSON.parse(execFileSync('npx', ['tsx', '-e', "import {POSTER, T, B, INTRO, TOTAL} from './src/timeline'; console.log(JSON.stringify({POSTER, sheet: [B.intro + 20, INTRO.points[4] + 20, T.click - 10, T.doneRing + 10, T.land + 20, T.rings[3] + 10, T.typed + 5, T.popup + 5, T.cards + 27, T.copyClick + 5, T.listRing + 15, T.near + 35, T.out[0] + 5, T.mcp + 17, T.endIn + 20, TOTAL - 5]}))"], { encoding: 'utf8' }));
 

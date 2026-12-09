@@ -19,6 +19,7 @@ npm test                      # beat sheet on the music's grid, captions, text s
 npm run typecheck
 npm run dev                   # Remotion Studio (run `npm run audio` first, for the sound)
 npm run deliver               # sound, both MP4s, two posters and a contact sheet -> ../../out/video/
+npm run deliver:howto         # the how-to: its sound, lofting-howto-16x9.mp4, its thumbnail and a contact sheet -> ../../out/video/
 npm run stills -- Demo-1x1 100,300,500   # any frames, as a contact sheet in ../../out/video/
 node scripts/framediff.mjs ../../out/video/lofting-demo-16x9.mp4            # the biggest frame-to-frame changes, to find jumps
 node scripts/framediff.mjs ../../out/video/lofting-demo-16x9.mp4 --static   # fails on any still stretch over 0.7 s before the end card
@@ -26,7 +27,8 @@ npx tsx scripts/sound-check.ts ../../out/video/lofting-demo-16x9.mp4        # lo
 npx tsx scripts/sync-check.ts                 # renders 3 s small and fails if Remotion puts the sound more than 2 ms off time
 ```
 
-Compositions: `Demo-16x9` (1920x1080) and `Demo-1x1` (1080x1080), from one scene tree. The deliver script renders one
+Compositions: `Demo-16x9` (1920x1080) and `Demo-1x1` (1080x1080), from one scene tree; `HowTo-16x9` and its thumbnail
+`HowTo-thumb` (1280x720), below. The deliver script renders one
 cut at a time with `--concurrency=2`, as this Mac has 8 GB, with the sound as AAC. Remotion needs to be 4.0.530 or
 later: older versions dropped the AAC encoder's start-up delay, so the sound played 42.7 ms late and every beat landed
 late (`scripts/sync-check.ts` catches it). It runs the still-stretch and sound checks on the result and draws `out/video/lofting-demo-sound.png` (waveform over spectrogram, beat grid and cuts marked).
@@ -40,6 +42,7 @@ late (`scripts/sync-check.ts` catches it). It runs the still-stretch and sound c
 | `src/camera.ts` | The camera: still on each shot, cuts between them, one slow push-in allowed |
 | `src/Film.tsx` | The film: the intro, the window, a scene per beat, the terminal, captions, pointer, end card |
 | `src/ui.tsx`, `src/tokens.ts`, `src/fonts.ts`, `src/layouts.ts` | Pieces, the site's colours and type, motion curves, and each cut's layout |
+| `src/howto.ts`, `src/HowToFilm.tsx` | The how-to's steps and the stretches of the demo each one plays or holds; the how-to film and its thumbnail |
 | `scripts/audio.ts` | The sound, synthesised from code (no samples) on the film's beat grid |
 | `scripts/sound.ts`, `scripts/sound-check.ts` | WAV in and out and a BS.1770 loudness meter; the check on level, beat and cuts |
 | `scripts/sync-check.ts` | The check that Remotion's render plays the sound on time |
@@ -109,3 +112,27 @@ and sine, ducked under each kick) plays an eighth-note riff over A, F, C and G a
 each selling point. Two beats of rising snare roll lead into "Or copy the whole site." The end card gets one last kick,
 clap and low A that dies away over about a second and a half. A quiet tick on each click. No pads, plucks, bells or
 arpeggios. Mastered to -14 LUFS integrated (BS.1770, measured in code), sample peak -1.7 dBFS in the MP4s.
+
+## How-to
+
+"How to copy a website into Figma", a 65-second YouTube how-to made from the same footage. It plays the demo's footage
+(`Film` with `footage`, no intro, captions or end card) a stretch at a time and holds on frames in between, so the camera
+stays still and each step stays up for 5 to 7 seconds, long enough to read its caption twice. A numbered caption is the
+only words, so it works with the sound off. It opens on a 3-second title card ("Free, with the Lofting extension for
+Chrome and Firefox") and ends on the demo's end card for 4 seconds. Each step changes the background colour, as in the demo.
+
+1. Add Lofting to Chrome or Firefox from its store page. (A card naming the two stores: there is no store footage.)
+2. Open the page you want to copy. Pages behind a login work too. (MUI's dashboard.)
+3. Click the Lofting button and wait for the tick.
+4. In Figma, press ⌘V. On Windows it's Ctrl+V.
+5. The page lands as a frame, with layers named after their components.
+6. The text stays editable.
+7. To copy more than one page, right-click the button and choose Copy the whole site. (The footage shows the pop-up's offer.)
+8. Pick the pages you want from the previews.
+9. Each page pastes as its own frame.
+10. It also runs from a terminal: npx lofting followed by the address.
+
+`npx tsx scripts/audio.ts howto` makes its sound: the demo's kick, clap and bass at the how-to's length, without the
+selling-point stabs, the snare roll, the hats or the clicks, at -20 LUFS. The thumbnail is "Website → Figma" on the
+site's yellow beside the MUI dashboard pasted into Figma. `src/__tests__/howto.test.ts` checks the steps are in order with
+no gaps, each at least 4.5 seconds, the whole under 70, and every caption fits above the window at the size floor.
