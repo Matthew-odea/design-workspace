@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Lofting",
+  "name": "Lofting for Figma: copy any website",
   "version": "0.3.1",
-  "description": "Copies the whole page as editable Figma layers. Paste into Figma with Cmd+V.",
+  "description": "Copy a web page, or a whole site, into Figma as editable layers. Click the button, then paste into Figma.",
   "permissions": [
     "activeTab",
     "scripting",

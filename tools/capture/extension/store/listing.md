@@ -5,17 +5,18 @@ to be hosted at a public URL first; the dashboard asks for the link.
 
 ## Name
 
-Lofting
+Lofting for Figma: copy any website
 
 Lofting is the product's name (Matt, 14 Nov 2026), chosen so it can grow past capture; the site will be lofting.dev.
 Figma's trademark guidelines say not to put "Figma" in a product name or domain, and allow saying a product is "for
 Figma" (https://www.figma.com/using-the-figma-brand/), so the name leaves it out and the description says what it
 works with. The extension is called plain "Lofting" for now (Matt, 15 Nov 2026); that may change if more products
-are added. The description's last line says it isn't Figma's.
+are added. From 0.3.2 (9 Dec 2026, Matt asked for search words in the store name) it is "Lofting for Figma: copy
+any website", the "for Figma" form Figma's guidelines allow; the toolbar button still says plain "Lofting". The description's last line says it isn't Figma's.
 
 ## Short description (132 characters at most)
 
-Copies the whole page as editable Figma layers. Click the button, then paste into Figma with Cmd+V.
+Copy a web page, or a whole site, into Figma as editable layers. Click the button, then paste into Figma.
 
 ## Description
 
