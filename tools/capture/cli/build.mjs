@@ -15,11 +15,11 @@ rmSync(dist, { recursive: true, force: true });
 const page = await build({ entryPoints: [`${here}../extension/tab.mjs`], bundle: true, format: 'iife', globalName: '__capture', platform: 'browser', outfile: `${dist}/page.js`, minifyWhitespace: true, minifySyntax: true, legalComments: 'none', metafile: true, logLevel: 'warning' });
 const cli = await build({
   entryPoints: [`${here}src/cli.mjs`], bundle: true, format: 'esm', platform: 'node', target: 'node20', outfile: `${dist}/lofting.mjs`,
-  packages: 'external', // its dependencies install with it; only our own files are bundled
+  external: ['playwright-core'], // the MCP SDK and zod are bundled in, so npx installs one package and starts well inside Claude Code's 30 s limit
   banner: { js: '#!/usr/bin/env node' }, define: { VERSION: JSON.stringify(version) }, metafile: true, logLevel: 'warning',
 });
 
-// The open-source code bundled in (fontkit and what it uses), with each one's licence, as their licences ask.
+// The open-source code bundled in (fontkit, the MCP SDK, zod and what they use), with each one's licence, as their licences ask.
 const bundled = new Set();
 for (const input of Object.keys({ ...page.metafile.inputs, ...cli.metafile.inputs })) {
   const m = input.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//);
@@ -32,4 +32,4 @@ const notices = [...bundled].sort().map((dir) => {
   const text = file ? readFileSync(file, 'utf8').trim() : `${pkg.license} licence, by ${author}. Its package has no licence file.`;
   return `${pkg.name}@${pkg.version} (${pkg.license})\n\n${text}`;
 });
-writeFileSync(`${dist}/THIRD-PARTY-LICENSES.txt`, `Lofting's page script bundles this open-source code.\n\n${notices.join(`\n\n${'-'.repeat(72)}\n\n`)}\n`);
+writeFileSync(`${dist}/THIRD-PARTY-LICENSES.txt`, `Lofting bundles this open-source code.\n\n${notices.join(`\n\n${'-'.repeat(72)}\n\n`)}\n`);
