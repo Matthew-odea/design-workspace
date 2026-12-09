@@ -1,0 +1,21 @@
+{
+  "name": "lofting",
+  "version": "0.1.0",
+  "description": "Copy a web page, or a whole site, into Figma as editable layers. Ask Claude to copy a page, then paste into Figma.",
+  "author": {
+    "name": "Lofting",
+    "url": "https://lofting.dev"
+  },
+  "homepage": "https://lofting.dev/html-to-figma/",
+  "repository": "https://github.com/Matthew-odea/lofting",
+  "keywords": [
+    "figma",
+    "html-to-figma",
+    "website-to-figma",
+    "design"
+  ],
+  "icon": "https://lofting.dev/icon.png",
+  "documentationUrl": "https://lofting.dev/html-to-figma/",
+  "supportUrl": "https://github.com/Matthew-odea/lofting/issues",
+  "privacyPolicyUrl": "https://lofting.dev/privacy/"
+}

@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "lofting": { "command": "npx", "args": ["-y", "lofting", "mcp"] }
+  }
+}

@@ -57,7 +57,13 @@ You paste the copy into Figma yourself, with Cmd+V. Add it to your tool's MCP se
 }
 ```
 
-In Claude Code:
+In Claude Code, install it as a plugin:
+
+```sh
+/plugin install lofting --marketplace Matthew-odea/lofting
+```
+
+Or add the server on its own:
 
 ```sh
 claude mcp add lofting -- npx -y lofting mcp

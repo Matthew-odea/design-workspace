@@ -1,0 +1,12 @@
+{
+  "name": "lofting",
+  "description": "Lofting for Claude Code: copy web pages into Figma as editable layers.",
+  "owner": { "name": "Lofting", "url": "https://lofting.dev" },
+  "plugins": [
+    {
+      "name": "lofting",
+      "source": "./tools/capture/cli",
+      "description": "Copy a web page, or a whole site, into Figma as editable layers. Ask Claude to copy a page, then paste into Figma."
+    }
+  ]
+}
