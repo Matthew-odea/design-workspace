@@ -5,7 +5,10 @@
 - Hacker News: account `lofting` made, but the Show HN was refused: HN isn't taking Show HNs from new accounts for now (its page `/showlim`, "become a good contributor, and then it will be fine to post an occasional Show HN"). No page names a karma or age threshold. Its guidelines forbid "generated text or AI-edited text" and automated posting (https://news.ycombinator.com/newsguidelines.html, read 6 Dec 2026), so the account can't be warmed up by Claude, and the rewritten first comment below can't be used there as it is: Matt would need to write it, and to build the account's history himself. Not posted.
 - r/FigmaDesign: posted by `lofting_dev` with the square film, flair "design feedback" (the only flair that fits; the rules ban your own work as "inspiration"), https://www.reddit.com/r/FigmaDesign/comments/1ye4ifo/. Reddit's site-wide spam filter removed it at once, which is usual for a new account; the moderators were sent a message asking them to approve it, with answers to the questions their bot asks of feedback posts. The text posted is below as "Posted text".
 - Figma forum: posted in Showcase Your Work as a Conversation, by `lofting`, a new Figma account for hello@lofting.dev (password in the keychain as "Figma: hello@lofting.dev (Lofting)"), with the pasted-page screenshot and the whole-site picture: https://forum.figma.com/showcase-your-work-14/free-browser-extension-that-pastes-web-pages-into-figma-as-editable-layers-60748. Visible signed out. Text as posted is below.
-- YouTube: the 16:9 film is public at https://youtu.be/lYWTSbUcJ-8, on a new channel "Lofting" (@lofting_dev) under the Lofting Google account.
+- YouTube: the 16:9 film is public at https://youtu.be/lYWTSbUcJ-8, on a new channel "Lofting" (@lofting_dev) under the Lofting Google account. A step-by-step how-to, "How to copy a website into Figma (free, no plugin)", is public there too since 9 Dec 2026: https://youtu.be/KD-O_AOhlAE (built with `npm run deliver:howto` in `tools/video`), with chapters and links in its description. Its custom thumbnail (`out/video/lofting-howto-thumb.png`) isn't set: YouTube allows custom thumbnails only once the channel verifies a phone number, which needs Matt's phone.
+- r/FigmaDesign, 9 Dec 2026: the post was still hidden (not among the subreddit's newest 100, which reach back to 26 Oct), so `lofting_dev` answered AutoModerator's four questions in a comment on it (text below).
+- r/SideProject: posted 9 Dec 2026 by `lofting_dev`, in the subreddit's "[Project name] - [Short description]" title format, https://www.reddit.com/r/SideProject/comments/1ygfkuq/ (text below). Reddit's spam filter held it as well. A message asking the moderators to look was sent from new Reddit's compose page, which cleared after Send both times it was tried, but the message doesn't show under sent, so whether it went once, twice or not at all isn't known. Old Reddit's submit and compose pages ask for a captcha; new Reddit's don't.
+- r/webdev: drafted below for Showoff Saturday, the only day the subreddit allows posts about your own project. Not posted: the next Saturday is 12 Dec 2026.
 - Product Hunt: scheduled for Tue 8 Dec 2026 (moved from 15 Dec on 7 Dec, Matt's choice; Product Hunt marks the day "Standard Capital Day"), live from 12:01 am Pacific (7:01 pm the same day in Sydney), by a new account for hello@lofting.dev (made through Google; profile name Matt O'Dea, @matt_o_dea) as maker. 15 Dec was my first pick, a week after the first posts; Product Hunt lets the date change until the day. Name, tagline and description as drafted below (the description lightly reworded), the logo, five gallery pictures (the preview picture, both store screenshots and the two whole-site pictures, padded to 1270x760), the YouTube film, tags Design Tools and Chrome Extensions (Product Hunt has no Figma tag), pricing Free, links to both stores and the npm page, and the first comment as posted below. Edit it at https://www.producthunt.com/posts/new/SFBCQ5XAANC3QHTYON7BVFRL2U7QDSTSWR. Be around that day to answer comments. By 9 Dec 02:30 UTC (still 8 Dec in Pacific time): 2 upvotes, 3 followers, no comments; the site's Web Analytics shows no visit referred by Product Hunt. The r/FigmaDesign post had 1 point and only AutoModerator's comment (seen signed in as its author, so whether others can see it wasn't confirmed); the Figma forum post had 10 views and no replies.
 
 Drafts first written for Matt to post himself. First written 18 Nov 2026, updated for 0.3.0 on 28 Nov 2026, once
@@ -269,3 +272,40 @@ The Product Hunt first comment, as scheduled:
 > What it doesn't do yet: Safari, and in Firefox a panel that scrolls inside the page gets cut off where it ends on screen. Rotated elements paste unrotated.
 >
 > It's free with no limit, and it's just me working on it. I'd really like to hear which pages come out wrong.
+
+## Posted text (9 Dec 2026)
+
+The r/FigmaDesign comment answering AutoModerator:
+
+> answering the bot's four questions:
+>
+> 1. it's for designers who want real screens from a live product in figma, and for devs handing a built page back to design.
+> 2. the goal is to get a page into figma as layers you can edit, so nobody has to redraw it.
+> 3. i'd like feedback on how close the paste looks to the page on sites you use, whether the layer names (like Button / contained) help or just add noise, and which sites break it.
+> 4. it's live and free on the chrome and firefox stores (version 0.3), so this is feedback on a working tool rather than a mockup.
+
+The r/SideProject post, titled "Lofting - a free extension that copies any web page, or a whole site, into Figma as editable layers":
+
+> i made this because getting real app screens into figma meant redrawing them by hand, and the tools that did it were clunky or paid.
+>
+> you click the button on any page, wait for the tick, then paste into figma. you get frames, text you can edit, images and icons. if the site is built with MUI, shadcn/ui, Ant, Bootstrap, Mantine or Chakra, the layers are named after the components. it also copies whole sites: it reads the sitemap, shows you one page of each kind, and pastes the ones you pick side by side.
+>
+> there's a command line version too (npx lofting <url>) and an MCP server, so claude or cursor can grab pages for you.
+>
+> it's free with no account, and the copy only goes to your clipboard. it's been out about three weeks and has 7 users on chrome, so i'd like feedback on two things: which sites it gets wrong, and whether the whole-site copy is useful or a party trick.
+>
+> chrome, firefox and the how-to video links followed.
+
+## r/webdev Showoff Saturday (draft, not posted)
+
+Post on a Saturday only, with the title starting "[Showoff Saturday]".
+
+Title: [Showoff Saturday] I made a free extension that copies any web page into Figma as editable layers
+
+> i built this to stop redrawing app screens in figma. you click the button on a page and wait for the tick. then you paste into figma and get frames, editable text, images and icons, with layers named after the components when the site uses MUI, shadcn/ui, Ant, Bootstrap, Mantine or Chakra.
+>
+> the part that might interest people here: it copies the page in figma's own web capture format, so figma builds the layers itself and there's no plugin. it works on logged-in pages and localhost because it reads what your browser already has open. there's also npx lofting <url> for the terminal, and an MCP server.
+>
+> chrome and firefox, free, no account. i'd like to hear which sites break it.
+>
+> https://lofting.dev
