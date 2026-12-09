@@ -27,9 +27,9 @@
 Copied "MUI: A popular React UI framework" in 4.8 s: 1,187 layers.</pre>
 
   <h2>From an AI assistant</h2>
-  <p><code>npx lofting mcp</code> runs an MCP server, so Claude, Cursor or another AI tool can copy pages for you. You still do the paste. In Claude Code, add it with:</p>
-  <pre>$ claude mcp add lofting -- npx -y lofting mcp</pre>
-  <p>Other tools take the same command in their MCP settings. The <a href="/features/#cli">features page</a> shows the settings file.</p>
+  <p><code>npx lofting mcp</code> runs an MCP server, so Claude, Cursor or another AI tool can copy pages for you. You still do the paste. In Claude Code, install it as a plugin:</p>
+  <pre>/plugin install lofting --marketplace Matthew-odea/lofting</pre>
+  <p>Or add the server on its own with <code>claude mcp add lofting -- npx -y lofting mcp</code>. Other tools take the same command in their MCP settings. The <a href="/features/#cli">features page</a> shows the settings file.</p>
 
   <h2>What the conversion keeps</h2>
   <p>Lofting copies the page in Figma's own web capture format, and Figma builds the layers from it. You get frames, editable text, images and icons, for the whole page rather than only the part on screen. Where the page uses MUI, shadcn/ui, Ant Design, Bootstrap, Mantine or Chakra, layers are named after their components. If your Figma library has components with the same names, they paste as instances of yours. In Figma's desktop app that needs a small helper, which is Mac only for now.</p>
