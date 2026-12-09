@@ -4,7 +4,7 @@
     {
       "path": "tools/capture/cli/package.json",
       "type": "json",
-      "params": { "property": "version", "post_release_value": "0.1.4" }
+      "params": { "property": "version", "post_release_value": "0.1.5" }
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.Matthew-odea/lofting",
+  "name": "dev.lofting/lofting",
   "description": "Copy a web page, or a whole site, into Figma as editable layers, from Claude or another AI tool.",
   "repository": {
     "url": "https://github.com/Matthew-odea/lofting",
@@ -8,12 +8,12 @@
     "id": "1422857950",
     "subfolder": "tools/capture/cli"
   },
-  "version": "0.1.3",
+  "version": "0.1.4",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "lofting",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "transport": {
         "type": "stdio"
       },

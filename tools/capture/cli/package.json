@@ -2,7 +2,7 @@
   "name": "lofting",
   "version": "0.1.4",
   "description": "Copy a web page, or a whole site, into Figma as editable layers. A command line and an MCP server.",
-  "mcpName": "io.github.Matthew-odea/lofting",
+  "mcpName": "dev.lofting/lofting",
   "keywords": [
     "figma",
     "html-to-figma",
