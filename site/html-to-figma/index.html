@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML to Figma: turn a web page into editable Figma layers</title>
+<link rel="canonical" href="https://lofting.dev/html-to-figma/">
+<meta name="description" content="Convert HTML to Figma for free: from a browser extension for Chrome and Firefox, from the command line with npx lofting, or from an AI assistant through its MCP server.">
+<meta property="og:title" content="HTML to Figma, free">
+<meta property="og:description" content="Turn a web page into editable Figma layers from your browser, a terminal or an AI assistant.">
+<meta property="og:image" content="https://lofting.dev/og.png">
+<meta property="og:url" content="https://lofting.dev/html-to-figma/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../style.css">
+<body class="home">
+<header><img src="../icon.png" alt=""><a href="/">Lofting</a><nav><a href="/features/">Features</a><a href="/#compare">Compare</a><a href="/privacy/">Privacy</a></nav></header>
+<main>
+  <h1>HTML to Figma</h1>
+  <p>Lofting turns a web page into Figma layers. It works from the page as your browser draws it, after the CSS and scripts have run, so pages built with React, Vue or any other framework come out looking as they do on screen. It's free, and you can run it three ways.</p>
+
+  <h2>From your browser</h2>
+  <p>The extension for <a href="https://chromewebstore.google.com/detail/bmjakekghfkgkamicoldfpnbkopfdfli">Chrome</a> and <a href="https://addons.mozilla.org/en-US/firefox/addon/lofting/">Firefox</a> copies the page you're on. Click its button, wait for the tick, then paste into Figma with Cmd+V. Pages behind a login work, because it reads what your browser already has open. The <a href="/copy-website-to-figma/">step-by-step guide</a> has pictures.</p>
+
+  <h2>From a terminal</h2>
+  <p><code>npx lofting &lt;url&gt;</code> makes the same copy from a Chrome window you don't see and puts it on your clipboard. Add <code>--site</code> to copy the whole site. It needs Node.js and Google Chrome. Its Chrome isn't signed in to anything, so use the extension for pages behind a login.</p>
+  <pre>$ npx lofting https://mui.com/material-ui/getting-started/templates/dashboard/
+Copied "MUI: A popular React UI framework" in 4.8 s: 1,187 layers.</pre>
+
+  <h2>From an AI assistant</h2>
+  <p><code>npx lofting mcp</code> runs an MCP server, so Claude, Cursor or another AI tool can copy pages for you. You still do the paste. In Claude Code, add it with:</p>
+  <pre>$ claude mcp add lofting -- npx -y lofting mcp</pre>
+  <p>Other tools take the same command in their MCP settings. The <a href="/features/#cli">features page</a> shows the settings file.</p>
+
+  <h2>What the conversion keeps</h2>
+  <p>Lofting copies the page in Figma's own web capture format, and Figma builds the layers from it. You get frames, editable text, images and icons, for the whole page rather than only the part on screen. Where the page uses MUI, shadcn/ui, Ant Design, Bootstrap, Mantine or Chakra, layers are named after their components. If your Figma library has components with the same names, they paste as instances of yours. In Figma's desktop app that needs a small helper, which is Mac only for now.</p>
+  <p>The copy goes to your clipboard and nowhere else. The extension sends one anonymous count for each capture, and you can turn that off. The <a href="/privacy/">privacy policy</a> says what's in it.</p>
+
+  <p><a class="button" href="https://chromewebstore.google.com/detail/bmjakekghfkgkamicoldfpnbkopfdfli">Add to Chrome</a> <a class="button" href="https://addons.mozilla.org/en-US/firefox/addon/lofting/">Add to Firefox</a></p>
+  <p class="note">It's <a href="https://www.npmjs.com/package/lofting">on npm</a>, and the code is <a href="https://github.com/Matthew-odea/lofting">on GitHub</a>.</p>
+</main>
+<footer><a href="/">Lofting</a> · <a href="/privacy/">Privacy</a> · <a href="https://github.com/Matthew-odea/lofting">GitHub</a></footer>
+</body>
+</html>
