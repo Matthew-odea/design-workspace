@@ -5,18 +5,20 @@
  * one last hit on the end card, left to ring out. No pads, plucks, bells or arpeggios. The film makes sense muted.
  * Mastered to -14 LUFS integrated with peaks under -1 dBFS. Writes public/audio/lofting.wav (kept out of git).
  * With `howto`, a calmer bed for the how-to (src/howto.ts) at its length: kick, clap and bass only, no selling-point
- * stabs, fill, hats or clicks, the end hit on its end card, at -20 LUFS. Writes public/audio/lofting-howto.wav.
- *   npx tsx scripts/audio.ts [howto]
+ * stabs, fill, hats or clicks, the end hit on its end card, at -20 LUFS. Writes public/audio/lofting-howto.wav;
+ * `howto-short` does the same at the Short's length and writes public/audio/lofting-howto-short.wav.
+ *   npx tsx scripts/audio.ts [howto|howto-short]
  */
 import {mkdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {HOWTO_TOTAL, STEP} from '../src/howto';
+import {HOWTO_CUTS} from '../src/howto';
 import {B, BEAT, CLICKS, FPS, INTRO, TOTAL} from '../src/timeline';
 import {loudness, peakDb, SR, wav} from './sound';
 
-const HOWTO = process.argv.includes('howto');
-const LEN = Math.ceil(((HOWTO ? HOWTO_TOTAL : TOTAL) / FPS) * SR);
+const HOWTO = process.argv[2]?.startsWith('howto');
+const CUT = HOWTO_CUTS[process.argv[2] === 'howto-short' ? '9x16' : '16x9'];
+const LEN = Math.ceil(((HOWTO ? CUT.total : TOTAL) / FPS) * SR);
 const L = new Float32Array(LEN);
 const R = new Float32Array(LEN);
 const beatSec = BEAT / FPS; // 0.5 s
@@ -112,7 +114,7 @@ const note = (t0: number, dur: number, m: number, amp = 1, decay = 0) => {
 };
 
 // The grid. Beats from 0 at frame 0; the end card's hit is the last.
-const END = beatOf(HOWTO ? STEP.end.from : B.end);
+const END = beatOf(HOWTO ? CUT.step.end.from : B.end);
 const FILL = HOWTO ? -Infinity : beatOf(B.site) - 2; // two beats of fill into "Or copy the whole site."
 const ROOTS = [33, 29, 36, 31]; // A, F, C, G, a bar each
 // One bar of bass in eighths: root, root, octave, root; root, fifth, octave, ghost.
@@ -188,7 +190,7 @@ for (let pass = 0; pass < 3; pass++) {
   limit();
 }
 
-const out = path.join(path.dirname(fileURLToPath(import.meta.url)), `../public/audio/lofting${HOWTO ? '-howto' : ''}.wav`);
+const out = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public', HOWTO ? CUT.audio : 'audio/lofting.wav');
 mkdirSync(path.dirname(out), {recursive: true});
 writeFileSync(out, wav(L, R));
 console.log(`wrote ${out} (${(LEN / SR).toFixed(2)} s, ${loudness(L, R).toFixed(1)} LUFS, peak ${peakDb(L, R).toFixed(1)} dBFS)`);

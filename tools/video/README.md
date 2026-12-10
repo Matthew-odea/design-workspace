@@ -20,6 +20,7 @@ npm run typecheck
 npm run dev                   # Remotion Studio (run `npm run audio` first, for the sound)
 npm run deliver               # sound, both MP4s, two posters and a contact sheet -> ../../out/video/
 npm run deliver:howto         # the how-to: its sound, lofting-howto-16x9.mp4, its thumbnail and a contact sheet -> ../../out/video/
+npm run deliver:howto-short   # the how-to's YouTube Short: its sound, lofting-howto-short.mp4 and a contact sheet -> ../../out/video/
 npm run stills -- Demo-1x1 100,300,500   # any frames, as a contact sheet in ../../out/video/
 node scripts/framediff.mjs ../../out/video/lofting-demo-16x9.mp4            # the biggest frame-to-frame changes, to find jumps
 node scripts/framediff.mjs ../../out/video/lofting-demo-16x9.mp4 --static   # fails on any still stretch over 0.7 s before the end card
@@ -28,7 +29,7 @@ npx tsx scripts/sync-check.ts                 # renders 3 s small and fails if R
 ```
 
 Compositions: `Demo-16x9` (1920x1080) and `Demo-1x1` (1080x1080), from one scene tree; `HowTo-16x9` and its thumbnail
-`HowTo-thumb` (1280x720), below. The deliver script renders one
+`HowTo-thumb` (1280x720), and its YouTube Short `HowTo-9x16` (1080x1920), below. The deliver script renders one
 cut at a time with `--concurrency=2`, as this Mac has 8 GB, with the sound as AAC. Remotion needs to be 4.0.530 or
 later: older versions dropped the AAC encoder's start-up delay, so the sound played 42.7 ms late and every beat landed
 late (`scripts/sync-check.ts` catches it). It runs the still-stretch and sound checks on the result and draws `out/video/lofting-demo-sound.png` (waveform over spectrogram, beat grid and cuts marked).
@@ -42,7 +43,7 @@ late (`scripts/sync-check.ts` catches it). It runs the still-stretch and sound c
 | `src/camera.ts` | The camera: still on each shot, cuts between them, one slow push-in allowed |
 | `src/Film.tsx` | The film: the intro, the window, a scene per beat, the terminal, captions, pointer, end card |
 | `src/ui.tsx`, `src/tokens.ts`, `src/fonts.ts`, `src/layouts.ts` | Pieces, the site's colours and type, motion curves, and each cut's layout |
-| `src/howto.ts`, `src/HowToFilm.tsx` | The how-to's steps and the stretches of the demo each one plays or holds; the how-to film and its thumbnail |
+| `src/howto.ts`, `src/HowToFilm.tsx` | The how-to's two cuts (16:9 and the 9:16 Short): each one's steps, the stretches of the demo each step plays or holds, and its layout; the how-to film and its thumbnail |
 | `scripts/audio.ts` | The sound, synthesised from code (no samples) on the film's beat grid |
 | `scripts/sound.ts`, `scripts/sound-check.ts` | WAV in and out and a BS.1770 loudness meter; the check on level, beat and cuts |
 | `scripts/sync-check.ts` | The check that Remotion's render plays the sound on time |
@@ -136,3 +137,17 @@ Chrome and Firefox") and ends on the demo's end card for 4 seconds. Each step ch
 selling-point stabs, the snare roll, the hats or the clicks, at -20 LUFS. The thumbnail is "Website → Figma" on the
 site's yellow beside the MUI dashboard pasted into Figma. `src/__tests__/howto.test.ts` checks the steps are in order with
 no gaps, each at least 4.5 seconds, the whole under 70, and every caption fits above the window at the size floor.
+
+### The Short
+
+`HowTo-9x16`, a 37.5-second vertical YouTube Short cut from the same steps, footage and code: `HOWTO_CUTS` in
+`src/howto.ts` holds each cut's steps, layout and safe box, and `HowTo` takes a `format`. It opens on a 2-second title
+card, then 7 numbered steps: click the Lofting button, ⌘V in Figma, the layers, the editable text, the whole-site offer,
+the chooser and the pasted pages; it ends on the end card for 3 seconds. The store card and the terminal are left out.
+Lines are at most about 21 characters, up to three to a caption, with the number above them.
+
+YouTube's buttons cover about the right 15% and the bottom 20% of a Short, so the window, captions, title and end card
+all sit inside x 0 to 918 and y 0 to 1536: the window is a little left of centre and the bottom fifth is only background.
+The window uses the demo's 1:1 crops. Its sound is the how-to's, at the Short's length and -20 LUFS
+(`npx tsx scripts/audio.ts howto-short`). `src/__tests__/howto.test.ts` checks its wording, its 30 to 45 seconds, that
+nothing sits under the buttons, and, for both cuts, the timing, caption size and footage text size.

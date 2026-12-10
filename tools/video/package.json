@@ -11,7 +11,8 @@
     "audio": "tsx scripts/audio.ts",
     "stills": "node scripts/stills.mjs",
     "deliver": "node scripts/deliver.mjs",
-    "deliver:howto": "node scripts/deliver.mjs howto"
+    "deliver:howto": "node scripts/deliver.mjs howto",
+    "deliver:howto-short": "node scripts/deliver.mjs howto-short"
   },
   "dependencies": {
     "@remotion/cli": "4.0.543",
