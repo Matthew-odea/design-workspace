@@ -151,14 +151,14 @@ export function notice(text) {
 let alone;
 export function solo([i, background]) {
   alone ??= document.head.appendChild(document.createElement('style'));
-  const { left, top, width, height } = document.querySelector(`img[data-solo="${i}"]`).getBoundingClientRect();
+  const { left, top, width, height } = document.querySelector(`[data-solo="${i}"]`).getBoundingClientRect();
   // The screenshot draws the cover too where the picture is under it, so hide it for that one.
   const under = cover && top + scrollY < cover.offsetHeight;
-  alone.textContent = `html { background: ${background} !important; } body { background: transparent !important; } body * { visibility: hidden !important; } img[data-solo="${i}"] { visibility: visible !important; }${under ? ' [data-capture-cover], [data-capture-cover] * { visibility: hidden !important; }' : ''}`;
+  alone.textContent = `html { background: ${background} !important; } body { background: transparent !important; } body * { visibility: hidden !important; } [data-solo="${i}"] { visibility: visible !important; }${under ? ' [data-capture-cover], [data-capture-cover] * { visibility: hidden !important; }' : ''}`;
   // Where it is on the page: the worker screenshots just that box, wherever it is.
   return width && height ? { x: left + scrollX, y: top + scrollY, width, height } : null;
 }
-export const unmask = async ([i, src]) => (alone?.remove(), (alone = null), src && (await steps.unmask([`img[data-solo="${i}"]`, src])));
+export const unmask = async ([i, src]) => (alone?.remove(), (alone = null), src && (await steps.unmask([`[data-solo="${i}"]`, src])));
 
 // layers: also our finished layers, of the window (true, for check-native.mjs) or of the whole page ('page', to carry a
 // library's instances). tag: mark the library's components in the snapshot for Figma's own swap.

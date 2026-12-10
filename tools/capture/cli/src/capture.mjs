@@ -97,7 +97,7 @@ export async function capturePage(context, url) {
     // A picture drawn through a mask, screenshotted alone with its transparency, as capture.mjs does.
     for (let i = 0; i < masks; i++) {
       const at = await step('solo', [i, 'transparent']);
-      const shot = at && (await page.locator(`img[data-solo="${i}"]`).screenshot({ omitBackground: true }).catch(() => null));
+      const shot = at && (await page.locator(`[data-solo="${i}"]`).screenshot({ omitBackground: true }).catch(() => null));
       await step('unmask', [i, shot && `data:image/png;base64,${shot.toString('base64')}`]);
     }
     const others = await step('otherSites');

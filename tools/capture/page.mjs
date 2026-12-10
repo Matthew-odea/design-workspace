@@ -812,7 +812,7 @@ export const prepare = async ([fontNames, locale]) => {
       img.src = canvas.toDataURL();
       const { width, height } = canvas.getBoundingClientRect();
       img.className = canvas.className;
-      img.style.cssText = `display:${getComputedStyle(canvas).display};width:${width}px;height:${height}px`;
+      img.style.cssText = `${canvas.style.cssText};display:${getComputedStyle(canvas).display};width:${width}px;height:${height}px`; // its own style kept: Vercel's fades in by an inline opacity
       canvas.replaceWith(img);
     } catch {} // drawn from another site, so it can't be read
   }
@@ -1008,14 +1008,45 @@ export const bakeImageFilters = async () => {
 // Figma can fade a frame with one gradient mask and nothing more, so a picture masked any other way was left out
 // (a marketing site's illustration fades out on all four sides through two masks). Screenshot it alone, with
 // everything else hidden, and show that instead. markMasks numbers them; unmask shows a screenshot in one's place.
+// The same goes for a canvas or video prepare() can't read into a picture: a WebGL canvas reads back blank once drawn
+// (Stripe's hero wave), and one drawn from another site's pictures, or another site's video, won't read at all. And
+// for a frame, another page, which Figma draws as a grey box.
+const unreadable = (el) => {
+  try {
+    if (el instanceof HTMLIFrameElement) return true; // another page, which Figma draws as a grey box (the Guardian's consent dialog)
+    if (el instanceof HTMLCanvasElement) return !el.getContext('2d') || !el.toDataURL();
+    if (el.readyState < 2) return true; // not loaded: its poster, if it has one, is what shows
+    const g = document.createElement('canvas').getContext('2d');
+    g.drawImage(el, 0, 0, 1, 1);
+    g.getImageData(0, 0, 1, 1);
+    return false;
+  } catch {
+    return true;
+  }
+};
 export const markMasks = () => {
   let n = 0;
-  for (const img of document.images) if (getComputedStyle(img).maskImage !== 'none' && img.getBoundingClientRect().width) img.dataset.solo = n++;
+  for (const el of document.querySelectorAll('img, canvas, video, iframe')) {
+    if (!el.getBoundingClientRect().width || getComputedStyle(el).visibility === 'hidden') continue;
+    if (el instanceof HTMLImageElement ? getComputedStyle(el).maskImage !== 'none' : unreadable(el)) el.dataset.solo = n++;
+  }
   return n;
 };
 
 export const unmask = async ([solo, src]) => {
-  const img = document.querySelector(solo);
+  let img = document.querySelector(solo);
+  if (!(img instanceof HTMLImageElement)) {
+    // A canvas, video or frame becomes a picture of itself, the same size and where it was; put back if that moves it.
+    const el = img;
+    const s = getComputedStyle(el);
+    const { left, top, width, height } = el.getBoundingClientRect();
+    img = new Image();
+    img.className = el.className;
+    img.style.cssText = `${el.style.cssText};${['position', 'top', 'right', 'bottom', 'left', 'margin', 'z-index', 'opacity', 'border-radius', 'grid-area', 'align-self', 'justify-self', 'flex'].map((p) => `${p}:${s.getPropertyValue(p)}`).join(';')};display:${s.display === 'inline' ? 'inline-block' : s.display};width:${width}px;height:${height}px;max-width:none;transform:none`;
+    el.replaceWith(img);
+    const now = img.getBoundingClientRect();
+    if (Math.abs(now.left - left) > 1 || Math.abs(now.top - top) > 1) return void img.replaceWith(el);
+  }
   Object.assign(img, { loading: 'eager', srcset: '', src });
   Object.assign(img.style, { maskImage: 'none', webkitMaskImage: 'none', objectFit: 'fill' });
   await img.decode();

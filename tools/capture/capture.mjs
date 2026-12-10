@@ -280,7 +280,7 @@ const bakeImageFilters = () => inPage('bakeImageFilters');
 async function bakeMasks() {
   const count = await inPage('markMasks');
   for (let i = 0; i < count; i++) {
-    const solo = `img[data-solo="${i}"]`;
+    const solo = `[data-solo="${i}"]`;
     const alone = await page.addStyleTag({ content: `html, body { background: transparent !important; } body * { visibility: hidden !important; } ${solo} { visibility: visible !important; }` });
     const shot = await page.locator(solo).screenshot({ omitBackground: true }).catch(() => null);
     await alone.evaluate((tag) => tag.remove());
