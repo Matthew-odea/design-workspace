@@ -6,10 +6,20 @@
 import { muiName } from './page.mjs';
 import { alike, linked as linkedTo, recognise } from './components.mjs';
 
-// The styles Figma's own capture records (all it recorded on mui.com and Wikipedia), by their CSS names. Each element
-// keeps the ones that differ from a plain <div>, as Figma's does: measured against each tag's own defaults, a <b> lost
-// its bold and a <p> its bottom margin.
-const STYLES = ['align-content', 'align-items', 'align-self', 'appearance', 'aspect-ratio', 'background-color',
+// The styles Figma's own capture records, by their CSS names: the list in its capture script (mcp.figma.com's
+// html-to-design/capture.js, read 10 Dec 2026). Recording only what it wrote on mui.com and Wikipedia lost gradient text
+// (background-clip: text), text shadows and blend modes. Each element keeps the ones that differ from a plain <div>, as
+// Figma's does: measured against each tag's own defaults, a <b> lost its bold and a <p> its bottom margin.
+const STYLES = ['accent-color', 'backdrop-filter', 'background-attachment', 'background-blend-mode', 'background-clip',
+  'background-origin', 'border-image-outset', 'border-image-repeat', 'border-image-slice', 'border-image-source',
+  'border-image-width', 'clip-rule', 'color-scheme', 'column-count', 'column-fill', 'column-rule-color',
+  'column-rule-style', 'column-rule-width', 'column-span', 'container-type', 'direction', 'font-feature-settings',
+  'font-kerning', 'font-optical-sizing', 'font-palette', 'font-size-adjust', 'font-stretch', 'font-variation-settings',
+  'grid-auto-columns', 'grid-auto-flow', 'grid-auto-rows', 'isolation', 'justify-self', 'line-break',
+  'list-style-position', 'mask-mode', 'mask-origin', 'mix-blend-mode', 'order', 'outline-offset', 'stroke-dashoffset',
+  'stroke-miterlimit', 'text-combine-upright', 'text-orientation', 'text-shadow', 'text-wrap-style', 'perspective',
+  'perspective-origin', 'transform-style', 'translate', 'backface-visibility', 'transition-property',
+  '-webkit-text-fill-color', 'will-change', 'writing-mode', 'rotate', 'scale', 'align-content', 'align-items', 'align-self', 'appearance', 'aspect-ratio', 'background-color',
   'background-image', 'background-position-x', 'background-position-y', 'background-repeat', 'background-size',
   ...['top', 'right', 'bottom', 'left'].flatMap((s) => [`border-${s}-color`, `border-${s}-style`, `border-${s}-width`]),
   'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius',
@@ -26,10 +36,12 @@ const STYLES = ['align-content', 'align-items', 'align-self', 'appearance', 'asp
   'text-overflow', 'text-transform', 'top', 'transform', 'transform-origin', 'vertical-align', 'visibility',
   'white-space', 'width', 'z-index'];
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'META', 'LINK', 'HEAD', 'TITLE', 'BASE']);
-const camel = (p) => p.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+const camel = (p) => p.replace(/^-/, '').replace(/-([a-z])/g, (_, c) => c.toUpperCase()); // -webkit-x as Figma's webkitX
 // SVG paint that lives in CSS, written onto the copy as attributes so the markup draws on its own.
+// A gradient's stops too: shadcn's charts colour them with a CSS variable (stop-color="var(--color-desktop)"), which
+// Figma read as black, so the chart's fading area came out solid grey.
 const SVG_PAINT = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap',
-  'stroke-linejoin', 'stroke-dasharray', 'opacity', 'color', 'visibility'];
+  'stroke-linejoin', 'stroke-dasharray', 'opacity', 'color', 'visibility', 'stop-color', 'stop-opacity'];
 // Text in an SVG takes its font from the page's CSS too; without it Figma draws a chart's labels in its default serif.
 const SVG_FONT = ['font-family', 'font-size', 'font-weight', 'font-style', 'letter-spacing', 'text-anchor', 'dominant-baseline'];
 
@@ -174,11 +186,28 @@ export async function snapshot(title = document.title, given = {}, library = nul
     // Figma trims a text's edge spaces, which the page draws between inline pieces ("text-5xl text-white" lost its
     // gaps). A no-break space survives, and at the end of a line it draws nothing; centred text keeps its own.
     const keeps = /^pre|break-spaces/.test(cs.whiteSpace); // otherwise a run of spaces and newlines draws as one space
-    if (/^(start|left|justify)$/.test(cs.textAlign)) value = value.replace(keeps ? /^ +| +$/g : /^\s+|\s+$/g, (m) => '\u00a0'.repeat(keeps ? m.length : 1));
+    // Only a space the browser draws: one it collapsed at a line's edge drew in Figma, underlined in a link (MDN's footer).
+    const edge = document.createRange();
+    const drawn = (node, from, to) => (edge.setStart(node, from), edge.setEnd(node, to), [...edge.getClientRects()].some((r) => r.width > 0));
+    const first = nodes[0].data.length - nodes[0].data.trimStart().length;
+    const last = nodes.at(-1).data.length - nodes.at(-1).data.trimEnd().length;
+    if (/^(start|left|justify)$/.test(cs.textAlign)) value = value.replace(keeps ? /^ +| +$/g : /^\s+|\s+$/g, (m, at) => (keeps || (at ? drawn(nodes.at(-1), nodes.at(-1).length - last, nodes.at(-1).length) : drawn(nodes[0], 0, first)) ? '\u00a0'.repeat(keeps ? m.length : 1) : ''));
     const node = lined({ nodeType: 3, id: id(), text: value, rect: rectOf(range.getBoundingClientRect()), lineCount: Math.max(1, lines.size) }, boxes);
     Object.defineProperty(node, 'dom', { value: nodes }); // for splitting it into lines
     return node;
   };
+
+  // Figma's SVG import reads lab() and lch() as black (oklch() it reads), and Chrome gives colours that way: shadcn's
+  // charts are coloured in lab(). So those go in as rgba().
+  const pixel = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const srgb = (value) => value.replace(/\b(?:lab|lch|color)\([^)]*\)/g, (c) => {
+    const alpha = /\/\s*([\d.]+)(%?)\s*\)$/.exec(c);
+    pixel.clearRect(0, 0, 1, 1);
+    pixel.fillStyle = c.replace(/\s*\/\s*[\d.]+%?\s*\)$/, ')');
+    pixel.fillRect(0, 0, 1, 1);
+    const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data;
+    return `rgba(${r}, ${g}, ${b}, ${alpha ? (alpha[2] ? alpha[1] / 100 : +alpha[1]) : 1})`;
+  });
 
   const svg = (el) => {
     const copy = el.cloneNode(true);
@@ -186,7 +215,9 @@ export async function snapshot(title = document.title, given = {}, library = nul
     const to = [copy, ...copy.querySelectorAll('*')];
     from.forEach((src, i) => {
       const cs = getComputedStyle(src);
-      for (const p of SVG_PAINT) to[i].setAttribute(p, cs.getPropertyValue(p));
+      for (const p of SVG_PAINT) to[i].setAttribute(p, srgb(cs.getPropertyValue(p)));
+      // A gradient fill page.mjs swapped for its first stop, for our own layers (shadcn's chart areas came out solid).
+      for (const p of ['fill', 'stroke']) if (src.dataset?.[`${p}Url`]) to[i].setAttribute(p, src.dataset[`${p}Url`]), to[i].style.removeProperty(p);
       if (src instanceof SVGTextContentElement) {
         // Figma's SVG import drops a family name in double quotes, as Chrome gives them ("IBM Plex Sans"); single quotes work.
         for (const p of SVG_FONT) to[i].setAttribute(p, cs.getPropertyValue(p).replace(/"/g, "'"));
@@ -216,15 +247,25 @@ export async function snapshot(title = document.title, given = {}, library = nul
     if (cs.display === 'none' || el.dataset?.captureCover !== undefined) return null; // the extension's picture over the window
     const tag = el.tagName.toUpperCase();
     const styles = {};
+    // A z-index only counts on a positioned box or a flex or grid item; Chrome reports it anyway, and Figma's import
+    // obeys it, so a plain box's stray z-index: 1 (Stripe's hero) lifted its section's background over the header.
+    const zApplies = cs.position !== 'static' || /flex|grid/.test(el.parentElement ? getComputedStyle(el.parentElement).display : '');
     for (const p of STYLES) {
+      if (p === 'z-index' && !zApplies) continue;
       const v = cs.getPropertyValue(p);
       // A size is the box's own, never the plain <div>'s; an inline box has none (Figma's never gives one).
       if (p === 'width' || p === 'height' ? v !== 'auto' : v !== def[p]) styles[camel(p)] = v;
     }
+    // page.mjs draws each list marker as a box of its own, and Figma's import drew the item's own as well: two bullets.
+    if (el.querySelector(':scope > [data-pseudo="::marker"]')) styles.listStyleType = 'none';
+    if (styles.webkitTextFillColor === cs.color) delete styles.webkitTextFillColor; // as Figma's: only where it isn't the text's colour
     const attributes = {};
     for (const { name, value } of el.attributes) if (!/^(class|style|on)/.test(name) && !name.startsWith('data-')) attributes[name] = value;
     const box = el.getBoundingClientRect();
     const node = { nodeType: 1, id: id(), tag, attributes, styles, rect: rectOf(box), childNodes: [] };
+    // Figma's import clips a <details> whatever its overflow, which cut off MDN's sidebar chevrons, hung out to its
+    // left. As a <div> it clips only when the page does.
+    if (tag === 'DETAILS' && cs.overflow === 'visible') node.tag = 'DIV';
     const name = el instanceof HTMLElement || el instanceof SVGElement ? muiName(el) : null;
     if (name) node.owningReactComponent = name;
     // A design-system component, as Figma's own capture reads it: Figma swaps the layer for an instance of that library
@@ -268,7 +309,10 @@ export async function snapshot(title = document.title, given = {}, library = nul
       if (t) node.childNodes.push(t);
       run = [];
     };
-    for (const child of el.childNodes) {
+    // What shows inside a web component is in its shadow root, and a slot there shows what the page put in it, as
+    // Figma's own capture reads them: MDN's menus, search and examples are web components, and came out empty.
+    const shown = el instanceof HTMLSlotElement && el.getRootNode() instanceof ShadowRoot && el.assignedNodes().length ? el.assignedNodes() : (el.shadowRoot ?? el).childNodes;
+    for (const child of shown) {
       if (child.nodeType === Node.TEXT_NODE) {
         run.push(child);
         continue;
@@ -322,7 +366,10 @@ export async function snapshot(title = document.title, given = {}, library = nul
     };
     // Itself a box, or an inline element holding one (Wikipedia's pronunciation is three spans down).
     const boxy = (c) => c?.nodeType === 1 && (boxed(c) || (getComputedStyle(c).display === 'inline' && [...c.querySelectorAll('*')].some(boxed)));
-    if (/^(block|list-item|flow-root|table-cell|inline|inline-block)$/.test(cs.display) && node.childNodes.some((c) => boxy(c.el)) && node.childNodes.some((c) => c.nodeType === 3 || !boxy(c.el))) {
+    // A box out of the flow (Stripe's hero background, absolute at z-index 1) isn't on any line: wrapped in a line's box,
+    // it painted over the page's header in Figma.
+    const away = (c) => c?.nodeType === 1 && (/absolute|fixed/.test(getComputedStyle(c).position) || getComputedStyle(c).float !== 'none');
+    if (/^(block|list-item|flow-root|table-cell|inline|inline-block)$/.test(cs.display) && node.childNodes.some((c) => boxy(c.el)) && node.childNodes.some((c) => c.nodeType === 3 || !(boxy(c.el) || away(c.el)))) {
       const union = (rects) => {
         const [x, y] = [Math.min(...rects.map((r) => r.x)), Math.min(...rects.map((r) => r.y))];
         return { x, y, width: Math.max(...rects.map((r) => r.x + r.width)) - x, height: Math.max(...rects.map((r) => r.y + r.height)) - y };
@@ -350,6 +397,10 @@ export async function snapshot(title = document.title, given = {}, library = nul
         group = null;
       };
       for (const c of node.childNodes) {
+        if (away(c.el)) {
+          out.push(c);
+          continue;
+        }
         if (boxy(c.el)) {
           close();
           out.push(c);
@@ -419,8 +470,35 @@ export async function snapshot(title = document.title, given = {}, library = nul
     return node;
   };
 
+  // Figma's import gets the order wrong for a box with a z-index inside plain boxes beside other content: Stripe's hero
+  // background (z-index 1, in a section after the header) painted over the header (z-index 2). In CSS such a box
+  // paints in its stacking context's order, so move it there, into that context's own layers, and order those as CSS
+  // paints them: negative z-index first, positive last. Not past a box that clips, which would stop clipping it.
+  const stacking = (s) => s.zIndex !== 'auto' || s.opacity !== '1' || s.transform !== 'none' || s.filter !== 'none' || s.isolation === 'isolate' || s.mixBlendMode !== 'normal' || /fixed|sticky/.test(s.position) || s.maskImage !== 'none' || s.clipPath !== 'none';
+  const zOf = (n) => (n.nodeType === 1 && n.styles.zIndex ? +n.styles.zIndex : 0);
+  const lift = (ctx) => {
+    const lifted = [];
+    const visit = (n, clipped) => {
+      n.childNodes = n.childNodes.filter((c) => {
+        if (c.nodeType !== 1) return true;
+        const s = c.el && getComputedStyle(c.el);
+        if (n !== ctx && !clipped && c.styles.zIndex && c.styles.zIndex !== 'auto') return lifted.push(c), lift(c), false;
+        if (s && stacking(s)) lift(c);
+        else visit(c, clipped || (s && s.overflow !== 'visible'));
+        return true;
+      });
+    };
+    visit(ctx, false);
+    if (!lifted.length) return;
+    ctx.childNodes = [...ctx.childNodes, ...lifted].map((c, i) => [c, i]).sort(([a, i], [b, j]) => zOf(a) - zOf(b) || i - j).map(([c]) => c);
+  };
+
   try {
     const root = element(document.documentElement);
+    lift(root);
+    // The page ends at the window's edges; Figma's frame grew to fit what hangs past them (IKEA's drawers: 1816px wide).
+    // Figma's import makes the frame clip only when the body clips too.
+    for (const n of [root, root.childNodes.find((c) => c.tag === 'BODY')]) if (n) Object.assign(n.styles, { overflow: 'hidden', overflowX: 'hidden', overflowY: 'hidden' });
     await Promise.all(pending);
     const view = { x: 0, y: 0, width: innerWidth, height: innerHeight };
     const whole = { x: 0, y: 0, ...page };

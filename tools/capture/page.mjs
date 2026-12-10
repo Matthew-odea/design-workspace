@@ -416,6 +416,7 @@ export const prepare = async ([fontNames, locale]) => {
       const paint = document.getElementById(/^url\("?#(.+?)"?\)$/.exec(getComputedStyle(el)[prop])?.[1]);
       if (!paint) continue;
       const stop = paint.querySelector('stop');
+      el.dataset[`${prop}Url`] = `url(#${paint.id})`; // for snapshot.mjs: Figma's own import draws the gradient
       el.style[prop] = stop ? getComputedStyle(stop).stopColor : 'none';
       if (prop === 'fill' && paint.tagName === 'linearGradient') el.dataset.gradient = paint.id;
     }
