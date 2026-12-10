@@ -75,9 +75,13 @@ try {
   await click('https://states.test/a');
   await expect('a capture', 'https://states.test/a', p, { badge: '✓', notice: 'Copied. Paste into Figma', y: 1500 });
   await counted('a capture', [{ ok: true, browser: 'chrome', layers: (n) => n > 80, kits: (k) => Array.isArray(k), seconds: Number.isInteger, url: undefined }]);
+  // A tab copied already is reloaded and copied afresh. Then forget the site, so the next page is its second.
+  await worker.evaluate(() => chrome.storage.session.remove('copied'));
   await click('https://states.test/a');
-  await expect('a second capture of the same tab', 'https://states.test/a', p, { badge: '!', popup: 'captured already', notice: 'Copied.', y: 1500 });
-  await counted('a second capture of the same tab', [{ ok: false, error: 'again' }]);
+  const reloaded = await p.evaluate(() => performance.getEntriesByType('navigation')[0]?.type);
+  if (reloaded !== 'reload') fails.push(`a second capture of the same tab: the tab wasn't reloaded (${reloaded})`);
+  await expect('a second capture of the same tab', 'https://states.test/a', p, { badge: '✓', notice: 'Copied.', y: await p.evaluate(() => scrollY) });
+  await counted('a second capture of the same tab', [{ ok: true }]);
 
   p = await open('https://states.test/twice');
   await Promise.all([click('https://states.test/twice'), new Promise((r) => setTimeout(r, 300)).then(() => click('https://states.test/twice'))]);
@@ -85,6 +89,14 @@ try {
   const offered = await worker.evaluate(async () => { const [popup] = await chrome.runtime.getContexts({ contextTypes: ['POPUP'] }); return popup && new URL(popup.documentUrl).searchParams.get('site'); });
   if (offered !== 'https://states.test/twice') fails.push(`the second page from a site: the pop-up offers the whole site of ${offered}`);
   await counted('a second click while capturing', [{ ok: true }]);
+
+  // The third page copied, with no other offer to make: a link to the store's reviews, once.
+  p = await open('https://states.test/rate');
+  await click('https://states.test/rate');
+  const rate = await worker.evaluate(async () => { const [popup] = await chrome.runtime.getContexts({ contextTypes: ['POPUP'] }); return popup && new URL(popup.documentUrl).searchParams.get('rate'); });
+  if (!rate?.startsWith('https://chromewebstore.google.com/')) fails.push(`the third copy: the pop-up links to ${rate}, not the store's reviews`);
+  await counted('the third copy', [{ ok: true }]);
+  if ((await worker.evaluate(() => chrome.storage.local.get('copies'))).copies !== 3) fails.push('the third copy: copies not kept as 3');
 
   p = await open('https://states.test/devtools');
   await click('https://states.test/devtools', 'await chrome.debugger.attach({ tabId: tab.id }, "1.3")');

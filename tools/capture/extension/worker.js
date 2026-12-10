@@ -241,8 +241,8 @@ const show = (tabId, text, color, title) =>
 // opening (status.js puts it back), since while a tab has one, a click opens it instead of capturing. Chrome opens it
 // only in the window in front; otherwise the badge's ! waits, and a click on it opens the pop-up.
 // site: a page's address, to offer to copy its whole site.
-async function popUp(tabId, title, text, site) {
-  await chrome.action.setPopup({ tabId, popup: `status.html?${new URLSearchParams({ tab: tabId, title, text, ...(site && { site }) })}` }).catch(() => {});
+async function popUp(tabId, title, text, site, rate) {
+  await chrome.action.setPopup({ tabId, popup: `status.html?${new URLSearchParams({ tab: tabId, title, text, ...(site && { site }), ...(rate && { rate }) })}` }).catch(() => {});
   const { windowId } = await chrome.tabs.get(tabId).catch(() => ({}));
   if (windowId) await chrome.action.openPopup({ windowId }).catch(() => {});
 }
@@ -304,6 +304,19 @@ const stale = chrome.storage.session.get('capturing').then(async ({ capturing: l
 });
 const remember = () => chrome.storage.session.set({ capturing: [...capturing] });
 
+// Once, after the third page copied: a link to the store's reviews, which is how others find Lofting. Only how many
+// copies have worked is kept, up to that third one, in local storage.
+const RATE_AFTER = 3;
+const RATE_TEXT = "Lofting is free. If it's been useful, a rating in the store helps other people find it.";
+const CHROME_REVIEWS = 'https://chromewebstore.google.com/detail/bmjakekghfkgkamicoldfpnbkopfdfli/reviews';
+const FIREFOX_REVIEWS = 'https://addons.mozilla.org/firefox/addon/lofting/reviews/';
+async function rateNow() {
+  const { copies = 0 } = await chrome.storage.local.get('copies').catch(() => ({}));
+  if (copies >= RATE_AFTER) return false;
+  await chrome.storage.local.set({ copies: copies + 1 }).catch(() => {});
+  return copies + 1 === RATE_AFTER;
+}
+
 async function run(tab) {
   await stale;
   if (capturing.has(tab.id)) return;
@@ -313,7 +326,13 @@ async function run(tab) {
   const started = Date.now();
   const seconds = () => Math.round((Date.now() - started) / 1000);
   try {
-    const { layers, missing, reverted, notes: limits, unfetched, components, made, library, kits, helper } = await capture(tab);
+    // A tab copied already holds the rewritten page, so it's reloaded and copied afresh, as the reader would have to.
+    const result = await capture(tab).catch(async (err) => {
+      if (!String(err?.message).includes('captured already')) throw err;
+      await show(tab.id, '…', '#777', 'Reloading, then capturing…');
+      return capture(await go(tab.id));
+    });
+    const { layers, missing, reverted, notes: limits, unfetched, components, made, library, kits, helper } = result;
     count({ ok: true, layers, components, instances: made, kits, helper, library: !!library, notes: limits.length, seconds: seconds() });
     const notes = [
       ...limits,
@@ -330,6 +349,7 @@ async function run(tab) {
     const offer = fromSite === 2 && `You've copied 2 pages from ${__pages.host(tab.url)}. Copy the whole site? You'll see its pages and pick which to copy, into one paste.`;
     const noticed = await step(tab.id, 'notice', `Copied. ${text}`, 10).then(() => true, () => false);
     if (offer) await popUp(tab.id, 'Copied', `${text}\n\n${offer}`, tab.url);
+    else if (await rateNow()) await popUp(tab.id, 'Copied', `${text}\n\n${RATE_TEXT}`, null, DEBUGGER ? CHROME_REVIEWS : FIREFOX_REVIEWS);
     else if (!noticed) await popUp(tab.id, 'Copied', text);
   } catch (err) {
     count({ ok: false, error: cause(String(err?.message ?? err)), seconds: seconds() });
@@ -380,12 +400,13 @@ async function find(tabId, url) {
   return { from, found: urls.length, pages: await __pages.settle(pages, url, { credentials: 'include' }) };
 }
 
-// Sends the tab to url and waits for the page to load, and a moment more for its scripts to draw it.
+// Sends the tab to url, or reloads it without one, and waits for the page to load, and a moment more for its scripts to
+// draw it.
 async function go(tabId, url) {
   let on;
   const loaded = new Promise((resolve) => chrome.tabs.onUpdated.addListener((on = (id, change) => id === tabId && change.status === 'complete' && resolve())));
   try {
-    await chrome.tabs.update(tabId, { url });
+    await (url ? chrome.tabs.update(tabId, { url }) : chrome.tabs.reload(tabId));
     await limit(loaded, 60);
   } finally {
     chrome.tabs.onUpdated.removeListener(on);

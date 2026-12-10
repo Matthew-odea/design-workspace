@@ -16,3 +16,7 @@ if (site) {
     chrome.permissions.request({ origins: [`${new URL(site).origin}/*`] }).then(answer, () => answer(false));
   });
 }
+
+// Once, after the third page copied: the store's reviews (rateNow() in worker.js).
+const rate = q.get('rate');
+if (rate) Object.assign(document.getElementById('rate'), { hidden: false, href: rate });

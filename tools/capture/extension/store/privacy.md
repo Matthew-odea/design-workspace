@@ -42,7 +42,9 @@ choose "Stop using it".
 you if the capture stopped part way. That note is deleted when the capture ends, and the browser clears it when it
 closes. It also counts, in the same session storage, how many pages you've copied from each site, by the site's name
 alone (example.com), so that after a second page from one site it can offer to copy the whole site; the browser clears
-that when it closes too. Nothing else is stored.
+that when it closes too. In local storage it counts the pages you've copied, up to three, so that once, after the
+third, it can ask you to rate it in the store. That pop-up links to Lofting's reviews on chromewebstore.google.com or
+addons.mozilla.org, which open only if you click the link. Nothing else is stored.
 
 **Your clipboard.** The copy replaces what was on your clipboard, as any copy does.
 
