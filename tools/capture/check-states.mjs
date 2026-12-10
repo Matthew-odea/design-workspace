@@ -18,7 +18,7 @@ const context = await chromium.launchPersistentContext(`${dir}/profile`, {
   args: [`--disable-extensions-except=${dir}/extension`, `--load-extension=${dir}/extension`],
 });
 // A long page, so the capture scrolls, with a masked picture, so it screenshots.
-const body = `<!doctype html><body style="margin:0;font:16px sans-serif">${Array.from({ length: 80 }, (_, i) => `<p style="height:80px">Para ${i}</p>`).join('')}<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Crect width='8' height='4' fill='red'/%3E%3C/svg%3E" style="width:80px;height:40px;mask-image:linear-gradient(to right, transparent, #000)"></body>`;
+const body = `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0;font:16px sans-serif">${Array.from({ length: 80 }, (_, i) => `<p style="height:80px">Para ${i}</p>`).join('')}<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Crect width='8' height='4' fill='red'/%3E%3C/svg%3E" style="width:80px;height:40px;mask-image:linear-gradient(to right, transparent, #000)"></body>`;
 await context.route('https://states.test/**', (r) => r.fulfill({ contentType: 'text/html', body }));
 // A small site with no sitemap, whose home page links to its other pages: two of them made from one template.
 await context.route('https://site.test/**', (r) => {
@@ -98,6 +98,22 @@ try {
   await counted('the third copy', [{ ok: true }]);
   if ((await worker.evaluate(() => chrome.storage.local.get('copies'))).copies !== 3) fails.push('the third copy: copies not kept as 3');
 
+  // From the button's menu: a phone's width and dark mode, for the capture only. The page notes what it saw.
+  p = await open('https://states.test/narrow');
+  await p.evaluate(() => {
+    window.__seen = [];
+    const dark = matchMedia('(prefers-color-scheme: dark)');
+    const note = () => window.__seen.push(`${innerWidth}${dark.matches ? ' dark' : ''}`);
+    addEventListener('resize', note);
+    dark.addEventListener('change', note);
+  });
+  await worker.evaluate(async () => self.run((await chrome.tabs.query({ url: 'https://states.test/narrow' }))[0], { width: 390, theme: 'dark' }));
+  await expect('a phone width in dark mode', 'https://states.test/narrow', p, { badge: '✓', notice: 'Copied.' });
+  const seen = await p.evaluate(() => ({ seen: window.__seen, now: `${innerWidth}${matchMedia('(prefers-color-scheme: dark)').matches ? ' dark' : ''}` }));
+  if (!seen.seen.includes('390 dark')) fails.push(`a phone width in dark mode: the page saw ${JSON.stringify(seen.seen)}`);
+  if (seen.now !== '1000') fails.push(`a phone width in dark mode: the page was left at ${seen.now}`);
+  await counted('a phone width in dark mode', [{ ok: true }]);
+
   p = await open('https://states.test/devtools');
   await click('https://states.test/devtools', 'await chrome.debugger.attach({ tabId: tab.id }, "1.3")');
   await expect('DevTools already open', 'https://states.test/devtools', p, { badge: '!', popup: 'already inspecting this tab' });
@@ -164,4 +180,4 @@ if (fails.length) {
   console.error(fails.join('\n'));
   process.exit(1);
 }
-console.log("ok (the extension's states): a capture, a second capture, a second click, the counts each sends (and none when off), DevTools open, the whole site offered after a second page, copied, picked from the chooser, and refused, Cancel on the debugging bar, the tab going elsewhere or closing, and a Chrome page");
+console.log("ok (the extension's states): a capture, a second capture (reloaded first), a second click, the third copy's rating link, a phone width in dark mode, the counts each sends (and none when off), DevTools open, the whole site offered after a second page, copied, picked from the chooser, and refused, Cancel on the debugging bar, the tab going elsewhere or closing, and a Chrome page");

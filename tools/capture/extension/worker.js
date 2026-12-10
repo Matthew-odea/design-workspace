@@ -48,10 +48,10 @@ async function shoot(debuggee, { x, y, width, height }, scale) {
 // free now covers it, at 1x (a quarter of the cost; the same layout, though a page offering pictures at two resolutions
 // may switch to its 1x ones) if only that fits, and not at all if neither does, with a note saying where it stopped.
 const STEP = 4000;
-async function grow(tabId, debuggee, { width, height, dpr }) {
+async function grow(tabId, debuggee, { width, height, dpr, mobile }) {
   const cost = (h, scale) => width * scale * h * scale * 4 * 2; // 4 bytes a pixel, drawn twice over
   let scale = 0; // the screen's own
-  const size = (h) => limit(chrome.debugger.sendCommand(debuggee, 'Emulation.setDeviceMetricsOverride', { width, height: h, deviceScaleFactor: scale, mobile: false }), 30);
+  const size = (h) => limit(chrome.debugger.sendCommand(debuggee, 'Emulation.setDeviceMetricsOverride', { width, height: h, deviceScaleFactor: scale, mobile }), 30);
   let [shown, extra] = [height, await step(tabId, 'overflow')];
   while (extra > 0) {
     const next = shown + Math.min(extra, STEP);
@@ -132,7 +132,9 @@ async function findLibrary(tabId) {
 // layers: also our finished layers, which only check-native.mjs reads. library: a library's table, in place of the one
 // found or chosen in the options. copying: false leaves the clipboard alone, for the whole site, which copies its pages
 // as one.
-async function capture(tab, { layers = false, library, copying = true } = {}) {
+// width: the page's width in CSS pixels, in place of the window's; theme: 'light' or 'dark', in place of the system's.
+// Both through the debugger, so Chrome only, and the window itself never changes.
+async function capture(tab, { layers = false, library, copying = true, width, theme } = {}) {
   const target = { tabId: tab.id };
   const debuggee = { tabId: tab.id };
   await chrome.scripting.executeScript({ target, files: ['capture.js'] });
@@ -152,7 +154,14 @@ async function capture(tab, { layers = false, library, copying = true } = {}) {
       ? limit(chrome.debugger.sendCommand(debuggee, 'Page.captureScreenshot', { format: 'jpeg', quality: 85 }), 30).then(({ data }) => data)
       : chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 85 }).then((url) => url.split(',')[1]);
     const covered = await picture.then((data) => step(tab.id, 'coverUp', data, 30)).then(() => true, () => false);
-    const view = await step(tab.id, 'viewport');
+    const mobile = !!width && width < 600; // a phone's width lays out as a phone, honouring the page's viewport tag
+    if (DEBUGGER && theme) await chrome.debugger.sendCommand(debuggee, 'Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
+    if (DEBUGGER && width) {
+      const { height } = await step(tab.id, 'viewport');
+      await chrome.debugger.sendCommand(debuggee, 'Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 0, mobile });
+    }
+    if (DEBUGGER && (theme || width)) await new Promise((r) => setTimeout(r, 500)); // the page lays itself out again
+    const view = { ...(await step(tab.id, 'viewport')), mobile };
     const { dpr } = view;
     if (DEBUGGER) notes.push(await grow(tab.id, debuggee, view));
     else if ((await step(tab.id, 'overflow')) > 0) notes.push("Firefox can't enlarge the page, so a panel that scrolls inside it is cut off where it ends on screen.");
@@ -160,7 +169,7 @@ async function capture(tab, { layers = false, library, copying = true } = {}) {
     // the page has laid itself out at the new size.
     await chrome.scripting.executeScript({ target, world: 'MAIN', func: () => void (window.requestAnimationFrame = () => 0) });
     const { masks } = await step(tab.id, 'before');
-    if (!DEBUGGER && masks) notes.push(`${masks} picture${masks > 1 ? 's' : ''} drawn through a mask may come out unmasked: Firefox can't screenshot ${masks > 1 ? 'them' : 'it'} for an extension.`);
+    if (!DEBUGGER && masks) notes.push(`${masks} picture${masks > 1 ? 's' : ''} drawn through a mask, or drawn by the page itself (a canvas or video), may come out unmasked or blank: Firefox can't screenshot ${masks > 1 ? 'them' : 'it'} for an extension.`);
     for (let i = 0; i < (DEBUGGER ? masks : 0); i++) {
       const shots = [];
       let at;
@@ -179,6 +188,7 @@ async function capture(tab, { layers = false, library, copying = true } = {}) {
   } finally {
     if (DEBUGGER) {
       await chrome.debugger.sendCommand(debuggee, 'Emulation.clearDeviceMetricsOverride').catch(() => {});
+      if (theme) await chrome.debugger.sendCommand(debuggee, 'Emulation.setEmulatedMedia', { features: [] }).catch(() => {});
       await new Promise((r) => setTimeout(r, 100)); // the page back at its own size before it scrolls back
     }
     await step(tab.id, 'uncover', null, 30).catch(() => {});
@@ -317,7 +327,7 @@ async function rateNow() {
   return copies + 1 === RATE_AFTER;
 }
 
-async function run(tab) {
+async function run(tab, options = {}) {
   await stale;
   if (capturing.has(tab.id)) return;
   capturing.add(tab.id);
@@ -327,10 +337,10 @@ async function run(tab) {
   const seconds = () => Math.round((Date.now() - started) / 1000);
   try {
     // A tab copied already holds the rewritten page, so it's reloaded and copied afresh, as the reader would have to.
-    const result = await capture(tab).catch(async (err) => {
+    const result = await capture(tab, options).catch(async (err) => {
       if (!String(err?.message).includes('captured already')) throw err;
       await show(tab.id, '…', '#777', 'Reloading, then capturing…');
-      return capture(await go(tab.id));
+      return capture(await go(tab.id), options);
     });
     const { layers, missing, reverted, notes: limits, unfetched, components, made, library, kits, helper } = result;
     count({ ok: true, layers, components, instances: made, kits, helper, library: !!library, notes: limits.length, seconds: seconds() });
@@ -363,7 +373,7 @@ async function run(tab) {
 }
 self.run = run; // for check-native.mjs
 
-chrome.action.onClicked.addListener(run);
+chrome.action.onClicked.addListener((tab) => run(tab)); // the toolbar button, or its shortcut (manifest.json's commands)
 
 // The whole site, from the toolbar button's right-click menu, or offered after a second page from one site: once the
 // reader allows it to open the site's pages, a window (choose.html) shows the site's pages, one of each kind
@@ -371,9 +381,22 @@ chrome.action.onClicked.addListener(run);
 // paste: a frame per page, side by side, named by its address. The tab then goes back to the page it was on.
 const SITE_PAGES = 10; // picked to begin with, in the chooser
 const SITE = 'site';
-chrome.runtime.onInstalled.addListener(() => chrome.contextMenus.create({ id: SITE, title: 'Copy the whole site', contexts: ['action'] }));
+// Also in the button's menu, in Chrome: this page at another width, or in light or dark mode.
+const WIDTHS = { phone: ['Phone', 390], tablet: ['Tablet', 768], laptop: ['Laptop', 1280], desktop: ['Desktop', 1440] };
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({ id: SITE, title: 'Copy the whole site', contexts: ['action'] });
+  if (!DEBUGGER) return;
+  chrome.contextMenus.create({ id: 'width', title: 'Copy at another width', contexts: ['action'] });
+  for (const [id, [name, px]] of Object.entries(WIDTHS)) chrome.contextMenus.create({ id, parentId: 'width', title: `${name} (${px}px)`, contexts: ['action'] });
+  chrome.contextMenus.create({ id: 'theme', title: 'Copy in light or dark mode', contexts: ['action'] });
+  chrome.contextMenus.create({ id: 'light', parentId: 'theme', title: 'Light mode', contexts: ['action'] });
+  chrome.contextMenus.create({ id: 'dark', parentId: 'theme', title: 'Dark mode', contexts: ['action'] });
+});
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId !== SITE || !tab) return;
+  if (!tab) return;
+  if (WIDTHS[info.menuItemId]) return run(tab, { width: WIDTHS[info.menuItemId][1] });
+  if (['light', 'dark'].includes(info.menuItemId)) return run(tab, { theme: info.menuItemId });
+  if (info.menuItemId !== SITE) return;
   const url = info.pageUrl || tab.url;
   if (!/^https?:/.test(url ?? '')) return site({ ...tab, url }, null);
   // Asked straight away: Firefox lets an extension ask only from the click itself, before anything else waits.
