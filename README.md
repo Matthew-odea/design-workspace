@@ -49,4 +49,4 @@ The copy is built in your browser and goes only to your clipboard. The extension
 
 ## Licence
 
-Free to use. All rights reserved: no licence is granted to copy, change or redistribute the code. The npm package's terms are in [tools/capture/cli/LICENSE](tools/capture/cli/LICENSE). Lofting is not affiliated with Figma.
+Free to use. All rights reserved: no licence is granted to copy, change or redistribute the code. The terms are in [LICENSE](LICENSE), and the npm package carries the same in [tools/capture/cli/LICENSE](tools/capture/cli/LICENSE). Lofting is not affiliated with Figma.
