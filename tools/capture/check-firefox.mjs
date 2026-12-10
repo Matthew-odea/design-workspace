@@ -1,6 +1,6 @@
 // Self-check for the Firefox package: packs it, loads it in a headless Firefox through WebDriver BiDi, captures a test
 // page with a link and a panel that scrolls, and checks the copy, the note about the panel and that the page is left
-// as it was. Needs Firefox in /Applications.
+// as it was; then copies just its heading through "Copy part of the page". Needs Firefox in /Applications.
 //   node check-firefox.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -17,8 +17,8 @@ writeFileSync(`${ext}/manifest.json`, JSON.stringify({ ...m, host_permissions: [
 writeFileSync(`${ext}/worker.js`, readFileSync(`${ext}/worker.js`, 'utf8') + `
 // test hook: capture a tab whose address ends #capture, and put the result on the page
 chrome.tabs.onUpdated.addListener((id, info, tab) => {
-  if (info.status !== 'complete' || !tab.url?.endsWith('#capture')) return;
-  capture(tab).then((r) => ({ layers: r.layers, notes: r.notes, covered: r.covered, snapshot: r.snapshot }), (e) => ({ error: String(e?.message ?? e) }))
+  if (info.status !== 'complete' || !/#(capture|part)$/.test(tab.url ?? '')) return;
+  capture(tab, { part: tab.url.endsWith('#part') }).then((r) => ({ layers: r.layers, notes: r.notes, covered: r.covered, snapshot: r.snapshot }), (e) => ({ error: String(e?.message ?? e) }))
     .then((res) => chrome.scripting.executeScript({ target: { tabId: id }, args: [JSON.stringify(res)], func: (s) => void (document.documentElement.dataset.result = s) }));
 });
 `);
@@ -68,10 +68,33 @@ try {
   }
   const after = await send('script.evaluate', { expression: 'document.querySelectorAll("[data-capture-cover]").length', target: { context }, awaitPromise: false });
   if (after.result?.result?.value !== 0) fails.push('the picture over the window was left on the page');
+  // "Copy part of the page": the heading, picked with the mouse, alone in the copy.
+  await send('browsingContext.navigate', { context, url: `http://127.0.0.1:${server.address().port}/part#part`, wait: 'complete' });
+  let picking = false;
+  for (let i = 0; i < 30 && !picking; i++) {
+    await sleep(500);
+    const r = await send('script.evaluate', { expression: '[...document.querySelectorAll("[data-capture-cover]")].some((e) => e.textContent.startsWith("Click the part"))', target: { context }, awaitPromise: false });
+    picking = r.result?.result?.value === true;
+  }
+  if (!picking) fails.push("copying part of the page: the picker didn't show");
+  else {
+    const at = (await send('script.evaluate', { expression: 'JSON.stringify(document.querySelector("h1").getBoundingClientRect())', target: { context }, awaitPromise: false })).result.result.value;
+    const { x, y } = JSON.parse(at);
+    await send('input.performActions', { context, actions: [{ type: 'pointer', id: 'mouse', actions: [{ type: 'pointerMove', x: Math.round(x + 4), y: Math.round(y + 4) }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] });
+    let part;
+    for (let i = 0; i < 60 && !part; i++) {
+      await sleep(1000);
+      part = (await send('script.evaluate', { expression: 'document.documentElement.dataset.result ?? null', target: { context }, awaitPromise: false })).result?.result?.value;
+    }
+    const got = part ? JSON.parse(part) : { error: 'no result on the page after 60 seconds' };
+    const doc = got.snapshot && JSON.parse(Buffer.from(got.snapshot.match(/\(figh2d\)(.*?)\(\/figh2d\)/)[1], 'base64').toString('utf8'));
+    const words = JSON.stringify(doc?.root ?? '');
+    if (got.error || !words.includes('Firefox capture') || words.includes('Line 0') || doc.documentRect.height > 60) fails.push(`copying part of the page: ${got.error ?? JSON.stringify({ size: doc.documentRect, words: words.match(/Firefox capture|Line \d+/g) })}`);
+  }
   if (fails.length) {
     console.error(fails.join('\n'));
     process.exitCode = 1;
-  } else console.log("ok (the Firefox package): a capture, the picture over the window, the copy's text, and the note about the panel");
+  } else console.log("ok (the Firefox package): a capture, the picture over the window, the copy's text, the note about the panel, and a part of the page");
 } finally {
   ws?.close();
   ff.kill();
