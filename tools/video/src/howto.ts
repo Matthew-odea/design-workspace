@@ -52,7 +52,7 @@ const DEFS_9x16: Def[] = [
   {id: 'paste', lines: ['In Figma, press ⌘V.', "On Windows it's Ctrl+V."], clips: [hold(B.paste + 2, 15), play(B.paste + 2, E.paste), hold(E.paste - 1, 62)]},
   {id: 'layers', lines: ['A frame lands, with', 'layers named after', 'their components.'], clips: [hold(B.layers, 15), play(B.layers, T.rings[3] + 16), hold(T.rings[3] + 15, 59)]},
   {id: 'edit', lines: ['The text stays', 'editable.'], clips: [hold(B.edit, 15), play(B.edit, T.typed + 15), hold(T.typed + 14, 30)]},
-  {id: 'site', lines: ['Or right-click it and', 'choose Copy the', 'whole site.'], clips: [hold(B.site, 15), play(B.site, T.siteClick - 2), hold(T.siteClick - 3, 30), play(T.siteClick - 2, E.site), hold(E.site - 1, 45)]},
+  {id: 'site', lines: ['After two pages,', 'it offers to copy', 'the whole site.'], clips: [hold(B.site, 15), play(B.site, T.siteClick - 2), hold(T.siteClick - 3, 30), play(T.siteClick - 2, E.site), hold(E.site - 1, 45)]},
   {id: 'choose', lines: ['Pick the pages', 'you want.'], clips: [play(B.choose, CUT), hold(CUT - 1, 25), play(CUT, T.copyClick - 2), hold(T.copyClick - 3, 20), play(T.copyClick - 2, E.choose)]},
   {id: 'pasted', lines: ['Each page pastes as', 'its own frame.'], clips: [play(B.pasted, T.near), hold(T.near - 1, 15), play(T.near, E.pasted), hold(E.pasted - 1, 30)]},
   {id: 'end', dur: 90},

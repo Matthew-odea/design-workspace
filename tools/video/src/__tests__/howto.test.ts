@@ -53,7 +53,7 @@ const SHORT_WORDING = [
   "In Figma, press ⌘V. On Windows it's Ctrl+V.",
   'A frame lands, with layers named after their components.',
   'The text stays editable.',
-  'Or right-click it and choose Copy the whole site.',
+  'After two pages, it offers to copy the whole site.',
   'Pick the pages you want.',
   'Each page pastes as its own frame.',
 ];
