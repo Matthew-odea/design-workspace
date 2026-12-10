@@ -893,7 +893,7 @@ export const prepare = async ([fontNames, locale]) => {
       if (masked(style) && !ring(style) && !fade(style) && !icon) continue;
       const copy = document.createElement('figma-pseudo');
       for (const prop of style) copy.style.setProperty(prop, style.getPropertyValue(prop));
-      copy.textContent = /^"(.*)"$/.exec(style.content)?.[1] ?? '';
+      copy.textContent = /^"((?:[^"\\]|\\.)*)"(?: \/ .*)?$/.exec(style.content)?.[1] ?? ''; // without alt text: "[" / "" (Wikipedia's [edit])
       // The symbol pass above only sees text nodes: a tick in a ::before drew as "v" (lofting.dev's table).
       const symbolFamily = [IN_SYMBOLS, IN_SYMBOLS_2].findIndex((set) => copy.textContent && [...copy.textContent].every((c) => set.test(c)));
       if (symbolFamily >= 0) copy.style.fontFamily = `"Noto Sans Symbols${symbolFamily ? ' 2' : ''}", ${style.fontFamily}`;

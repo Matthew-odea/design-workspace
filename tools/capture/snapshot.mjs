@@ -171,6 +171,12 @@ export async function snapshot(title = document.title, given = {}, library = nul
     if (boxes.length) Object.defineProperty(node, 'lines', { value: [boxes[0].top, boxes.at(-1).top] });
     return node;
   };
+  // An inline box that draws nothing of its own.
+  const bare = (el) => {
+    const s = getComputedStyle(el);
+    return s.display === 'inline' && s.position === 'static' && s.opacity === '1' && s.textDecorationLine === 'none' && s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.backgroundImage === 'none' && s.maskImage === 'none' &&
+      ['Top', 'Right', 'Bottom', 'Left'].every((d) => !parseFloat(s[`border${d}Width`]) && !parseFloat(s[`padding${d}`]));
+  };
   let floats;
   const hasFloat = () => (floats ??= [...document.querySelectorAll('body *')].some((e) => getComputedStyle(e).float !== 'none'));
 
@@ -303,8 +309,9 @@ export async function snapshot(title = document.title, given = {}, library = nul
       // Whitespace alone is a space when it sits between two inline boxes ("text-5xl text-white" lost its spaces) or
       // where the page keeps it.
       // Only spaces, tabs and newlines collapse: trim() also drops a no-break space, which Wikipedia puts alone in a
-      // span ("4.6&nbsp;billion" came out "4.6billion").
-      const keep = run.some((t) => /[^ \t\n\r\f]/.test(t.data)) || (run.length && (/^pre|break-spaces/.test(cs.whiteSpace) || (inline(run[0].previousSibling) && inline(run.at(-1).nextSibling))));
+      // span ("4.6&nbsp;billion" came out "4.6billion"). A space alone in an inline box is kept too, where it's drawn: the
+      // box left empty made Figma start the text after it back at the left (Wikipedia's "; 10 years ago").
+      const keep = run.some((t) => /[^ \t\n\r\f]/.test(t.data)) || (run.length && (/^pre|break-spaces/.test(cs.whiteSpace) || (inline(run[0].previousSibling) && inline(run.at(-1).nextSibling)) || (inline(el) && run.length === el.childNodes.length)));
       const t = keep && text(run, cs);
       if (t) node.childNodes.push(t);
       run = [];
@@ -320,7 +327,13 @@ export async function snapshot(title = document.title, given = {}, library = nul
       flush();
       if (child.nodeType === Node.ELEMENT_NODE && !SKIP.has(child.tagName.toUpperCase()) && child !== blank) {
         const c = element(child);
-        if (c) node.childNodes.push(lined(Object.defineProperty(c, 'el', { value: child }), [...child.getClientRects()].filter((r) => r.width > 0)));
+        const boxes = [...child.getClientRects()].filter((r) => r.width > 0);
+        // A plain inline box over two lines holding only boxes and spaces ("; 10 years ago" in Wikipedia's infobox):
+        // Figma starts what's in it at its left edge, over the first line, so its boxes go in on their own, each where it
+        // was drawn.
+        // An empty one, such as a span whose space the line broke at, is left out for the same reason.
+        if (c && bare(child) && new Set(boxes.map((r) => Math.round(r.top))).size > 1 && c.childNodes.every((k) => k.nodeType === 1 || !k.text.trim())) node.childNodes.push(...c.childNodes);
+        else if (c && !(child.tagName === 'SPAN' && !c.childNodes.length && bare(child))) node.childNodes.push(lined(Object.defineProperty(c, 'el', { value: child }), boxes));
       }
     }
     flush();
@@ -428,9 +441,11 @@ export async function snapshot(title = document.title, given = {}, library = nul
     // Figma can't flow text round a float. On a page with floats, break each line of a paragraph where the browser did,
     // so a line beside a float keeps its words (Wikipedia's text ran under its pictures, or a line's last word wrapped
     // onto the next line's text). A paragraph wholly beside a float also takes the width its lines use, with a little
-    // room over, as Figma's text measures a hair wider.
+    // room over, as Figma's text measures a hair wider. Text counts in a bare span too (later given a style): page.mjs
+    // puts each line of a run in one when the run shares a line with its neighbours (Wikipedia's text before its
+    // references ran under its infobox).
     const runsOnly = [...el.children].every((c) => /^(inline|none|contents)/.test(getComputedStyle(c).display));
-    if (!/^inline/.test(cs.display) && runsOnly && /^(start|left|justify)$/.test(cs.textAlign) && hasFloat() && [...el.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && c.data.trim())) {
+    if (!/^inline/.test(cs.display) && runsOnly && /^(start|left|justify)$/.test(cs.textAlign) && hasFloat() && [...el.childNodes].some((c) => (c.nodeType === Node.TEXT_NODE || (c.tagName === 'SPAN' && [...c.attributes].every((a) => a.name === 'style'))) && c.textContent.trim())) {
       const range = document.createRange();
       range.selectNodeContents(el);
       const right = Math.max(...[...range.getClientRects()].map((r) => r.right));

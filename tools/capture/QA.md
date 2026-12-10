@@ -18,6 +18,7 @@ Ten public pages not tested before, captured the way the extension does it (`tab
 | IKEA product page (BILLY) | 21.8 | 14.3 | the rest is pictures the screenshot caught before they loaded |
 | Font Awesome 4 icon list | 6.6 | 6.6 | |
 | Wikipedia, a long table | | | not rendered: at 37,867px it's over Figma's 32,768px export limit |
+| Wikipedia article (Figma), sampled after the round above | 9.1 | 8.9 | a list inside an infobox cell gets double line spacing, so "Evan Wallace" lands a row down |
 
 Fixed, each with a case in `check-native.mjs`'s page that its snapshot checks:
 
@@ -34,6 +35,10 @@ Fixed, each with a case in `check-native.mjs`'s page that its snapshot checks:
 - **A `<details>` always clips in Figma**, whatever its overflow, which cut off MDN's sidebar chevrons hung out to its left. One that doesn't clip on the page goes in as a `<div>`.
 - **Collapsed spaces at a line's edge were drawn,** underlined in a link (MDN's footer links had a stray underlined space either side).
 - **The frame grew past the window** (IKEA's frame was 1816px wide, to fit drawers parked off to the right). The page's root and body are sent clipping, which Figma's import needs both of.
+- **Wikipedia's paragraphs beside its infobox ran across it,** with a line's last word joined to the next line's first ("prototypeand"). `page.mjs` puts each line of a run of text in a span when the run shares a line with its neighbours (references), and the snapshot only narrowed and broke a paragraph beside a float when it had bare text. A span with no attributes but a style now counts as text.
+- **`[edit]` came out as `["edit]" / "`.** A `::before` or `::after` with alt text (`content: "[" / ""`) was copied as the whole value. Only the text before the alt text is drawn now; MDN's `\200b` markers were hit too.
+- **Wrapped text in Wikipedia's infobox overlapped its first line** ("; 10 years ago" drew over "September"). Figma starts what's in an inline box at the box's left edge, so a plain inline box over two lines (no background, border, padding or underline) holding only boxes and spaces goes in as its boxes, each where it was drawn. A plain span left empty (its space collapsed at a line break) is left out, and a space alone in an inline box is kept where it's drawn: Figma started the text after an empty box back at the left too.
+- **"Copy part of the page"** (0.3.3): Wikipedia's infobox alone pasted as a 310 x 793 frame, mean 4.5 against a screenshot of the element.
 
 ## The Chrome extension (11 Nov 2026)
 
