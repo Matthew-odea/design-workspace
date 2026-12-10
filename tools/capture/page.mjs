@@ -6,6 +6,14 @@ import { composeClipboardHtml, encodeFigmaData } from '@figit/fig-kiwi';
 import { recognise, linked } from './components.mjs';
 import { create as fontkitCreate } from 'fontkit';
 
+// Every element in the body, and inside web components (open shadow roots) too, which document.querySelectorAll
+// doesn't reach: MDN's menus, search and examples are web components, and missed every fix below.
+const everyElement = (root = document.body) => {
+  const out = [];
+  for (const el of root.querySelectorAll('*')) out.push(el, ...(el.shadowRoot ? everyElement(el.shadowRoot) : []));
+  return out;
+};
+
 // Steps can scroll the page to reach a button. The converter lays every panel out from its top, so show it from the
 // top: Loxo's People page scrolled past its Onboarding banner, and the layers had the banner the screenshot didn't.
 // And from its left: a marketing site parked its carousel mid-track, and the layers started at the first card.
@@ -38,7 +46,7 @@ export const panelOverflow = (root = document.documentElement) => {
 // show the word. Mark each icon with the glyph it needs, for iconGlyphs (fonts.mjs) to draw, and placeIcons to swap in.
 export const findIcons = (pattern) => {
   const keys = new Set();
-  for (const el of document.body.querySelectorAll('*')) {
+  for (const el of everyElement()) {
     const style = getComputedStyle(el);
     const name = el.textContent.trim();
     if (el.children.length || !name || !new RegExp(pattern).test(style.fontFamily)) continue;
@@ -49,7 +57,7 @@ export const findIcons = (pattern) => {
   }
   // Font Awesome draws each icon as a ::before holding one private-use character (Loxo's <i class="fa-solid">).
   // The converter has no glyph for it and drew the first letter on the page instead: a "J" for each icon.
-  for (const el of document.body.querySelectorAll('*')) {
+  for (const el of everyElement()) {
     const before = getComputedStyle(el, '::before');
     const char = /^"(.)"( \/ ".*")?$/u.exec(before.content)?.[1]; // with alt text too: "\f007" / ""
     if (!char || before.display === 'none' || !/Font ?Awesome/.test(before.fontFamily)) continue;
@@ -138,7 +146,7 @@ export const prepare = async ([fontNames, locale]) => {
   comments.forEach((c) => c.remove());
   // Figma has no balanced wrapping (text-wrap: balance or pretty), so a heading broke as late as each line allowed:
   // "Have questions? Find / answers". Narrowed to its widest line, the box breaks there anyway. Kept only if no line moves.
-  for (const el of document.body.querySelectorAll('*')) {
+  for (const el of everyElement()) {
     if (!/balance|pretty/.test(getComputedStyle(el).textWrapStyle) || !el.textContent.trim()) continue;
     const range = document.createRange();
     range.selectNodeContents(el);
@@ -285,7 +293,7 @@ export const prepare = async ([fontNames, locale]) => {
       return measure.measureText('mmmmmmmmmmlli').width !== without;
     });
   const drawnIn = new Map(); // font-family list -> the name to put first
-  for (const el of document.body.querySelectorAll('*')) {
+  for (const el of everyElement()) {
     const { fontFamily } = getComputedStyle(el);
     if (!drawnIn.has(fontFamily)) {
       const family = cssSplit(fontFamily).map((f) => f.replace(/^["']|["']$/g, '')).find((f) => /^(sans-serif|serif|monospace)$/i.test(f) || installed(f));
@@ -343,20 +351,20 @@ export const prepare = async ([fontNames, locale]) => {
     }
     return svgFiles.get(src);
   };
-  for (const el of document.body.querySelectorAll('*')) {
-    const style = getComputedStyle(el);
+  const maskIcon = async (el, style = getComputedStyle(el)) => {
     const src = /^url\("(.+)"\)$/.exec(style.maskImage)?.[1];
-    if (!src || el.hasChildNodes() || !el.getBoundingClientRect().width) continue;
+    if (!src || el.hasChildNodes() || !el.getBoundingClientRect().width) return;
     const text = await svgText(src).catch(() => '');
     const was = el.getBoundingClientRect();
     el.innerHTML = text.slice(text.indexOf('<svg'));
     const svg = el.querySelector('svg');
     if (!svg) {
       el.innerHTML = '';
-      continue;
+      return;
     }
-    svg.setAttribute('fill', style.backgroundColor);
-    svg.style.cssText = 'display:block;width:100%;height:100%';
+    // A line icon (fill="none", stroke="currentColor") stays one: filled, MDN's chevrons came out as triangles.
+    if (svg.getAttribute('fill') !== 'none') svg.setAttribute('fill', style.backgroundColor);
+    svg.style.cssText = `display:block;width:100%;height:100%;color:${style.backgroundColor}`;
     el.style.setProperty('mask-image', 'none');
     el.style.backgroundColor = 'transparent';
     const now = el.getBoundingClientRect();
@@ -365,9 +373,10 @@ export const prepare = async ([fontNames, locale]) => {
       el.style.removeProperty('mask-image');
       el.style.removeProperty('background-color');
     }
-  }
+  };
+  for (const el of everyElement()) await maskIcon(el);
 
-  for (const el of document.body.querySelectorAll('*')) {
+  for (const el of everyElement()) {
     const style = getComputedStyle(el);
     if (ring(style)) el.dataset.ring = ring(style);
     if (fade(style)) el.dataset.mask = fade(style);
@@ -567,7 +576,7 @@ export const prepare = async ([fontNames, locale]) => {
   // Text that wraps in a flex or grid item next to an icon: the converter takes it for text flowing on from the
   // icon, makes one layer per line, and Figma's auto-layout then lines those up in a row. Traced as a frame
   // (text straight in the box gets a span of its own, laid out the same), the text is one layer.
-  for (const el of document.body.querySelectorAll('*')) {
+  for (const el of everyElement()) {
     if (!/flex|grid/.test(getComputedStyle(el).display)) continue;
     for (const child of [...el.childNodes]) {
       const only = child.childNodes?.length === 1 && child.firstChild.nodeType === Node.TEXT_NODE;
@@ -588,7 +597,7 @@ export const prepare = async ([fontNames, locale]) => {
 
   // The converter measures a scaled element's box but keeps its unscaled font size, so MUI's shrunk floating
   // labels (scale(0.75)) came out a third too big. Scale the text instead, and keep the box where it was.
-  for (const el of document.body.querySelectorAll('*')) {
+  for (const el of everyElement()) {
     const style = getComputedStyle(el);
     if (style.transform === 'none' || !/^0px 0px/.test(style.transformOrigin) || el.querySelector('svg, img')) continue;
     const m = new DOMMatrix(style.transform);
@@ -609,7 +618,7 @@ export const prepare = async ([fontNames, locale]) => {
     if (['x', 'y', 'width', 'height'].some((k) => Math.abs(now[k] - was[k]) > 0.5)) for (const [e, css] of before) e.style.cssText = css;
   }
 
-  for (const el of document.body.querySelectorAll('*')) {
+  for (const el of everyElement()) {
     const style = getComputedStyle(el);
     // The converter keeps the line breaks and indents of the page's source, which the browser collapses to one
     // space, so "and learn how to" broke onto a line of its own. Collapse them as the browser does.
@@ -668,7 +677,7 @@ export const prepare = async ([fontNames, locale]) => {
   // converter made the wider one a stroke as wide as both, covering the gap (oral-student 9-camera-revoked, the
   // written answer on 3-timeout-sent). Draw the ring as a box of its own round the element, gap and all, and drop
   // both rings.
-  for (const el of document.body.querySelectorAll('*')) {
+  for (const el of everyElement()) {
     const s = getComputedStyle(el);
     if (s.boxShadow === 'none' || s.display === 'contents' || el.getClientRects().length !== 1) continue;
     const layers = cssSplit(s.boxShadow);
@@ -685,7 +694,7 @@ export const prepare = async ([fontNames, locale]) => {
   // ring: the converter gives a round frame one stroke colour (oral-student 2-loading). Draw each coloured side as its
   // quarter of the ring, turned as far as the paused spin had turned it, and take the turn and the border off.
   const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
-  for (const el of document.body.querySelectorAll('*')) {
+  for (const el of everyElement()) {
     const s = getComputedStyle(el);
     const w = parseFloat(s.borderTopWidth);
     const colours = SIDES.map((side) => s[`border${side}Color`]);
@@ -874,12 +883,13 @@ export const prepare = async ([fontNames, locale]) => {
   // Both of an element's copies go in together: the copied sizes are what the browser worked out
   // with both pseudo-elements present, so one copy next to the other original can lay out differently.
   const copies = new Map();
-  for (const el of document.body.querySelectorAll('*')) {
+  for (const el of everyElement()) {
     for (const which of ['before', 'after']) {
       const style = getComputedStyle(el, `::${which}`);
       if (style.content === 'none' || style.content === 'normal' || style.display === 'none') continue;
       if (which === 'before' && 'iconPseudo' in el.dataset) continue; // drawn as an SVG (see drawIcons)
-      if (masked(style) && !ring(style) && !fade(style)) continue;
+      const icon = /^url\("[^"]+\.svg[^"]*"\)$|^url\("data:image\/svg/.test(style.maskImage); // MDN's menu chevrons
+      if (masked(style) && !ring(style) && !fade(style) && !icon) continue;
       const copy = document.createElement('figma-pseudo');
       for (const prop of style) copy.style.setProperty(prop, style.getPropertyValue(prop));
       copy.textContent = /^"(.*)"$/.exec(style.content)?.[1] ?? '';
@@ -895,6 +905,7 @@ export const prepare = async ([fontNames, locale]) => {
   const hide = document.createElement('style');
   hide.textContent = '[data-no-before]::before, [data-no-after]::after { content: none !important; }';
   document.head.append(hide);
+  for (const root of new Set([...copies.keys()].map((el) => el.getRootNode()))) if (root instanceof ShadowRoot) root.append(hide.cloneNode(true));
   // Copied sizes are rounded, so allow half a pixel.
   const boxes = (el) =>
     [el, ...el.children].filter((e) => e.tagName !== 'FIGMA-PSEUDO').flatMap((e) => {
@@ -910,7 +921,10 @@ export const prepare = async ([fontNames, locale]) => {
       else el.append(copy);
     }
     const now = boxes(el);
-    if (now.length === was.length && now.every((v, i) => Math.abs(v - was[i]) < 0.5)) continue;
+    if (now.length === was.length && now.every((v, i) => Math.abs(v - was[i]) < 0.5)) {
+      for (const { copy } of pair) if (copy.style.maskImage !== 'none') await maskIcon(copy);
+      continue;
+    }
     for (const { which, copy } of pair) {
       copy.remove();
       el.removeAttribute(`data-no-${which}`);
@@ -1146,7 +1160,7 @@ export const convert = async ([frameName, windowOnly]) => {
   // 45,000px article was 21,000 layers, and slow to paste. Keep the ancestors of anything positioned that shows
   // in the window: Wikipedia's language panel hangs off a <div> at the end of the page.
   const keep = new Set();
-  for (const el of windowOnly ? document.body.querySelectorAll('*') : []) {
+  for (const el of windowOnly ? everyElement() : []) {
     if (/absolute|fixed/.test(getComputedStyle(el).position) && el.getBoundingClientRect().top < innerHeight) for (let a = el; a; a = a.parentElement) keep.add(a);
   }
   // The first box below keeps its place, without what's in it: left out, it let Figma's auto-layout re-centre what's
