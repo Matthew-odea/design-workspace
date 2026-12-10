@@ -529,6 +529,36 @@ export async function snapshot(title = document.title, given = {}, library = nul
   }
 }
 
+// Only the element the reader picked and what's inside it, moved to the frame's top left: the extension's "Copy part of
+// the page". Boxes lift() moved out of it, to paint in the page's order, come back into it, last. The page's own
+// background stays, on the frame.
+export function crop(doc, el) {
+  let part;
+  const lifted = [];
+  const walk = (n) => {
+    for (const c of n.childNodes ?? []) {
+      if (c.el === el) part = c;
+      else if (c.el && el.contains(c.el)) lifted.push(c);
+      else walk(c);
+    }
+  };
+  walk(doc.root);
+  if (!part) throw new Error("The part you picked isn't drawn on the page, so there was nothing to copy. Try a box around it.");
+  part.childNodes.push(...lifted);
+  const { x, y, width, height } = part.rect;
+  const shift = (n) => {
+    if (n.rect) n.rect = { ...n.rect, x: n.rect.x - x, y: n.rect.y - y };
+    n.childNodes?.forEach(shift);
+  };
+  shift(part);
+  const box = { x: 0, y: 0, width, height };
+  const body = doc.root.childNodes.find((c) => c.tag === 'BODY');
+  if (body) Object.assign(body, { rect: { ...box }, childNodes: [part] });
+  Object.assign(doc.root, { rect: { ...box }, childNodes: [body ?? part] });
+  Object.assign(doc.root.styles, { width: `${width}px`, height: `${height}px` });
+  return Object.assign(doc, { documentRect: { ...box }, viewportRect: { ...box } });
+}
+
 // The clipboard HTML Figma's capture writes: its metadata, then the snapshot, each base64 in a comment. Figma swaps tagged
 // components for library instances only for the sources its remote config lists, which is Figma Make's own ("make-local",
 // checked 13 Nov 2026), so a page with tags says it's that.

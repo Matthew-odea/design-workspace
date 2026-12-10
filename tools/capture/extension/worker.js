@@ -134,11 +134,13 @@ async function findLibrary(tabId) {
 // as one.
 // width: the page's width in CSS pixels, in place of the window's; theme: 'light' or 'dark', in place of the system's.
 // Both through the debugger, so Chrome only, and the window itself never changes.
-async function capture(tab, { layers = false, library, copying = true, width, theme } = {}) {
+// part: the reader picks a part of the page first (tab.mjs's pick()), and only that is copied.
+async function capture(tab, { layers = false, library, copying = true, width, theme, part = false } = {}) {
   const target = { tabId: tab.id };
   const debuggee = { tabId: tab.id };
   await chrome.scripting.executeScript({ target, files: ['capture.js'] });
   await step(tab.id, 'fresh'); // before anything shows or grows
+  if (part && !(await step(tab.id, 'pick', null, 5 * 60 + 10))) throw new Error(UNPICKED);
   const kits = await step(tab.id, 'kits').catch(() => []); // for count(), before the capture rewrites the page
   // Meanwhile: whether components can paste as instances at all, through the helper (our own layers, without Chrome's
   // label) or Figma's own switch (the snapshot's tags), and if so, the library.
@@ -270,6 +272,7 @@ function cause(message) {
   return 'other';
 }
 const REFUSED = 'refused';
+const UNPICKED = 'unpicked'; // the reader cancelled "Copy part of the page": nothing to say
 const PLAIN = {
   blocked: "Chrome doesn't let extensions capture this page. Its own pages, the Chrome Web Store, PDFs and files on your computer can't be captured.",
   inspected: 'DevTools, or another tool, is already inspecting this tab. Close it, then try again.',
@@ -362,6 +365,7 @@ async function run(tab, options = {}) {
     else if (await rateNow()) await popUp(tab.id, 'Copied', `${text}\n\n${RATE_TEXT}`, null, DEBUGGER ? CHROME_REVIEWS : FIREFOX_REVIEWS);
     else if (!noticed) await popUp(tab.id, 'Copied', text);
   } catch (err) {
+    if (err?.message === UNPICKED) return void (await show(tab.id, '', '#777', chrome.runtime.getManifest().action.default_title).catch(() => {}));
     count({ ok: false, error: cause(String(err?.message ?? err)), seconds: seconds() });
     const text = plain(String(err?.message ?? err));
     await show(tab.id, '!', '#c62828', `Couldn't capture this page. ${text}`).catch(() => {});
@@ -384,6 +388,7 @@ const SITE = 'site';
 // Also in the button's menu, in Chrome: this page at another width, or in light or dark mode.
 const WIDTHS = { phone: ['Phone', 390], tablet: ['Tablet', 768], laptop: ['Laptop', 1280], desktop: ['Desktop', 1440] };
 chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({ id: 'part', title: 'Copy part of the page', contexts: ['action'] });
   chrome.contextMenus.create({ id: SITE, title: 'Copy the whole site', contexts: ['action'] });
   if (!DEBUGGER) return;
   chrome.contextMenus.create({ id: 'width', title: 'Copy at another width', contexts: ['action'] });
@@ -394,6 +399,7 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (!tab) return;
+  if (info.menuItemId === 'part') return run(tab, { part: true });
   if (WIDTHS[info.menuItemId]) return run(tab, { width: WIDTHS[info.menuItemId][1] });
   if (['light', 'dark'].includes(info.menuItemId)) return run(tab, { theme: info.menuItemId });
   if (info.menuItemId !== SITE) return;

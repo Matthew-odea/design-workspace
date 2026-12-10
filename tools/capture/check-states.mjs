@@ -114,6 +114,31 @@ try {
   if (seen.now !== '1000') fails.push(`a phone width in dark mode: the page was left at ${seen.now}`);
   await counted('a phone width in dark mode', [{ ok: true }]);
 
+  // "Copy part of the page", from the button's menu: the reader points at the first paragraph and clicks it, and only
+  // that is copied, at the frame's top left. Then once more, cancelled with Esc: nothing copied, counted or said.
+  const picking = () => p.waitForFunction(() => [...document.querySelectorAll('[data-capture-cover]')].some((e) => e.textContent.startsWith('Click the part')));
+  p = await open('https://states.test/part');
+  let picked = worker.evaluate(async () => self.run((await chrome.tabs.query({ url: 'https://states.test/part' }))[0], { part: true }));
+  await picking();
+  await p.mouse.move(40, 50);
+  await p.mouse.click(40, 50);
+  await picked;
+  await expect('a part of the page', 'https://states.test/part', p, { badge: '✓', notice: 'Copied.' });
+  const part = await p.evaluate(() => window.__copied ?? '');
+  const doc = part && JSON.parse(Buffer.from(part.match(/\(figh2d\)(.*?)\(\/figh2d\)/)[1], 'base64').toString('utf8'));
+  const [first] = doc ? doc.root.childNodes[0].childNodes : [];
+  const words = JSON.stringify(doc ? doc.root : '');
+  if (!doc || doc.documentRect.height !== 80 || first?.rect.x !== 0 || first?.rect.y !== 0 || !words.includes('Para 0') || words.includes('Para 1')) fails.push(`a part of the page: copied ${doc ? JSON.stringify({ size: doc.documentRect, at: first?.rect, tag: first?.tag, words: words.match(/Para \d+/g) }) : 'nothing'}`);
+  await counted('a part of the page', [{ ok: true }]);
+  p = await open('https://states.test/unpicked');
+  picked = worker.evaluate(async () => self.run((await chrome.tabs.query({ url: 'https://states.test/unpicked' }))[0], { part: true }));
+  await picking();
+  await p.keyboard.press('Escape');
+  await picked;
+  await expect('a part of the page, cancelled', 'https://states.test/unpicked', p, { badge: '' });
+  if (await p.evaluate(() => window.__copied)) fails.push('a part of the page, cancelled: something was copied');
+  await counted('a part of the page, cancelled', []);
+
   p = await open('https://states.test/devtools');
   await click('https://states.test/devtools', 'await chrome.debugger.attach({ tabId: tab.id }, "1.3")');
   await expect('DevTools already open', 'https://states.test/devtools', p, { badge: '!', popup: 'already inspecting this tab' });
@@ -180,4 +205,4 @@ if (fails.length) {
   console.error(fails.join('\n'));
   process.exit(1);
 }
-console.log("ok (the extension's states): a capture, a second capture (reloaded first), a second click, the third copy's rating link, a phone width in dark mode, the counts each sends (and none when off), DevTools open, the whole site offered after a second page, copied, picked from the chooser, and refused, Cancel on the debugging bar, the tab going elsewhere or closing, and a Chrome page");
+console.log("ok (the extension's states): a capture, a second capture (reloaded first), a second click, the third copy's rating link, a phone width in dark mode, a part of the page picked and cancelled, the counts each sends (and none when off), DevTools open, the whole site offered after a second page, copied, picked from the chooser, and refused, Cancel on the debugging bar, the tab going elsewhere or closing, and a Chrome page");
