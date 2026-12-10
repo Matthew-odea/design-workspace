@@ -10,7 +10,11 @@ export const ICON_FONT = new RegExp(/Material (Icons|Symbols|Design Icons)|Googl
 // The family a font file names itself, which Figma knows it by. Sites load fonts under private names (next/font calls
 // IBM Plex Mono "plexMono"), which neither Google Fonts nor Figma knows (see prepare). A variable font's first family
 // name can be its default instance's ("Mona Sans ExtraLight"), which Figma lacks.
-export const fontFamily = (font) => (font.familyName === 'System Font' ? 'SF Pro' : (font.getName('preferredFamily') ?? font.familyName)); // macOS's own file for Apple's font
+// A name that isn't one (react.dev's Optimistic Text calls itself ".\x7f") is no name: the page's own stays.
+export const fontFamily = (font) => {
+  const name = font.familyName === 'System Font' ? 'SF Pro' : (font.getName('preferredFamily') ?? font.familyName); // macOS's own file for Apple's font
+  return /^[\p{L}\p{N}][\p{L}\p{N} ._'&+-]*$/u.test(name ?? '') ? name : undefined;
+};
 
 // Open the font with its FILL axis set. fontkit's own getVariation() breaks on WOFF2 files, and the
 // setting only takes effect before the first glyph is read, hence a fresh copy each time.
