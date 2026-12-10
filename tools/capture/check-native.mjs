@@ -8,7 +8,9 @@
 // a Material Symbols icon and a picture with two masks. Then it does the same through the extension (extension/), in the
 // Chromium Playwright brings, with a strict CSP on the page, and checks the page snapshot the extension copies (Figma's
 // own capture format, snapshot.mjs): the page's text, spaces between inline pieces, a paragraph beside a float, SVG
-// brightness, the icon, the masked picture, MUI names and the page's height.
+// brightness, the icon, the masked picture, MUI names and the page's height, and the fixes from sampling complex pages
+// on 10 Dec 2026: a WebGL canvas, a frame, a stray z-index, gradient text, SVG gradients, shadow DOM, <details>, a masked
+// ::before icon and a link's edge spaces.
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,6 +20,11 @@ import { composeClipboardHtml, decodeFigmaData, parseClipboardHtml } from '@figi
 import { loadLibrary } from './extension/library.mjs';
 import { findLibrary, linksComponents, withInstances } from './extension/figma.mjs';
 import { encodeFigmaData } from '@figit/fig-kiwi';
+import { fontFamily } from './fonts.mjs';
+
+// A font file's name that isn't one (react.dev's Optimistic Text calls itself ".\x7f") leaves the page's own.
+const named = (familyName) => fontFamily({ familyName, getName: () => undefined });
+if (named('.\x7f') !== undefined || named('Inter') !== 'Inter') throw new Error(`a font file's junk name came out ${JSON.stringify(named('.\x7f'))}`);
 
 // A library as Figma's API describes it: one component set named after MUI's button, with its properties' ids.
 const BUTTON = {
@@ -149,6 +156,18 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
   <svg width="60" height="20" style="font:12px 'Helvetica Neue', Arial"><text id="label" x="0" y="15">Jan</text></svg>
   <svg width="20" height="20"><rect id="bright" width="20" height="20" fill="rgb(0, 100, 200)" style="filter:brightness(150%)"/></svg>
   <div class="MuiChip-root MuiChip-filled" style="display:inline-block">Chip</div>
+  <canvas id="gl" width="50" height="30"></canvas>
+  <iframe srcdoc="<p>Framed</p>" style="width:70px;height:44px;border:0"></iframe>
+  <div style="position:relative"><div id="stray" style="z-index:1;height:20px;background:#ddd">Stray z-index</div></div>
+  <span id="gtext" style="background:linear-gradient(90deg, red, blue);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:24px">Gradient text</span>
+  <svg width="40" height="20"><defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="lab(50 40 20)"/><stop offset="1" stop-color="lab(50 40 20)" stop-opacity="0.1"/></linearGradient></defs><rect id="faded" width="40" height="20" fill="url(#fade)"/></svg>
+  <shadow-host id="host">Slotted words</shadow-host>
+  <details id="det" style="margin-left:30px"><summary style="margin-left:-20px">More</summary>Hidden</details>
+  <style>.chev::before{content:"";display:inline-block;width:12px;height:12px;background:#333;mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E")}</style>
+  <span id="chev" class="chev">Next</span>
+  <ul><li><a id="trail" href="#">
+    About
+  </a></li></ul>
 </main>
 <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='green'/%3E%3C/svg%3E" style="position:fixed;right:16px;bottom:16px;width:160px;height:120px;z-index:40">
 <div style="position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5)"><div style="margin:200px auto;width:300px;background:#fff">A dialog</div></div>
@@ -157,7 +176,10 @@ writeFileSync(`${dir}/page.html`, `<!doctype html><link href="https://fonts.goog
 <style>.cue{background:linear-gradient(to right, #eee 30%, rgb(238 238 238 / 0)) left / 32px 100% no-repeat local, linear-gradient(to left, #eee 30%, rgb(238 238 238 / 0)) right / 32px 100% no-repeat local, radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / .2), transparent) left / 12px 100% no-repeat, radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / .2), transparent) right / 12px 100% no-repeat, #eee}
 #upper button:focus-visible{outline:2px solid #36c;outline-offset:2px}</style>
 <dialog id="upper" style="width:200px;height:100px;border:0">Upper modal <button>Close</button></dialog>
-<script>document.getElementById('modal').showModal(); document.getElementById('upper').showModal(); document.querySelector('#upper button').focus({ focusVisible: true })</script>`);
+<script>
+customElements.define('shadow-host', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<b>In the shadow</b> <slot></slot>'; } });
+{ const gl = document.getElementById('gl').getContext('webgl', { preserveDrawingBuffer: true }); gl?.clearColor(0, 0.5, 0, 1); gl?.clear(gl.COLOR_BUFFER_BIT); }
+document.getElementById('modal').showModal(); document.getElementById('upper').showModal(); document.querySelector('#upper button').focus({ focusVisible: true })</script>`);
 writeFileSync(`${dir}/native-check.mjs`, `export const baseUrl = 'file://${dir}/page.html';\nexport default [{ name: 'page', path: '' }];`);
 
 // The page through the extension: built, loaded with access to every site (a click on its button grants the tab alone,
@@ -384,5 +406,18 @@ function checkSnapshot(html) {
   if (!(maskedEdge < 64)) fail(`the masked picture's left edge, faded out by its mask, came out ${maskedEdge}/255 opaque: something was drawn over it`);
   if (!all.some(([n]) => n.owningReactComponent === 'Chip / filled')) fail('the MUI chip isn\'t named "Chip / filled"');
   if (!doc.fonts.inter?.usages.length) fail('Inter isn\'t among its fonts');
-  console.log('ok (the extension\'s snapshot): whole page, text, inline spaces, text beside a float, SVG brightness, SVG text fonts, icon, masked picture, MUI names and fonts');
+  // Converter fixes from sampling complex pages (QA.md, 10 Dec 2026).
+  if (!all.some(([n]) => n.tag === 'IMG' && Math.round(n.rect.width) === 50 && Math.round(n.rect.height) === 30 && n.attributes.currentSrc?.startsWith('data:image/png'))) fail('the WebGL canvas, which the page can\'t read, isn\'t its screenshot');
+  if (!all.some(([n]) => n.tag === 'IMG' && Math.round(n.rect.width) === 70 && Math.round(n.rect.height) === 44 && n.attributes.currentSrc?.startsWith('data:image/png'))) fail('the frame isn\'t its screenshot, so Figma draws a grey box');
+  if (byId('stray')?.styles.zIndex) fail('a z-index on a box it doesn\'t apply to is in it, which Figma obeys (Stripe\'s hero over its header)');
+  if (byId('gtext')?.styles.backgroundClip !== 'text') fail('gradient text lost background-clip: text, so Figma draws a gradient box');
+  if (all.find(([n]) => n.tag === 'LI' && /Inside/.test(textOf(n)))?.[0].styles.listStyleType !== 'none') fail('a list item with its marker drawn keeps its list style, so Figma adds a second bullet');
+  const faded = all.find(([n]) => n.content?.includes('id="faded"'))?.[0]?.content ?? '';
+  if (!/id="faded"[^>]*fill="url\(#fade\)"|fill="url\(#fade\)"[^>]*id="faded"/.test(faded) || /lab\(/.test(faded)) fail(`the SVG's gradient fill or its lab() stops won't reach Figma: ${faded}`);
+  if (!/In the shadow/.test(words) || !/Slotted words/.test(words)) fail('a web component\'s shadow root, or what the page slotted into it, is missing');
+  if (byId('det')?.tag !== 'DIV') fail('a <details> goes in as one, which Figma clips, cutting what hangs out of it');
+  if (!(byId('chev')?.childNodes ?? []).some((c) => c.childNodes?.some((d) => /<svg[^>]*fill="none"/.test(d.content ?? '')))) fail('the ::before icon drawn through a mask isn\'t an unfilled line icon');
+  if (doc.root.childNodes.find((c) => c.tag === 'BODY')?.styles.overflow !== 'hidden') fail("the page's body doesn't clip, so Figma's frame grows to fit what hangs past the window");
+  if (textOf(byId('trail') ?? {}) !== 'About') fail(`a link's collapsed edge spaces came out as spaces: "${textOf(byId('trail') ?? {})}"`);
+  console.log('ok (the extension\'s snapshot): whole page, text, inline spaces, text beside a float, SVG brightness, SVG text fonts, icon, masked picture, MUI names and fonts, WebGL canvas, stray z-index, gradient text, list markers, SVG gradients, shadow DOM, details, masked ::before icon and edge spaces');
 }

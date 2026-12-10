@@ -2,6 +2,39 @@
 
 How close `capture.mjs` comes to each page it was tested on, and what it can't get right. Each frame was pasted into Figma, rendered 1:1 with `get_screenshot`, and compared with the page's `.png`. These are the public test sites (`screens/mui-dashboard.mjs`, `google-icons.mjs`, `tailwind.mjs`, `wikipedia.mjs`); re-run them after changing `capture.mjs`, and add the app's own sets once they've been compared the same way.
 
+## Complex pages sampled (10 Dec 2026)
+
+Ten public pages not tested before, captured the way the extension does it (`tab.mjs`'s steps and `snapshot.mjs`'s snapshot, in a headless Chromium at 1440 wide), pasted into Figma in Chrome, rendered 1:1 and compared with a full-page screenshot by `diff.py`. Mean difference before and after this round's fixes:
+
+| page | before | after | what's left |
+| --- | --- | --- | --- |
+| GitHub pull request, files changed (facebook/react#38602) | 2.9 | 2.9 | the caret triangles drawn with CSS borders are missing; a diff hunk's blue header row stops short of the table's width |
+| Stripe home (stripe.com/gb) | 17.4 | 15.8 | the Söhne font; the developers wave keeps hard edges (its parent's radial mask); the rest is the page turning dark as it scrolls, caught mid-way by the screenshot |
+| React docs, useState (react.dev) | 8.8 | 5.2 | Meta's Optimistic fonts, which Figma doesn't have, so the stand-in's widths open gaps before inline code |
+| shadcn/ui dashboard | 4.6 | 1.8 | |
+| Vercel home | 3.7 | 2.6 | |
+| MDN, box-shadow | 10.0 | 7.3 | the live example's result (a frame inside a web component); the code font |
+| Guardian UK front | 38.7 | 36.1 | mostly ads and stories that changed between screenshot and capture |
+| IKEA product page (BILLY) | 21.8 | 14.3 | the rest is pictures the screenshot caught before they loaded |
+| Font Awesome 4 icon list | 6.6 | 6.6 | |
+| Wikipedia, a long table | | | not rendered: at 37,867px it's over Figma's 32,768px export limit |
+
+Fixed, each with a case in `check-native.mjs`'s page that its snapshot checks:
+
+- **Canvases, videos and frames came out blank or grey.** A WebGL canvas reads back blank, and a canvas drawn from another site's pictures can't be read at all (Stripe's five hero waves and its carousel). A frame is another page, which Figma draws as a grey box: the Guardian's consent dialog covered its whole first screen in grey, and its ads were grey. Each is now screenshot alone, as masked pictures already were, and put in as a picture with its own inline style (Vercel's hero fades in by an inline opacity, so it came out invisible until the style was kept).
+- **Stripe's hero covered its header.** Chrome reports a `z-index` on a box it doesn't apply to (neither positioned nor a flex or grid item), and Figma's import obeys it. Figma also misorders a z-indexed box nested in plain boxes when another box sits beside it. The snapshot now leaves out a z-index that doesn't apply, and moves a z-indexed box up to its stacking context, in z order, as Chrome paints it.
+- **Absolutely placed boxes inside a line** were grouped into the line's inline boxes, so they moved with it.
+- **Gradient text drew as a gradient box** ("500m+" on Stripe). The snapshot's style list now has every property Figma's own capture script sends (read from `capture.js` on 10 Dec 2026), `background-clip` and `-webkit-text-fill-color` among them.
+- **Double bullets** (react.dev). A list item whose marker `page.mjs` draws is sent with `list-style-type: none`, so Figma doesn't add its own.
+- **react.dev's text font was named ".\x7f".** Its Optimistic Text font file calls itself that, and it was used as the family. A name that isn't one is now ignored and the page's own family stays. Figma doesn't have Optimistic Text either, so those 489 of 1,038 text layers still show Figma's missing-font warning, now under the font's real name.
+- **shadcn's chart areas came out solid grey.** The SVG's gradient fills were swapped for their first stop's colour, and Chrome writes colours as `lab()`, which Figma's SVG import reads as black. The snapshot keeps the gradient and writes `lab()`, `lch()` and `color()` as `rgba()`.
+- **Vercel's headings broke mid-word** ("Infrastruct / ure"). A `text-wrap: balance` heading is narrowed to its widest line so Figma breaks it in the same places, and Figma's text measures a little wider. It now gets 5% (at least 8px) of room, or 1px if that room moves a line.
+- **MDN's menus, search and examples were empty.** They're web components, and neither the snapshot nor `page.mjs` looked inside shadow roots. Both now do, and a slot shows what the page put in it, as Figma's own capture does.
+- **Icons drawn through a mask on a `::before` were missing,** and a line icon (`fill="none"`, `stroke="currentColor"`) was filled in, so MDN's chevrons came out as triangles.
+- **A `<details>` always clips in Figma**, whatever its overflow, which cut off MDN's sidebar chevrons hung out to its left. One that doesn't clip on the page goes in as a `<div>`.
+- **Collapsed spaces at a line's edge were drawn,** underlined in a link (MDN's footer links had a stray underlined space either side).
+- **The frame grew past the window** (IKEA's frame was 1816px wide, to fit drawers parked off to the right). The page's root and body are sent clipping, which Figma's import needs both of.
+
 ## The Chrome extension (11 Nov 2026)
 
 `extension/` captures the tab you're on with one click and puts the layers on the clipboard, for Cmd+V in Figma. It runs `page.mjs`, the same page-side steps as `capture.mjs`, which moved there out of `capture.mjs` unchanged: `capture.mjs`'s payloads came out byte-identical before and after on `check-native.mjs`'s page, `mui-dashboard / 1-dashboard` and `google-icons / 1-symbols-outlined`.
@@ -389,6 +422,11 @@ These can't be fixed in `capture.mjs`, or weren't this round.
   - slivers under a pixel wide, which Chrome antialiases into a visible edge (the 1px ends of progress bars).
 
   Animations are captured as one frozen frame.
+- **Figma's import ignores some styles it's sent** (10 Dec 2026, on a test page through the snapshot): `text-shadow`, and `mix-blend-mode` (`multiply` drew as normal). The values are in the snapshot; Figma drops them.
+- **Web fonts Figma doesn't have** (Stripe's Söhne, react.dev's Optimistic, MDN's code font) are drawn in a stand-in, which is wider or narrower, so inline code and links shift along their line (react.dev, MDN). The snapshot can't carry a font file.
+- **Frames inside web components** stay grey boxes (MDN's live example). The screenshot that draws a frame only reaches the page's own elements.
+- **CSS border triangles** (GitHub's dropdown carets, a box with three transparent borders) are missing in the snapshot's paste.
+- **A radial mask on a parent of a screenshot canvas** isn't applied to the screenshot (Stripe's developers wave keeps hard edges).
 - **CSS `clip: rect()`** isn't read, so a picture cut by it shows whole (Tailwind's dark-mode demo, 13 Nov 2026).
 - **Native browser parts** such as the resize grip of a `resize`-able box have no layer.
 - **Vector holes.** The converter's vector network loses the hole in some paths (the Tailwind GitHub icon).
