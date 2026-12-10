@@ -3,7 +3,7 @@
     {
       "path": "tools/capture/extension/manifest.json",
       "type": "json",
-      "params": { "property": "version", "post_release_value": "0.3.2" }
+      "params": { "property": "version", "post_release_value": "0.3.3" }
     }
   ]
 }
