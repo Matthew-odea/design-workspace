@@ -151,11 +151,21 @@ export const prepare = async ([fontNames, locale]) => {
     if (was.length < 2) continue;
     const css = el.style.cssText;
     const align = getComputedStyle(el).textAlign;
-    el.style.maxWidth = `${Math.ceil(Math.max(...was.map(([l, r]) => r - l))) + 1}px`;
-    if (/center|right|end/.test(align)) el.style.marginLeft = 'auto';
-    if (/center/.test(align)) el.style.marginRight = 'auto';
-    const now = lines();
-    if (now.length !== was.length || now.some(([l, r], i) => Math.abs(l - was[i][0]) > 0.5 || Math.abs(r - was[i][1]) > 0.5)) el.style.cssText = css;
+    const widest = Math.max(...was.map(([l, r]) => r - l));
+    // With room over, as Figma's text measures a hair wider and a box only as wide as its widest line broke that line
+    // (Vercel's "Build agents on / infrastructure that / thinks like them"); with 1px over if the room moves a line.
+    const moved = () => {
+      const now = lines();
+      return now.length !== was.length || now.some(([l, r], i) => Math.abs(l - was[i][0]) > 0.5 || Math.abs(r - was[i][1]) > 0.5);
+    };
+    for (const width of [Math.ceil(widest + Math.max(8, widest * 0.05)), Math.ceil(widest) + 1]) {
+      el.style.cssText = css;
+      el.style.maxWidth = `${width}px`;
+      if (/center|right|end/.test(align)) el.style.marginLeft = 'auto';
+      if (/center/.test(align)) el.style.marginRight = 'auto';
+      if (!moved()) break;
+      el.style.cssText = css;
+    }
   }
   // A run that shares its first or last line with the run beside it, and wraps, can't be one layer: Figma starts each
   // line of a layer at its left edge, or centres each line alone. The converter splits a run that starts mid-line, but
